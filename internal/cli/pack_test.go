@@ -15,8 +15,6 @@ import (
 	"github.com/jksmth/fyaml/internal/logger"
 )
 
-func boolPtr(b bool) *bool { return &b }
-
 // Helper to create PackOptions for tests.
 // Mode defaults to "canonical" if not specified (for mode-agnostic tests).
 // Mode-specific tests (golden tests) should explicitly specify the mode.
