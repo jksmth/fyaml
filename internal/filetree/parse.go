@@ -12,6 +12,7 @@ import (
 
 	"github.com/jksmth/fyaml/internal/include"
 	"go.yaml.in/yaml/v4"
+	"go.yaml.in/yaml/v4/plugin/aliasdata"
 )
 
 // parseYAMLFile reads and parses a YAML file, applying includes and boolean conversion.
@@ -89,7 +90,18 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		return nil, err
 	}
 
-	loader, err := yaml.NewLoader(bytes.NewReader(buf))
+	// Configure loader options for cross-document anchors if enabled
+	loaderOpts := []yaml.Option{}
+	if opts != nil && opts.EnableAnchors {
+		// Enable stream-level anchors so anchors are retained across documents
+		aliasdataPlugin, err := aliasdata.New(aliasdata.WithStream(true))
+		if err != nil {
+			return nil, err
+		}
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(aliasdataPlugin))
+	}
+
+	loader, err := yaml.NewLoader(bytes.NewReader(buf), loaderOpts...)
 	if err != nil {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
@@ -226,11 +238,11 @@ func formatYAMLError(err error, filePath string) error {
 	if errors.As(err, &loadErrors) {
 		var errMsgs []string
 		for _, e := range loadErrors.Errors {
-			if e.Line > 0 || e.Column > 0 {
+			if e.Mark.Line > 0 || e.Mark.Column > 0 {
 				errMsgs = append(errMsgs, fmt.Sprintf("  line %d:%d: %v",
-					e.Line, e.Column, e.Err))
+					e.Mark.Line, e.Mark.Column, e.Message))
 			} else {
-				errMsgs = append(errMsgs, fmt.Sprintf("  %v", e.Err))
+				errMsgs = append(errMsgs, fmt.Sprintf("  %v", e.Message))
 			}
 		}
 		return fmt.Errorf("YAML/JSON type errors in %s:\n%s",
@@ -241,7 +253,7 @@ func formatYAMLError(err error, filePath string) error {
 	var loadErr *yaml.LoadError
 	if errors.As(err, &loadErr) {
 		return fmt.Errorf("YAML/JSON syntax error in %s:%d:%d: %s",
-			filePath, loadErr.Line, loadErr.Column, loadErr.Err)
+			filePath, loadErr.Mark.Line, loadErr.Mark.Column, loadErr.Message)
 	}
 
 	// Fallback to generic error with file path

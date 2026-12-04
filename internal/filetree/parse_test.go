@@ -2,7 +2,6 @@
 package filetree
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
