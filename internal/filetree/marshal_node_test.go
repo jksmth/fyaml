@@ -140,7 +140,7 @@ key: value  # inline comment
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 
 	outStr := string(out)
@@ -176,7 +176,7 @@ m: 3`,
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -224,7 +224,7 @@ func TestMarshalPreserve_WithIncludes(t *testing.T) {
 		t.Fatal("marshalLeafNode() returned nil")
 	}
 
-	out, err := yaml.Marshal(result)
+	out, err := yaml.Dump(result)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -272,7 +272,7 @@ name: on_call_service  # not a boolean`,
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -323,7 +323,7 @@ disabled: off  # should stay as string`,
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -363,7 +363,7 @@ func TestMarshalPreserve_AtFiles(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -408,7 +408,7 @@ func TestMarshalPreserve_AtDirectories(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -467,7 +467,7 @@ func TestMarshalPreserve_RootFile(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -516,7 +516,7 @@ outer:
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -558,7 +558,7 @@ func TestMarshalPreserve_JSONFiles(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -602,7 +602,7 @@ key: value2  # second inline`,
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -639,7 +639,7 @@ func TestMarshalPreserve_EmptyMaps(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -679,10 +679,10 @@ func TestMarshalPreserve_RendersToYAML(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	if len(out) == 0 {
-		t.Error("yaml.Marshal() returned empty output")
+		t.Error("yaml.Dump() returned empty output")
 	}
 
 	outStr := string(out)
@@ -725,7 +725,7 @@ func TestMarshalPreserve_EmptyAtDirectory(t *testing.T) {
 		t.Fatal("MarshalPreserve() result missing 'entities' key")
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -770,7 +770,7 @@ func TestMarshalPreserve_NestedAtDirectories(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -833,7 +833,7 @@ func TestMarshalPreserve_ShallowMerge(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -897,7 +897,7 @@ func TestMarshalPreserve_DeepMerge(t *testing.T) {
 		t.Fatalf("Expected *yaml.Node, got %T", result)
 	}
 
-	out, err := yaml.Marshal(node)
+	out, err := yaml.Dump(node)
 	assertNoError(t, err)
 	outStr := string(out)
 

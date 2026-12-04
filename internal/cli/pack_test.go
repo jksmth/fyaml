@@ -225,6 +225,7 @@ func TestPack_Golden_Canonical(t *testing.T) {
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", enableIncludes, false, "canonical")
 			opts.EnableAnchors = enableAnchors
+			// No explicit style settings needed - defaults to v3 compatible style
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
@@ -304,6 +305,7 @@ func TestPack_Golden_Preserve(t *testing.T) {
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", enableIncludes, false, "preserve")
 			opts.EnableAnchors = enableAnchors
+			// No explicit style settings needed - defaults to v3 compatible style
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
@@ -758,6 +760,60 @@ func TestPack_EmptyDir_Warning(t *testing.T) {
 	}
 }
 
+func TestPack_CompactSequences(t *testing.T) {
+	// Create test data with a list to verify compact sequence indentation
+	dir := t.TempDir()
+	testFile := filepath.Join(dir, "test.yml")
+	testYAML := `items:
+  - name: first
+    value: 1
+  - name: second
+    value: 2`
+	if err := os.WriteFile(testFile, []byte(testYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	opts := testOpts(dir, "yaml", false, false, "canonical")
+	compact := true
+	opts.CompactSeqIndent = &compact
+	result, err := fyaml.Pack(context.Background(), opts)
+	assertNoError(t, err)
+
+	output := string(result)
+	// In compact mode, list items should be directly after "items:" with no extra indent
+	// Expected: "items:\n- name: first" (compact)
+	// Not:      "items:\n  - name: first" (non-compact/full block)
+	if !strings.Contains(output, "items:\n- name:") {
+		t.Errorf("Expected compact sequence style with 'items:\\n- name:', got:\n%s", output)
+	}
+	// Verify NOT using non-compact style
+	if strings.Contains(output, "items:\n  - name:") {
+		t.Errorf("Expected compact style, but got non-compact with extra indentation:\n%s", output)
+	}
+}
+
+func TestPack_SingleQuote(t *testing.T) {
+	opts := testOpts("../../testdata/simple/input", "yaml", false, false, "canonical")
+	opts.QuotePreference = "single"
+	result, err := fyaml.Pack(context.Background(), opts)
+	assertNoError(t, err)
+	// Just verify it doesn't error - actual quoting behavior depends on whether strings need quoting
+	if len(result) == 0 {
+		t.Error("Expected non-empty output")
+	}
+}
+
+func TestPack_DoubleQuote(t *testing.T) {
+	opts := testOpts("../../testdata/simple/input", "yaml", false, false, "canonical")
+	opts.QuotePreference = "double"
+	result, err := fyaml.Pack(context.Background(), opts)
+	assertNoError(t, err)
+	// Just verify it doesn't error - actual quoting behavior depends on whether strings need quoting
+	if len(result) == 0 {
+		t.Error("Expected non-empty output")
+	}
+}
+
 func TestPack_ConvertBooleans(t *testing.T) {
 	// Test the --convert-booleans flag using fixtures
 	tests := []struct {
@@ -779,7 +835,9 @@ func TestPack_ConvertBooleans(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := fyaml.Pack(context.Background(), testOpts("../../testdata/convert-booleans/input", "yaml", false, tt.convertBooleans))
+			opts := testOpts("../../testdata/convert-booleans/input", "yaml", false, tt.convertBooleans)
+			// No explicit style settings needed - defaults to v3 compatible style
+			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
 			expected, err := os.ReadFile(tt.expectedFile)
@@ -956,20 +1014,32 @@ func TestPack_WithLogger(t *testing.T) {
 }
 
 func TestPack_Indent_YAML(t *testing.T) {
-	// Test indent values for YAML (default and custom)
+	// Test indent values for YAML (default and custom).
+	// go-yaml v4 requires 2-9 for YAML; we pass indent through and rely on the library's validation.
 	tests := []struct {
-		name   string
-		indent int
+		name        string
+		indent      int
+		expectError bool // true when go-yaml rejects (e.g. 1 or 10)
 	}{
-		{"default (2 spaces)", 2},
-		{"1 space", 1},
-		{"4 spaces", 4},
-		{"8 spaces", 8},
+		{"default (2 spaces)", 2, false},
+		{"1 space (rejected by go-yaml)", 1, true},
+		{"4 spaces", 4, false},
+		{"8 spaces", 8, false},
+		{"10 spaces (rejected by go-yaml)", 10, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := fyaml.Pack(context.Background(), testOptsWithIndent("../../testdata/simple/input", "yaml", false, false, tt.indent))
+			if tt.expectError {
+				if err == nil {
+					t.Fatalf("pack() expected error for indent %d with YAML (go-yaml requires 2-9)", tt.indent)
+				}
+				if !strings.Contains(err.Error(), "indent") {
+					t.Errorf("pack() error should be from go-yaml about indent, got: %v", err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("pack() error = %v", err)
 			}

@@ -129,13 +129,16 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 
 	// Create processing options
 	procOpts := &filetree.Options{
-		EnableIncludes:  opts.EnableIncludes,
-		Chroot:          chroot,
-		ConvertBooleans: opts.ConvertBooleans,
-		Mode:            mode,
-		MergeStrategy:   mergeStrategy,
-		EnableAnchors:   opts.EnableAnchors,
-		Logger:          log,
+		EnableIncludes:    opts.EnableIncludes,
+		Chroot:            chroot,
+		ConvertBooleans:   opts.ConvertBooleans,
+		Mode:              mode,
+		MergeStrategy:     mergeStrategy,
+		EnableAnchors:     opts.EnableAnchors,
+		Indent:            opts.Indent,
+		CompactSeqIndent:  opts.CompactSeqIndent,
+		QuotePreference:   opts.QuotePreference,
+		Logger:            log,
 	}
 
 	// Check for context cancellation before marshaling
@@ -150,7 +153,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 
 	// Marshal based on format
-	result, err := marshalToFormat(marshaledData, opts.Format, opts.Indent)
+	result, err := marshalToFormat(marshaledData, opts.Format, procOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -187,9 +190,10 @@ func handleEmptyOutput(dir string, format Format, log Logger) ([]byte, error) {
 	return []byte{}, nil
 }
 
-// marshalToFormat marshals data to the specified format with the given indent.
+// marshalToFormat marshals data to the specified format.
 // data can be *yaml.Node (preserve mode) or interface{} (canonical mode).
-func marshalToFormat(data interface{}, format Format, indent int) ([]byte, error) {
+// styleOpts provides indent, compactSeqIndent, quotePreference; only indent applies to JSON.
+func marshalToFormat(data interface{}, format Format, styleOpts *filetree.Options) ([]byte, error) {
 	switch format {
 	case FormatJSON:
 		// JSON doesn't support comments - if we got a yaml.Node, decode it first
@@ -198,23 +202,31 @@ func marshalToFormat(data interface{}, format Format, indent int) ([]byte, error
 			// Handle nil node (can happen in preserve mode with empty trees)
 			if node == nil {
 				jsonData = nil
-			} else if err := node.Decode(&jsonData); err != nil {
-				return nil, fmt.Errorf("failed to decode node for JSON: %w", err)
+			} else {
+				if err := node.Load(&jsonData); err != nil {
+					return nil, fmt.Errorf("failed to decode node for JSON: %w", err)
+				}
 			}
 		}
 		// JSON only supports string keys, so normalize any non-string keys
 		normalizedData := normalizeKeys(jsonData)
-		indentStr := strings.Repeat(" ", indent)
+		indentStr := strings.Repeat(" ", styleOpts.EffectiveIndent())
 		return json.MarshalIndent(normalizedData, "", indentStr)
 	case FormatYAML:
 		var buf bytes.Buffer
-		enc := yaml.NewEncoder(&buf)
-		enc.SetIndent(indent)
-		if err := enc.Encode(data); err != nil {
-			_ = enc.Close() // Close on error, ignore close error
+		dumper, err := yaml.NewDumper(&buf, styleOpts.DumperOptions()...)
+		if err != nil {
 			return nil, err
 		}
-		if err := enc.Close(); err != nil {
+		toEncode := data
+		if node, ok := data.(*yaml.Node); ok {
+			toEncode = node
+		}
+		if err := dumper.Dump(toEncode); err != nil {
+			_ = dumper.Close()
+			return nil, err
+		}
+		if err := dumper.Close(); err != nil {
 			return nil, err
 		}
 		return buf.Bytes(), nil
@@ -231,10 +243,13 @@ func validateYAML(yamlBytes []byte, log Logger) error {
 	if len(yamlBytes) == 0 {
 		return nil // Empty YAML is valid
 	}
-	decoder := yaml.NewDecoder(bytes.NewReader(yamlBytes))
+	loader, err := yaml.NewLoader(bytes.NewReader(yamlBytes))
+	if err != nil {
+		return err
+	}
 	var v interface{}
 	for {
-		if err := decoder.Decode(&v); err != nil {
+		if err := loader.Load(&v); err != nil {
 			if err == io.EOF {
 				break
 			}

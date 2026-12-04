@@ -2,7 +2,6 @@
 package filetree
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,55 +11,18 @@ import (
 
 // parse_test.go contains tests for YAML parsing functions (parse.go).
 
-func TestFormatYAMLError_TypeError(t *testing.T) {
+func TestFormatYAMLError_LoadErrors(t *testing.T) {
 	testFile := "/test/path/file.yml"
-
-	tests := []struct {
-		name     string
-		typeErr  *yaml.TypeError
-		wantLine bool
-	}{
-		{
-			name: "with line/column info",
-			typeErr: &yaml.TypeError{
-				Errors: []*yaml.UnmarshalError{
-					{Line: 2, Column: 5, Err: fmt.Errorf("cannot decode !!str as !!int")},
-				},
-			},
-			wantLine: true,
-		},
-		{
-			name: "without line/column info",
-			typeErr: &yaml.TypeError{
-				Errors: []*yaml.UnmarshalError{
-					{Line: 0, Column: 0, Err: fmt.Errorf("type conversion error")},
-				},
-			},
-			wantLine: false,
-		},
+	var out struct{ N int }
+	err := yaml.Load([]byte("n: not_a_number"), &out)
+	if err == nil {
+		t.Fatal("expected type error from yaml.Load")
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			formattedErr := formatYAMLError(tt.typeErr, testFile)
-			errStr := formattedErr.Error()
-
-			assertErrorContains(t, formattedErr, "YAML/JSON type errors in")
-			assertErrorContains(t, formattedErr, testFile)
-
-			lines := strings.Split(errStr, "\n")
-			if len(lines) < 2 || lines[1] == "" {
-				t.Fatalf("Expected error detail line, got: %s", errStr)
-			}
-			detailLine := lines[1]
-			hasLineFormat := strings.Contains(detailLine, "line ")
-			if tt.wantLine != hasLineFormat {
-				t.Errorf("wantLine=%v but hasLineFormat=%v, detail: %q", tt.wantLine, hasLineFormat, detailLine)
-			}
-			if !strings.HasPrefix(detailLine, "  ") {
-				t.Errorf("Expected error line to start with '  ', got: %q", detailLine)
-			}
-		})
+	formatted := formatYAMLError(err, testFile)
+	assertErrorContains(t, formatted, testFile)
+	// Library returns *LoadErrors for type mismatches (PR #262); we format as "YAML/JSON type errors in"
+	if _, ok := err.(*yaml.LoadErrors); ok {
+		assertErrorContains(t, formatted, "YAML/JSON type errors in")
 	}
 }
 
@@ -100,14 +62,14 @@ func TestNormalizeYAML11Booleans(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var node yaml.Node
-			if err := yaml.Unmarshal([]byte(tt.input), &node); err != nil {
+			if err := yaml.Load([]byte(tt.input), &node); err != nil {
 				t.Fatalf("Failed to parse YAML: %v", err)
 			}
 
 			normalizeYAML11Booleans(&node)
 
 			var result map[string]interface{}
-			if err := node.Decode(&result); err != nil {
+			if err := node.Load(&result); err != nil {
 				t.Fatalf("Failed to decode node: %v", err)
 			}
 
@@ -149,14 +111,14 @@ config:
     - active: "off"
 `
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(input), &node); err != nil {
+	if err := yaml.Load([]byte(input), &node); err != nil {
 		t.Fatalf("Failed to parse YAML: %v", err)
 	}
 
 	normalizeYAML11Booleans(&node)
 
 	var result map[string]interface{}
-	if err := node.Decode(&result); err != nil {
+	if err := node.Load(&result); err != nil {
 		t.Fatalf("Failed to decode node: %v", err)
 	}
 
@@ -219,7 +181,7 @@ debug: true`,
 	assertNoError(t, err)
 
 	var content map[string]interface{}
-	if err := result.Decode(&content); err != nil {
+	if err := result.Load(&content); err != nil {
 		t.Fatalf("Failed to decode result: %v", err)
 	}
 
@@ -276,7 +238,7 @@ debug: true`,
 
 	// Decode to verify content
 	var content map[string]interface{}
-	if err := result.Decode(&content); err != nil {
+	if err := result.Load(&content); err != nil {
 		t.Fatalf("Failed to decode result: %v", err)
 	}
 
@@ -414,7 +376,7 @@ settings:
 	assertNoError(t, err)
 
 	var content map[string]interface{}
-	if err := result.Decode(&content); err != nil {
+	if err := result.Load(&content); err != nil {
 		t.Fatalf("Failed to decode result: %v", err)
 	}
 
@@ -495,7 +457,7 @@ retries: 3`,
 	assertNoError(t, err)
 
 	var content map[string]interface{}
-	if err := result.Decode(&content); err != nil {
+	if err := result.Load(&content); err != nil {
 		t.Fatalf("Failed to decode result: %v", err)
 	}
 

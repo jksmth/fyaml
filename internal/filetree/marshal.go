@@ -4,6 +4,8 @@ package filetree
 import (
 	"fmt"
 
+	"go.yaml.in/yaml/v4"
+
 	"github.com/jksmth/fyaml/internal/logger"
 )
 
@@ -40,6 +42,11 @@ type Options struct {
 	EnableAnchors   bool            // Enable cross-file anchor resolution
 	anchorRegistry  *anchorRegistry // Internal: populated during processing when cross-file anchors enabled
 
+	// YAML dump style (used by DumperOptions)
+	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
+	CompactSeqIndent *bool  // nil = non-compact (v3-style "  - ", false). true = compact "- "
+	QuotePreference  string // "" = legacy (default). "single", "double", or "legacy"
+
 	// Logging
 	Logger logger.Logger // Logger for verbose output (nil-safe: defaults to Nop())
 }
@@ -61,8 +68,47 @@ func (o *Options) hasAnchors() bool {
 	return o.anchorRegistry != nil && len(o.anchorRegistry.anchors) > 0
 }
 
+// EffectiveIndent returns the indent value, defaulting to 2 if not set or invalid.
+// Safe to call on nil receiver.
+func (o *Options) EffectiveIndent() int {
+	if o == nil || o.Indent < 1 {
+		return 2
+	}
+	return o.Indent
+}
+
+// DumperOptions returns yaml.Option slice for creating a Dumper with these settings.
+// Safe to call on nil receiver (returns v1 defaults: indent 2, non-compact sequences, legacy quoting).
+// V1 defaults maintain backward compatibility with go-yaml v3 / v4.0.0-rc.3 output.
+func (o *Options) DumperOptions() []yaml.Option {
+	opts := []yaml.Option{yaml.WithIndent(o.EffectiveIndent())}
+	
+	// CompactSeqIndent: default false (non-compact, v3 style) for v1 backward compatibility
+	compactSeq := false
+	if o != nil && o.CompactSeqIndent != nil {
+		compactSeq = *o.CompactSeqIndent
+	}
+	opts = append(opts, yaml.WithCompactSeqIndent(compactSeq))
+	
+	// QuotePreference: default "legacy" for v1 backward compatibility
+	quoteStyle := yaml.QuoteLegacy
+	if o != nil {
+		switch o.QuotePreference {
+		case "single":
+			quoteStyle = yaml.QuoteSingle
+		case "double":
+			quoteStyle = yaml.QuoteDouble
+		case "legacy", "":
+			quoteStyle = yaml.QuoteLegacy
+		}
+	}
+	opts = append(opts, yaml.WithQuotePreference(quoteStyle))
+	
+	return opts
+}
+
 // MarshalYAML serializes the tree into YAML.
-// Implements yaml.Marshaler interface (called by yaml.Marshal).
+// Implements yaml.Marshaler (used by yaml.Dump and Dumper.Dump).
 func (n *Node) MarshalYAML() (interface{}, error) {
 	return n.Marshal(nil)
 }

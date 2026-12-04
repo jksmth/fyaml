@@ -32,6 +32,8 @@ var (
 	mode            string
 	mergeStrategy   string
 	chroot          string
+	compactSequences bool
+	quote            string
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -83,6 +85,11 @@ Examples:
 			return err
 		}
 
+		parsedQuote, err := fyaml.ParseQuotePreference(quote)
+		if err != nil {
+			return err
+		}
+
 		if indent < 1 {
 			return fmt.Errorf("invalid indent: %d (must be at least 1)", indent)
 		}
@@ -99,16 +106,22 @@ Examples:
 
 		// Build PackOptions from flags
 		opts := fyaml.PackOptions{
-			Dir:             targetDir,
-			Format:          parsedFormat,
-			Mode:            parsedMode,
-			MergeStrategy:   parsedMergeStrategy,
-			EnableIncludes:  enableIncludes,
-			ConvertBooleans: convertBooleans,
-			EnableAnchors:   enableAnchors,
-			Indent:          indent,
-			Chroot:          chroot,
-			Logger:          log,
+			Dir:               targetDir,
+			Format:            parsedFormat,
+			Mode:              parsedMode,
+			MergeStrategy:     parsedMergeStrategy,
+			EnableIncludes:    enableIncludes,
+			ConvertBooleans:   convertBooleans,
+			EnableAnchors:     enableAnchors,
+			Indent:            indent,
+			QuotePreference:   parsedQuote,
+			Chroot:            chroot,
+			Logger:            log,
+		}
+		// Set compact sequences if flag is set (v4 style is opt-in)
+		if compactSequences {
+			t := true
+			opts.CompactSeqIndent = &t
 		}
 
 		// Call the public API
@@ -168,6 +181,10 @@ func init() {
 		"Merge strategy: 'shallow' (last wins) or 'deep' (recursive)")
 	rootCmd.PersistentFlags().StringVar(&chroot, "chroot", "",
 		"Security/confinement boundary for includes (default: same as DIR)")
+	rootCmd.PersistentFlags().BoolVar(&compactSequences, "compact-sequences", false,
+		"Use compact sequence style (- ) instead of full block (  - ). Default: false (full block, v3 compatible)")
+	rootCmd.PersistentFlags().StringVar(&quote, "quote", "",
+		"String quoting style: single ('x'), double (\"x\"), or legacy (mixed, v3 compatible). Default: legacy")
 
 	// Version flag
 	rootCmd.Flags().BoolP("version", "V", false,

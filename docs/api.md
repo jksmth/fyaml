@@ -243,16 +243,18 @@ Configures how a directory is packed into a single document.
 
 ```go
 type PackOptions struct {
-    Dir             string        // Required: directory to pack
-    Format          Format        // Output format (default: FormatYAML)
-    Mode            Mode          // Output mode (default: ModeCanonical)
-    MergeStrategy   MergeStrategy // Merge strategy (default: MergeShallow)
-    EnableIncludes  bool          // Process include directives
-    EnableAnchors   bool          // Enable anchor references across files
-    ConvertBooleans bool          // Convert YAML 1.1 booleans
-    Chroot          string        // Security boundary for includes (default: Dir)
-    Indent          int           // Indentation spaces (default: 2)
-    Logger          Logger        // Optional logger (default: no-op)
+    Dir              string        // Required: directory to pack
+    Format           Format        // Output format (default: FormatYAML)
+    Mode             Mode          // Output mode (default: ModeCanonical)
+    MergeStrategy    MergeStrategy // Merge strategy (default: MergeShallow)
+    EnableIncludes   bool          // Process include directives
+    EnableAnchors    bool          // Enable anchor references across files
+    ConvertBooleans  bool          // Convert YAML 1.1 booleans
+    Chroot           string        // Security boundary for includes (default: Dir)
+    Indent           int           // Indentation spaces (default: 2)
+    CompactSeqIndent *bool         // Sequence indentation style (default: non-compact/full block)
+    QuotePreference  string        // String quoting preference (default: legacy)
+    Logger           Logger        // Optional logger (default: no-op)
 }
 ```
 
@@ -266,7 +268,9 @@ type PackOptions struct {
 - **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file.
 - **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.
-- **Indent** - Number of spaces for indentation. Defaults to 2 if zero. Must be at least 1.
+- **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, go-yaml v4 requires 2-9; values outside that range produce an error from the library. For JSON, must be at least 1.
+- **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = default v3-compatible full block (`  - `). `true` = compact v4 style (`- `). `false` = full block. Only affects YAML output.
+- **QuotePreference** - Controls string quoting in YAML output. `""` = default legacy (v3-compatible mixed quoting). `"single"` = single quotes. `"double"` = double quotes. `"legacy"` = mixed quoting. Only affects YAML output.
 - **Logger** - Optional logger for verbose output. If nil, no logging is performed.
 
 **Example:**

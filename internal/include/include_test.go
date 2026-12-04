@@ -253,7 +253,7 @@ steps:
 `
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -268,7 +268,7 @@ steps:
 	}
 
 	// Marshal back and verify include was replaced
-	out, err := yaml.Marshal(&node)
+	out, err := yaml.Dump(&node)
 	if err != nil {
 		t.Fatalf("Failed to marshal YAML: %v", err)
 	}
@@ -476,7 +476,7 @@ func TestProcessIncludeTag_YAMLFile(t *testing.T) {
 config: !include defaults.yml`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -491,7 +491,7 @@ config: !include defaults.yml`
 	}
 
 	// Marshal back and verify include was replaced
-	out, err := yaml.Marshal(&node)
+	out, err := yaml.Dump(&node)
 	if err != nil {
 		t.Fatalf("Failed to marshal YAML: %v", err)
 	}
@@ -524,7 +524,7 @@ func TestProcessIncludeTag_NestedYAML(t *testing.T) {
 config: !include defaults.yml`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -539,7 +539,7 @@ config: !include defaults.yml`
 	}
 
 	// Marshal back and verify structure
-	out, err := yaml.Marshal(&node)
+	out, err := yaml.Dump(&node)
 	if err != nil {
 		t.Fatalf("Failed to marshal YAML: %v", err)
 	}
@@ -564,7 +564,7 @@ func TestProcessIncludeTextTag_TextFile(t *testing.T) {
 command: !include-text script.sh`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -579,7 +579,7 @@ command: !include-text script.sh`
 	}
 
 	// Marshal back and verify include was replaced with text
-	out, err := yaml.Marshal(&node)
+	out, err := yaml.Dump(&node)
 	if err != nil {
 		t.Fatalf("Failed to marshal YAML: %v", err)
 	}
@@ -610,7 +610,7 @@ func TestProcessIncludeTextTag_EquivalentToDirective(t *testing.T) {
 	// Test with !include-text tag
 	yamlContentTag := `command: !include-text script.sh`
 	var nodeTag yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContentTag), &nodeTag); err != nil {
+	if err := yaml.Load([]byte(yamlContentTag), &nodeTag); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 	err = ProcessIncludeTextTag(&nodeTag, tmpDir, absTmpDir)
@@ -621,7 +621,7 @@ func TestProcessIncludeTextTag_EquivalentToDirective(t *testing.T) {
 	// Test with <<include()>> directive
 	yamlContentDirective := `command: <<include(script.sh)>>`
 	var nodeDirective yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContentDirective), &nodeDirective); err != nil {
+	if err := yaml.Load([]byte(yamlContentDirective), &nodeDirective); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 	err = InlineIncludes(&nodeDirective, tmpDir, absTmpDir)
@@ -631,10 +631,10 @@ func TestProcessIncludeTextTag_EquivalentToDirective(t *testing.T) {
 
 	// Both should produce equivalent content when decoded
 	var resultTag, resultDirective interface{}
-	if err := nodeTag.Decode(&resultTag); err != nil {
+	if err := nodeTag.Load(&resultTag); err != nil {
 		t.Fatalf("Failed to decode tag result: %v", err)
 	}
-	if err := nodeDirective.Decode(&resultDirective); err != nil {
+	if err := nodeDirective.Load(&resultDirective); err != nil {
 		t.Fatalf("Failed to decode directive result: %v", err)
 	}
 
@@ -680,7 +680,7 @@ steps:
   - validate: <<include(validate.sh)>>`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(mainContent), &node); err != nil {
+	if err := yaml.Load([]byte(mainContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -696,7 +696,7 @@ steps:
 	}
 
 	// Marshal and verify all includes were processed
-	out, err := yaml.Marshal(&node)
+	out, err := yaml.Dump(&node)
 	if err != nil {
 		t.Fatalf("Failed to marshal YAML: %v", err)
 	}
@@ -730,7 +730,7 @@ func TestProcessIncludeTag_ErrorInvalidNodeType(t *testing.T) {
   - item2`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -750,7 +750,7 @@ func TestProcessIncludeTextTag_ErrorInvalidNodeType(t *testing.T) {
   - item2`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -782,7 +782,7 @@ func TestProcessIncludeTag_PathEscaping(t *testing.T) {
 	yamlContent := fmt.Sprintf(`config: !include %s`, relPath)
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -880,7 +880,7 @@ func TestNestedIncludes(t *testing.T) {
 	// Main file includes level1
 	mainContent := `root: !include level1.yml`
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(mainContent), &node); err != nil {
+	if err := yaml.Load([]byte(mainContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -895,7 +895,7 @@ func TestNestedIncludes(t *testing.T) {
 	}
 
 	// Marshal and verify nested includes were processed
-	out, err := yaml.Marshal(&node)
+	out, err := yaml.Dump(&node)
 	if err != nil {
 		t.Fatalf("Failed to marshal YAML: %v", err)
 	}
@@ -920,7 +920,7 @@ func TestProcessIncludeTag_JSONFile(t *testing.T) {
 config: !include defaults.json`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlContent), &node); err != nil {
+	if err := yaml.Load([]byte(yamlContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -936,7 +936,7 @@ config: !include defaults.json`
 
 	// Decode and verify JSON was parsed and included
 	var result map[string]interface{}
-	if err := node.Decode(&result); err != nil {
+	if err := node.Load(&result); err != nil {
 		t.Fatalf("Failed to decode result: %v", err)
 	}
 
@@ -973,7 +973,7 @@ func TestProcessIncludes_JSONFileWithDirective(t *testing.T) {
 }`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(jsonContent), &node); err != nil {
+	if err := yaml.Load([]byte(jsonContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal JSON: %v", err)
 	}
 
@@ -990,7 +990,7 @@ func TestProcessIncludes_JSONFileWithDirective(t *testing.T) {
 
 	// Decode and verify
 	var result map[string]interface{}
-	if err := node.Decode(&result); err != nil {
+	if err := node.Load(&result); err != nil {
 		t.Fatalf("Failed to decode result: %v", err)
 	}
 
@@ -1016,7 +1016,7 @@ func TestProcessIncludeTag_JSONFileWithTag(t *testing.T) {
 }`
 
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(mainContent), &node); err != nil {
+	if err := yaml.Load([]byte(mainContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal JSON with tag: %v", err)
 	}
 
@@ -1032,7 +1032,7 @@ func TestProcessIncludeTag_JSONFileWithTag(t *testing.T) {
 
 	// Decode and verify
 	var result map[string]interface{}
-	if err := node.Decode(&result); err != nil {
+	if err := node.Load(&result); err != nil {
 		t.Fatalf("Failed to decode result: %v", err)
 	}
 
@@ -1095,7 +1095,7 @@ script:
 
 	// Parse and process includes
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte(mainContent), &node); err != nil {
+	if err := yaml.Load([]byte(mainContent), &node); err != nil {
 		t.Fatalf("Failed to unmarshal YAML: %v", err)
 	}
 
@@ -1111,7 +1111,7 @@ script:
 	}
 
 	// Marshal and verify the script content was included
-	out, err := yaml.Marshal(&node)
+	out, err := yaml.Dump(&node)
 	if err != nil {
 		t.Fatalf("Failed to marshal YAML: %v", err)
 	}

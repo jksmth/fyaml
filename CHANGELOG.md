@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+* **go-yaml v4.0.0 upgrade** - Upgraded from `v4.0.0-rc.3` to stable `v4.0.0` release
+* **V1 output defaults maintain backward compatibility**: Default YAML output style matches go-yaml v3 / v4.0.0-rc.3:
+  - Sequence indentation: Full block style (`  - `) by default (v3 compatible)
+  - String quoting: Legacy mixed quoting by default (v3 compatible)
+  - V4 styles available via `--compact-sequences` and `--quote single|double` flags
+  - **Note**: V2 release will switch defaults to go-yaml v4 native styles
+* API changes: Updated to use go-yaml v4 API (Load/Dump instead of Unmarshal/Marshal, NewLoader/NewDumper instead of NewDecoder/NewEncoder)
+* Error handling: Updated to use go-yaml v4 error types (LoadError/LoadErrors instead of ParserError/TypeError)
+
+### Added
+
+* `--compact-sequences` flag: Opt into compact sequence style (`- `) instead of full block (`  - `)
+* `--quote` flag: Control string quoting: `single`, `double`, or `legacy` (default: `legacy` for v3 compatibility)
+* `CompactSeqIndent` field in PackOptions API (nil defaults to false for v1 backward compatibility)
+* `QuotePreference` field in PackOptions API (empty string defaults to "legacy" for v1 backward compatibility)
+
+### Minor Behavior Changes
+
+* **YAML indent validation**: go-yaml v4 enforces indentation limits. Valid indent values are 2-9 spaces (inclusive). Values outside this range will produce an error. Previous versions had no upper limit.
+* **!!merge tag in preserve mode**: The explicit `!!merge` tag is no longer emitted before merge keys (`<<:`) in preserve mode. The merge functionality works identically, but the tag is not output. This is documented go-yaml v4 behavior.
+* **Error wording**: Error messages may differ slightly due to go-yaml v4 internal changes, but all errors remain clear and actionable.
+
 ## [1.15.4](https://github.com/jksmth/fyaml/compare/v1.15.3...v1.15.4) (2026-01-19)
 
 

@@ -283,7 +283,7 @@ m: 3`,
 		t.Fatal("Canonical mode should return interface{}, not *yaml.Node")
 	}
 
-	out, err := yaml.Marshal(result)
+	out, err := yaml.Dump(result)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -307,10 +307,10 @@ func TestMarshal_RendersToYAML(t *testing.T) {
 
 	resultMap := createTreeAndMarshal(t, tmpDir)
 
-	out, err := yaml.Marshal(resultMap)
+	out, err := yaml.Dump(resultMap)
 	assertNoError(t, err)
 	if len(out) == 0 {
-		t.Error("yaml.Marshal() returned empty output")
+		t.Error("yaml.Dump() returned empty output")
 	}
 
 	if _, ok := resultMap["sub_dir"]; !ok {
@@ -615,7 +615,7 @@ func TestYAMLEncoderSortsBoolIntString(t *testing.T) {
 		"apple": 5,
 	}
 
-	out, err := yaml.Marshal(m)
+	out, err := yaml.Dump(m)
 	assertNoError(t, err)
 
 	outStr := string(out)
@@ -657,7 +657,7 @@ func TestYAMLEncoderDeterministic(t *testing.T) {
 
 	var outputs []string
 	for i := 0; i < 10; i++ {
-		out, err := yaml.Marshal(m)
+		out, err := yaml.Dump(m)
 		assertNoError(t, err)
 		outputs = append(outputs, string(out))
 	}

@@ -70,10 +70,12 @@ fyaml [global flags] [DIR] [flags]
 - `--enable-anchors` - Enable anchor references across different files (extension)
 - `--enable-includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (extension)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
-- `--indent int` - Number of spaces for indentation (default: `2`)
+- `--indent int` - Number of spaces for indentation. Valid range: 2-9 (default: `2`)
+- `--compact-sequences` - Use compact sequence style (`- `) instead of full block (`  - `). Default: false (full block, v3 compatible)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
 - `-o, --output string` - Write output to file, or `-` for stdin when used with `--check` (default: stdout)
+- `--quote string` - String quoting style: `single` ('x'), `double` ("x"), or `legacy` (mixed, v3 compatible). Default: `legacy`
 - `-V, --version` - Print version information and exit
 
 **Examples:**
@@ -634,8 +636,10 @@ fyaml config/ --indent 4
 **Behavior:**
 
 - Applies to both YAML and JSON output formats
-- Must be a positive integer (error message: "must be positive")
-- YAML output uses the specified indent spacing
+- Must be a positive integer (values < 1 produce an error: "must be positive")
+- **YAML:** go-yaml v4 requires 2-9 spaces. Values outside that range (e.g. 1 or 10) produce an error from the library.
+- **JSON:** any positive integer is accepted
+- YAML output uses the specified indent spacing (when within 2-9)
 - JSON output uses the specified indent spacing
 
 **Examples:**
@@ -784,7 +788,7 @@ fyaml -m preserve         # Preserve order and comments
 - Keys maintain the order they appear in source files
 - Comments are preserved in YAML output
 - Deterministic output (same input always produces same output)
-- YAML syntax may be normalized (e.g., merge keys may be emitted with explicit `!!merge` tags)
+- YAML syntax may be normalized (e.g., merge keys `<<:` are printed without the explicit `!!merge` tag)
 - Ideal for maintaining documentation in comments and preserving the authored structure from source files
 
 **Interaction with JSON Output:**

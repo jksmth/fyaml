@@ -12,6 +12,7 @@ import (
 
 	"github.com/jksmth/fyaml/internal/include"
 	"go.yaml.in/yaml/v4"
+	"go.yaml.in/yaml/v4/plugin/aliasdata"
 )
 
 // parseYAMLFile reads and parses a YAML file, applying includes and boolean conversion.
@@ -68,7 +69,7 @@ func (n *Node) prepareYAMLBuffer(opts *Options) ([]byte, bool, error) {
 		return buf, false, nil
 	}
 
-	prepended, prependErr := prependAnchorsToYAML(buf, opts.anchorRegistry)
+	prepended, prependErr := prependAnchorsToYAML(buf, opts.anchorRegistry, opts)
 	if prependErr != nil {
 		// If prepending fails, try parsing without it (might work if no cross-file aliases)
 		opts.log().Debugf("Failed to prepend anchors to %s, trying without: %v", n.FullPath, prependErr)
@@ -89,12 +90,26 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		return nil, err
 	}
 
-	decoder := yaml.NewDecoder(bytes.NewReader(buf))
+	// Configure loader options for cross-document anchors if enabled
+	loaderOpts := []yaml.Option{}
+	if opts != nil && opts.EnableAnchors {
+		// Enable stream-level anchors so anchors are retained across documents
+		aliasdataPlugin, err := aliasdata.New(aliasdata.WithStream(true))
+		if err != nil {
+			return nil, err
+		}
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(aliasdataPlugin))
+	}
+
+	loader, err := yaml.NewLoader(bytes.NewReader(buf), loaderOpts...)
+	if err != nil {
+		return nil, formatYAMLError(err, n.FullPath)
+	}
 	var documents []*yaml.Node
 
 	for {
 		var doc yaml.Node
-		if err := decoder.Decode(&doc); err != nil {
+		if err := loader.Load(&doc); err != nil {
 			if err == io.EOF {
 				break
 			}
@@ -217,27 +232,28 @@ func formatYAMLError(err error, filePath string) error {
 		return nil
 	}
 
-	// Check for ParserError (syntax errors)
-	var parserErr *yaml.ParserError
-	if errors.As(err, &parserErr) {
-		return fmt.Errorf("YAML/JSON syntax error in %s:%d:%d: %s",
-			filePath, parserErr.Line, parserErr.Column, parserErr.Message)
-	}
-
-	// Check for TypeError (type conversion errors)
-	var typeErr *yaml.TypeError
-	if errors.As(err, &typeErr) {
+	// LoadErrors first: LoadErrors.As can match *ConstructError, so *LoadErrors
+	// would otherwise be handled as a single LoadError.
+	var loadErrors *yaml.LoadErrors
+	if errors.As(err, &loadErrors) {
 		var errMsgs []string
-		for _, e := range typeErr.Errors {
-			if e.Line > 0 && e.Column > 0 {
+		for _, e := range loadErrors.Errors {
+			if e.Mark.Line > 0 || e.Mark.Column > 0 {
 				errMsgs = append(errMsgs, fmt.Sprintf("  line %d:%d: %v",
-					e.Line, e.Column, e.Err))
+					e.Mark.Line, e.Mark.Column, e.Message))
 			} else {
-				errMsgs = append(errMsgs, fmt.Sprintf("  %v", e.Err))
+				errMsgs = append(errMsgs, fmt.Sprintf("  %v", e.Message))
 			}
 		}
 		return fmt.Errorf("YAML/JSON type errors in %s:\n%s",
 			filePath, strings.Join(errMsgs, "\n"))
+	}
+
+	// LoadError: single syntax/construct error with position
+	var loadErr *yaml.LoadError
+	if errors.As(err, &loadErr) {
+		return fmt.Errorf("YAML/JSON syntax error in %s:%d:%d: %s",
+			filePath, loadErr.Mark.Line, loadErr.Mark.Column, loadErr.Message)
 	}
 
 	// Fallback to generic error with file path
