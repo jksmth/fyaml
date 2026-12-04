@@ -71,9 +71,11 @@ fyaml [global flags] [DIR] [flags]
 - `--enable-includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (extension)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
 - `--indent int` - Number of spaces for indentation (default: `2`)
+- `--indent-sequences` - Indent list items with full block (`  - `). Default uses compact form (`- `)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
 - `-o, --output string` - Write output to file, or `-` for stdin when used with `--check` (default: stdout)
+- `--quote string` - When a string must be quoted: `single` ('x'), `double` ("x"), or `legacy` (mixed, go-yaml v2/v3). Default: `single`
 - `-V, --version` - Print version information and exit
 
 **Examples:**
@@ -634,8 +636,10 @@ fyaml config/ --indent 4
 **Behavior:**
 
 - Applies to both YAML and JSON output formats
-- Must be a positive integer (error message: "must be positive")
-- YAML output uses the specified indent spacing
+- Must be a positive integer (values < 1 produce an error: "must be positive")
+- **YAML:** go-yaml v4 requires 2-9 spaces. Values outside that range (e.g. 1 or 10) produce an error from the library.
+- **JSON:** any positive integer is accepted
+- YAML output uses the specified indent spacing (when within 2-9)
 - JSON output uses the specified indent spacing
 
 **Examples:**

@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+* Upgraded go-yaml dependency from v4.0.0-rc.3 to stable v4.0.0 release
+* API changes: Updated to use go-yaml v4 API (Load/Dump instead of Unmarshal/Marshal, NewLoader/NewDumper instead of NewDecoder/NewEncoder)
+* Error handling: Updated to use go-yaml v4 error types (LoadError/LoadErrors instead of ParserError/TypeError)
+* Indent validation: YAML output now requires 2-9 spaces for indentation (enforced by go-yaml v4); values outside this range will produce an error
+
+### Added
+
+* `--indent-sequences` flag: Control sequence indentation style (compact `- ` vs full block `  - `)
+* `--quote` flag: Control string quoting preference in YAML output (single, double, or legacy for v2/v3-like mixed quoting)
+* `CompactSeqIndent` field in PackOptions API
+* `QuotePreference` field in PackOptions API
+
 ## [1.15.4](https://github.com/jksmth/fyaml/compare/v1.15.3...v1.15.4) (2026-01-19)
 
 
