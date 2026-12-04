@@ -118,10 +118,10 @@ Examples:
 			Chroot:            chroot,
 			Logger:            log,
 		}
-		if indentSequences {
-			f := false
-			opts.CompactSeqIndent = &f
-		}
+		// Always use non-compact sequence indentation for backward compatibility with v3
+		// (go-yaml v4 defaults to compact, but v3 used non-compact)
+		f := false
+		opts.CompactSeqIndent = &f
 
 		// Call the public API
 		result, err := fyaml.Pack(context.Background(), opts)

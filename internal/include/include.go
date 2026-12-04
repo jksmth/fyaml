@@ -87,16 +87,17 @@ func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 		return "", err
 	}
 
-	// Use os.Root to read file - automatically prevents directory traversal
-	root, err := os.OpenRoot(absChroot)
+	// Read file with explicit path traversal check
+	fullPath := filepath.Join(absChroot, relPath)
+	cleanPath, err := filepath.Abs(fullPath)
 	if err != nil {
-		return "", fmt.Errorf("could not open chroot %s: %w", chroot, err)
+		return "", fmt.Errorf("could not resolve path %s: %w", fullPath, err)
 	}
-	defer func() {
-		_ = root.Close() // Ignore error in defer - resource cleanup
-	}()
+	if !strings.HasPrefix(cleanPath, absChroot+string(filepath.Separator)) && cleanPath != absChroot {
+		return "", fmt.Errorf("path %s escapes chroot boundary %s", relPath, chroot)
+	}
 
-	data, err := root.ReadFile(relPath)
+	data, err := os.ReadFile(cleanPath)
 	if err != nil {
 		return "", fmt.Errorf("could not open %s for inclusion", path)
 	}
@@ -112,16 +113,17 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 		return nil, err
 	}
 
-	// Use os.Root to read file - automatically prevents directory traversal
-	root, err := os.OpenRoot(absChroot)
+	// Read file with explicit path traversal check
+	fullPath := filepath.Join(absChroot, relPath)
+	cleanPath, err := filepath.Abs(fullPath)
 	if err != nil {
-		return nil, fmt.Errorf("could not open chroot %s: %w", chroot, err)
+		return nil, fmt.Errorf("could not resolve path %s: %w", fullPath, err)
 	}
-	defer func() {
-		_ = root.Close() // Ignore error in defer - resource cleanup
-	}()
+	if !strings.HasPrefix(cleanPath, absChroot+string(filepath.Separator)) && cleanPath != absChroot {
+		return nil, fmt.Errorf("path %s escapes chroot boundary %s", relPath, chroot)
+	}
 
-	data, err := root.ReadFile(relPath)
+	data, err := os.ReadFile(cleanPath)
 	if err != nil {
 		return nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
 	}
