@@ -68,13 +68,26 @@ jobs:
           # Get latest released version
           # Prefer .release-please-manifest.json if it exists, otherwise use git tags
           if [[ -f .release-please-manifest.json ]]; then
-            LATEST_VERSION=$(jq -r '..' .release-please-manifest.json | head -1)
-            echo "Latest version (from manifest): ${LATEST_VERSION}"
+            LATEST_VERSION=$(jq -r '.["."] // empty' .release-please-manifest.json)
+            if [[ -n "${LATEST_VERSION}" ]]; then
+              echo "Latest version (from manifest): ${LATEST_VERSION}"
+            else
+              # Manifest exists but root package not found, fall back to tags
+              LATEST_TAG=$(git tag --sort=-v:refname | head -1 || echo "v0.0.0")
+              LATEST_VERSION="${LATEST_TAG#v}"
+              echo "Latest version (from tags, manifest empty): ${LATEST_VERSION}"
+            fi
           else
             LATEST_TAG=$(git tag --sort=-v:refname | head -1 || echo "v0.0.0")
             LATEST_VERSION="${LATEST_TAG#v}"
             echo "Latest version (from tags): ${LATEST_VERSION}"
           fi
+          
+          # Strip leading 'v' and any pre-release suffix (e.g., -alpha, -beta, -rc.1)
+          NEW_VERSION="${NEW_VERSION#v}"
+          NEW_VERSION="${NEW_VERSION%%-*}"
+          LATEST_VERSION="${LATEST_VERSION#v}"
+          LATEST_VERSION="${LATEST_VERSION%%-*}"
           
           # Parse versions into components
           IFS='.' read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "${NEW_VERSION}"
