@@ -87,17 +87,16 @@ func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 		return "", err
 	}
 
-	// Read file with explicit path traversal check
-	fullPath := filepath.Join(absChroot, relPath)
-	cleanPath, err := filepath.Abs(fullPath)
+	// Use os.Root to read file - automatically prevents directory traversal
+	root, err := os.OpenRoot(absChroot)
 	if err != nil {
-		return "", fmt.Errorf("could not resolve path %s: %w", fullPath, err)
+		return "", fmt.Errorf("could not open chroot %s: %w", chroot, err)
 	}
-	if !strings.HasPrefix(cleanPath, absChroot+string(filepath.Separator)) && cleanPath != absChroot {
-		return "", fmt.Errorf("path %s escapes chroot boundary %s", relPath, chroot)
-	}
+	defer func() {
+		_ = root.Close() // Ignore error in defer - resource cleanup
+	}()
 
-	data, err := os.ReadFile(cleanPath)
+	data, err := root.ReadFile(relPath)
 	if err != nil {
 		return "", fmt.Errorf("could not open %s for inclusion", path)
 	}
@@ -113,30 +112,26 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 		return nil, err
 	}
 
-	// Read file with explicit path traversal check
-	fullPath := filepath.Join(absChroot, relPath)
-	cleanPath, err := filepath.Abs(fullPath)
+	// Use os.Root to read file - automatically prevents directory traversal
+	root, err := os.OpenRoot(absChroot)
 	if err != nil {
-		return nil, fmt.Errorf("could not resolve path %s: %w", fullPath, err)
+		return nil, fmt.Errorf("could not open chroot %s: %w", chroot, err)
 	}
-	if !strings.HasPrefix(cleanPath, absChroot+string(filepath.Separator)) && cleanPath != absChroot {
-		return nil, fmt.Errorf("path %s escapes chroot boundary %s", relPath, chroot)
-	}
+	defer func() {
+		_ = root.Close() // Ignore error in defer - resource cleanup
+	}()
 
-	data, err := os.ReadFile(cleanPath)
+	data, err := root.ReadFile(relPath)
 	if err != nil {
 		return nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
 	}
 
 	var f Fragment
-	err = yaml.Load(data, &f)
+	err = yaml.Unmarshal(data, &f)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
 
-	// With go-yaml v4, Load into Fragment uses Construct's document() which unwraps
-	// DocumentNode and passes Content[0] to UnmarshalYAML. f.Content is thus the
-	// document root (mapping/sequence), not a DocumentNode. We return it as-is.
 	return f.Content, nil
 }
 
