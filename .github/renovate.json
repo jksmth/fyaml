@@ -9,27 +9,62 @@
 
   "reviewers": ["jksmth"],
 
+  "rebaseWhen": "behind-base-branch",
+  "postUpdateOptions": ["gomodTidy"],
+
   "packageRules": [
     {
+      "description": "Automerge digest-only updates",
+      "matchUpdateTypes": ["digest"],
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Automerge patch updates",
       "matchUpdateTypes": ["patch"],
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash",
       "platformAutomerge": true,
-      "rebaseWhen": "conflicted",
       "groupName": "all patch dependencies",
       "groupSlug": "all-patch"
     },
     {
+      "description": "Manual review for minor updates",
       "matchUpdateTypes": ["minor"],
       "automerge": false,
       "groupName": "all minor dependencies",
       "groupSlug": "all-minor"
     },
     {
+      "description": "Automerge GitHub Actions patch updates",
       "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions",
-      "groupSlug": "github-actions"
+      "matchUpdateTypes": ["patch"],
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash",
+      "platformAutomerge": true,
+      "groupName": "GitHub Actions (patch)",
+      "groupSlug": "github-actions-patch"
+    },
+    {
+      "description": "Manual review for GitHub Actions minor updates",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor"],
+      "automerge": false,
+      "groupName": "GitHub Actions (minor)",
+      "groupSlug": "github-actions-minor"
+    },
+    {
+      "description": "Manual review for alpine base image minor/major updates",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["alpine"],
+      "matchUpdateTypes": ["minor", "major"],
+      "automerge": false,
+      "groupName": "alpine base image",
+      "groupSlug": "alpine-base"
     }
   ]
 }
