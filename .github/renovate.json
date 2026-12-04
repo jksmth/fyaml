@@ -9,27 +9,117 @@
 
   "reviewers": ["jksmth"],
 
+  "rebaseWhen": "behind-base-branch",
+  "postUpdateOptions": ["gomodTidy"],
+  "osvVulnerabilityAlerts": true,
+
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"],
+    "automerge": true,
+    "automergeType": "pr",
+    "automergeStrategy": "squash",
+    "platformAutomerge": true,
+    "packageRules": [
+      {
+        "description": "Security fixes for runtime dependencies (triggers release)",
+        "matchManagers": ["gomod", "dockerfile"],
+        "semanticCommitType": "fix"
+      },
+      {
+        "description": "Security fixes for dev/CI dependencies (no release)",
+        "matchManagers": ["github-actions", "pip_requirements"],
+        "semanticCommitType": "chore"
+      }
+    ]
+  },
+
   "packageRules": [
     {
+      "description": "Automerge digest-only updates for dev/CI dependencies (GitHub Actions, non-runtime images)",
+      "matchUpdateTypes": ["digest"],
+      "semanticCommitType": "chore",
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Automerge alpine base image digest updates (runtime, triggers release)",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["alpine"],
+      "matchFileNames": ["Dockerfile.alpine"],
+      "matchUpdateTypes": ["digest"],
+      "semanticCommitType": "fix",
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Automerge alpine base image patch updates (runtime, triggers release)",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["alpine"],
+      "matchFileNames": ["Dockerfile.alpine"],
       "matchUpdateTypes": ["patch"],
+      "semanticCommitType": "fix",
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Manual review for alpine base image minor/major updates (runtime, triggers release)",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["alpine"],
+      "matchFileNames": ["Dockerfile.alpine"],
+      "matchUpdateTypes": ["minor", "major"],
+      "semanticCommitType": "fix",
+      "automerge": false,
+      "groupName": "alpine base image",
+      "groupSlug": "alpine-base"
+    },
+    {
+      "description": "Automerge Go module patch updates (runtime deps and go directive, triggers release)",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["patch"],
+      "semanticCommitType": "fix",
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash",
       "platformAutomerge": true,
-      "rebaseWhen": "conflicted",
-      "groupName": "all patch dependencies",
-      "groupSlug": "all-patch"
+      "groupName": "Go module patch dependencies",
+      "groupSlug": "gomod-patch"
     },
     {
-      "matchUpdateTypes": ["minor"],
+      "description": "Manual review for Go module minor/major updates (runtime deps and go/toolchain directives, triggers release)",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "major"],
+      "semanticCommitType": "fix",
       "automerge": false,
-      "groupName": "all minor dependencies",
-      "groupSlug": "all-minor"
+      "groupName": "Go module minor/major dependencies",
+      "groupSlug": "gomod-minor-major"
     },
     {
-      "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions",
-      "groupSlug": "github-actions"
+      "description": "Automerge dev/CI patch updates (GitHub Actions, docs deps)",
+      "matchManagers": ["github-actions", "pip_requirements"],
+      "matchUpdateTypes": ["patch"],
+      "semanticCommitType": "chore",
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash",
+      "platformAutomerge": true,
+      "groupName": "dev/CI patch dependencies",
+      "groupSlug": "dev-ci-patch"
+    },
+    {
+      "description": "Manual review for dev/CI minor/major updates (GitHub Actions, docs deps)",
+      "matchManagers": ["github-actions", "pip_requirements"],
+      "matchUpdateTypes": ["minor", "major"],
+      "semanticCommitType": "chore",
+      "automerge": false,
+      "groupName": "dev/CI minor/major dependencies",
+      "groupSlug": "dev-ci-minor-major"
     }
   ]
 }

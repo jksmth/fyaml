@@ -30,6 +30,91 @@ jobs:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           release-type: go
 
+      - name: Auto-merge patch release PRs
+        if: ${{ steps.rp.outputs.pr != '' && steps.rp.outputs.release_created != 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          PR_JSON: ${{ steps.rp.outputs.pr }}
+        run: |
+          set -euo pipefail
+          
+          # Extract PR number from JSON object (release-please-action v5 returns JSON)
+          PR_NUMBER=$(echo "${PR_JSON}" | jq -r '.number')
+          if [[ -z "${PR_NUMBER}" ]] || [[ "${PR_NUMBER}" == "null" ]]; then
+            echo "Warning: Could not extract PR number from output, skipping auto-merge"
+            exit 0
+          fi
+          
+          echo "Release PR #${PR_NUMBER} detected, checking if it's a patch release..."
+          
+          # Get PR title to extract version
+          PR_TITLE=$(gh pr view "${PR_NUMBER}" --json title --jq '.title' 2>/dev/null || echo "")
+          if [[ -z "${PR_TITLE}" ]]; then
+            echo "Warning: Could not fetch PR title, skipping auto-merge"
+            exit 0
+          fi
+          
+          echo "PR title: ${PR_TITLE}"
+          
+          # Extract version from title (format: "chore(main): release X.Y.Z" or "chore: release X.Y.Z")
+          NEW_VERSION=$(echo "${PR_TITLE}" | grep -oP 'release \K[0-9]+\.[0-9]+\.[0-9]+' || echo "")
+          if [[ -z "${NEW_VERSION}" ]]; then
+            echo "Warning: Could not parse version from PR title, skipping auto-merge"
+            exit 0
+          fi
+          
+          echo "New version: ${NEW_VERSION}"
+          
+          # Get latest released version
+          # Prefer .release-please-manifest.json if it exists, otherwise use git tags
+          if [[ -f .release-please-manifest.json ]]; then
+            LATEST_VERSION=$(jq -r '.["."] // empty' .release-please-manifest.json)
+            if [[ -n "${LATEST_VERSION}" ]]; then
+              echo "Latest version (from manifest): ${LATEST_VERSION}"
+            else
+              # Manifest exists but root package not found, fall back to tags
+              LATEST_TAG=$(git tag --sort=-v:refname | head -1 || echo "v0.0.0")
+              LATEST_VERSION="${LATEST_TAG#v}"
+              echo "Latest version (from tags, manifest empty): ${LATEST_VERSION}"
+            fi
+          else
+            LATEST_TAG=$(git tag --sort=-v:refname | head -1 || echo "v0.0.0")
+            LATEST_VERSION="${LATEST_TAG#v}"
+            echo "Latest version (from tags): ${LATEST_VERSION}"
+          fi
+          
+          # Strip leading 'v' and any pre-release suffix (e.g., -alpha, -beta, -rc.1)
+          NEW_VERSION="${NEW_VERSION#v}"
+          NEW_VERSION="${NEW_VERSION%%-*}"
+          LATEST_VERSION="${LATEST_VERSION#v}"
+          LATEST_VERSION="${LATEST_VERSION%%-*}"
+          
+          # Parse versions into components
+          IFS='.' read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "${NEW_VERSION}"
+          IFS='.' read -r OLD_MAJOR OLD_MINOR OLD_PATCH <<< "${LATEST_VERSION}"
+          
+          # Check if it's a patch release (same major.minor, only patch changed)
+          if [[ "${NEW_MAJOR}" == "${OLD_MAJOR}" ]] && [[ "${NEW_MINOR}" == "${OLD_MINOR}" ]] && [[ "${NEW_PATCH}" -gt "${OLD_PATCH}" ]]; then
+            echo "✓ Patch release detected (${LATEST_VERSION} → ${NEW_VERSION}), enabling auto-merge..."
+            
+            # Enable auto-merge (idempotent - won't fail if already enabled)
+            if gh pr merge "${PR_NUMBER}" --auto --squash 2>&1; then
+              echo "✓ Auto-merge enabled for patch release PR #${PR_NUMBER}"
+            else
+              # Check if it's already enabled (idempotent)
+              if gh pr view "${PR_NUMBER}" --json autoMergeRequest --jq '.autoMergeRequest' | grep -q "null"; then
+                echo "::warning::Failed to enable auto-merge on PR #${PR_NUMBER}"
+              else
+                echo "✓ Auto-merge already enabled"
+              fi
+            fi
+          else
+            echo "✗ Not a patch release (${LATEST_VERSION} → ${NEW_VERSION}), requires manual merge"
+            echo "  Major: ${OLD_MAJOR} → ${NEW_MAJOR}"
+            echo "  Minor: ${OLD_MINOR} → ${NEW_MINOR}"
+            echo "  Patch: ${OLD_PATCH} → ${NEW_PATCH}"
+          fi
+
       - name: Fetch tags
         if: ${{ steps.rp.outputs.release_created == 'true' }}
         run: git fetch --force --tags

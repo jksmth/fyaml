@@ -42,3 +42,4 @@ env/
 tmp/
 temp/
 *.tmp
+test-patch-detection.sh
