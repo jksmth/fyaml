@@ -11,6 +11,28 @@
 
   "rebaseWhen": "behind-base-branch",
   "postUpdateOptions": ["gomodTidy"],
+  "osvVulnerabilityAlerts": true,
+
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"],
+    "automerge": true,
+    "automergeType": "pr",
+    "automergeStrategy": "squash",
+    "platformAutomerge": true,
+    "packageRules": [
+      {
+        "description": "Security fixes for runtime dependencies (triggers release)",
+        "matchManagers": ["gomod", "dockerfile"],
+        "semanticCommitType": "fix"
+      },
+      {
+        "description": "Security fixes for dev/CI dependencies (no release)",
+        "matchManagers": ["github-actions", "pip_requirements"],
+        "semanticCommitType": "chore"
+      }
+    ]
+  },
 
   "packageRules": [
     {
