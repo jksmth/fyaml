@@ -38,7 +38,7 @@ Preserve mode maintains the authored structure where possible:
 **What Preserve Mode Does NOT Guarantee:**
 
 - Exact byte-for-byte preservation of YAML syntax
-- Some YAML syntax may be normalized (e.g., merge keys may be emitted with explicit `!!merge` tags, even if not present in source)
+- Some YAML syntax may be normalized (e.g., merge keys `<<:` are printed without the explicit `!!merge` tag, even if present in source)
 
 This mode is ideal for:
 

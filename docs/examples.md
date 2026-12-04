@@ -165,13 +165,13 @@ The following examples demonstrate individual concepts. Each has a corresponding
   ```bash
   fyaml examples/with-at-files
   ```
-  See [Directory Structure - @ Files](usage/directory-structure.md#-files) for details.
+  See [Directory Structure - @ Files](usage/directory-structure.md#files) for details.
 
 - **[@ Directories Example](https://github.com/jksmth/fyaml/tree/main/examples/with-at-directories)** - Using `@` directories for organization
   ```bash
   fyaml examples/with-at-directories
   ```
-  See [Directory Structure - @ Directories](usage/directory-structure.md#-directories) for details.
+  See [Directory Structure - @ Directories](usage/directory-structure.md#directories) for details.
 
 - **[File Includes Example](https://github.com/jksmth/fyaml/tree/main/examples/with-includes)** - Including YAML structures and text files
   ```bash

@@ -252,8 +252,8 @@ type PackOptions struct {
     ConvertBooleans  bool          // Convert YAML 1.1 booleans
     Chroot           string        // Security boundary for includes (default: Dir)
     Indent           int           // Indentation spaces (default: 2)
-    CompactSeqIndent *bool         // Sequence indentation style (default: compact)
-    QuotePreference  string        // String quoting preference (default: single)
+    CompactSeqIndent *bool         // Sequence indentation style (default: non-compact/full block)
+    QuotePreference  string        // String quoting preference (default: legacy)
     Logger           Logger        // Optional logger (default: no-op)
 }
 ```

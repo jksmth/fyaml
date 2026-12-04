@@ -122,5 +122,5 @@ For quick installation without Go, see [Installation - Quick Install](installati
 
 - View the [FYAML Specification](https://github.com/CircleCI-Public/fyaml/blob/master/fyaml-specification.md)
 - Check out the [examples directory](https://github.com/jksmth/fyaml/tree/main/examples) in the repository
-- See the [README](../README.md) for project overview and quick start
+- See the project [README](https://github.com/jksmth/fyaml#readme) for overview and quick start
 - Report issues or contribute on [GitHub](https://github.com/jksmth/fyaml)
