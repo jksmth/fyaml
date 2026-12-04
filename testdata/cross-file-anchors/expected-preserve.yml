@@ -19,7 +19,7 @@ entities:
     entity:
       id: example1
       config:
-        !!merge <<: *common_defaults
+        <<: *common_defaults
         name: Custom Config
         description: Override with custom values
       template1: *common_template
