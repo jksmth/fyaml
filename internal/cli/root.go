@@ -32,6 +32,8 @@ var (
 	mode            string
 	mergeStrategy   string
 	chroot          string
+	indentSequences bool
+	quote           string
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -83,6 +85,11 @@ Examples:
 			return err
 		}
 
+		parsedQuote, err := fyaml.ParseQuotePreference(quote)
+		if err != nil {
+			return err
+		}
+
 		if indent < 1 {
 			return fmt.Errorf("invalid indent: %d (must be at least 1)", indent)
 		}
@@ -99,16 +106,21 @@ Examples:
 
 		// Build PackOptions from flags
 		opts := fyaml.PackOptions{
-			Dir:             targetDir,
-			Format:          parsedFormat,
-			Mode:            parsedMode,
-			MergeStrategy:   parsedMergeStrategy,
-			EnableIncludes:  enableIncludes,
-			ConvertBooleans: convertBooleans,
-			EnableAnchors:   enableAnchors,
-			Indent:          indent,
-			Chroot:          chroot,
-			Logger:          log,
+			Dir:               targetDir,
+			Format:            parsedFormat,
+			Mode:              parsedMode,
+			MergeStrategy:     parsedMergeStrategy,
+			EnableIncludes:    enableIncludes,
+			ConvertBooleans:   convertBooleans,
+			EnableAnchors:     enableAnchors,
+			Indent:            indent,
+			QuotePreference:   parsedQuote,
+			Chroot:            chroot,
+			Logger:            log,
+		}
+		if indentSequences {
+			f := false
+			opts.CompactSeqIndent = &f
 		}
 
 		// Call the public API
@@ -168,6 +180,10 @@ func init() {
 		"Merge strategy: 'shallow' (last wins) or 'deep' (recursive)")
 	rootCmd.PersistentFlags().StringVar(&chroot, "chroot", "",
 		"Security/confinement boundary for includes (default: same as DIR)")
+	rootCmd.PersistentFlags().BoolVar(&indentSequences, "indent-sequences", false,
+		"Indent list items with full block (  - ). Default uses compact form ( - )")
+	rootCmd.PersistentFlags().StringVar(&quote, "quote", "single",
+		"When a string must be quoted: single ('x'), double (\"x\"), or legacy (mixed, go-yaml v2/v3). Default: single")
 
 	// Version flag
 	rootCmd.Flags().BoolP("version", "V", false,

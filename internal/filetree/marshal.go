@@ -4,6 +4,8 @@ package filetree
 import (
 	"fmt"
 
+	"go.yaml.in/yaml/v4"
+
 	"github.com/jksmth/fyaml/internal/logger"
 )
 
@@ -40,6 +42,11 @@ type Options struct {
 	EnableAnchors   bool            // Enable cross-file anchor resolution
 	anchorRegistry  *anchorRegistry // Internal: populated during processing when cross-file anchors enabled
 
+	// YAML dump style (used by DumperOptions)
+	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
+	CompactSeqIndent *bool  // nil = go-yaml default (compact "- "). false = v3-style "  - "
+	QuotePreference  string // "" or "single" = single. "double" or "legacy"
+
 	// Logging
 	Logger logger.Logger // Logger for verbose output (nil-safe: defaults to Nop())
 }
@@ -61,8 +68,35 @@ func (o *Options) hasAnchors() bool {
 	return o.anchorRegistry != nil && len(o.anchorRegistry.anchors) > 0
 }
 
+// EffectiveIndent returns the indent value, defaulting to 2 if not set or invalid.
+// Safe to call on nil receiver.
+func (o *Options) EffectiveIndent() int {
+	if o == nil || o.Indent < 1 {
+		return 2
+	}
+	return o.Indent
+}
+
+// DumperOptions returns yaml.Option slice for creating a Dumper with these settings.
+// Safe to call on nil receiver (returns sensible defaults: indent 2, compact sequences, single quotes).
+func (o *Options) DumperOptions() []yaml.Option {
+	opts := []yaml.Option{yaml.WithIndent(o.EffectiveIndent())}
+	if o != nil && o.CompactSeqIndent != nil {
+		opts = append(opts, yaml.WithCompactSeqIndent(*o.CompactSeqIndent))
+	}
+	if o != nil {
+		switch o.QuotePreference {
+		case "double":
+			opts = append(opts, yaml.WithQuotePreference(yaml.QuoteDouble))
+		case "legacy":
+			opts = append(opts, yaml.WithQuotePreference(yaml.QuoteLegacy))
+		}
+	}
+	return opts
+}
+
 // MarshalYAML serializes the tree into YAML.
-// Implements yaml.Marshaler interface (called by yaml.Marshal).
+// Implements yaml.Marshaler (used by yaml.Dump and Dumper.Dump).
 func (n *Node) MarshalYAML() (interface{}, error) {
 	return n.Marshal(nil)
 }

@@ -126,7 +126,7 @@ func TestMarshal_InvalidYAML(t *testing.T) {
 			assertErrorContains(t, err, anotherDirFile)
 			errStr := strings.ToLower(err.Error())
 			if !strings.Contains(errStr, "yaml") && !strings.Contains(errStr, "json") {
-				t.Errorf("yaml.Marshal() error = %v, expected YAML/JSON parsing error", err)
+				t.Errorf("yaml.Dump() error = %v, expected YAML/JSON parsing error", err)
 			}
 		})
 	}

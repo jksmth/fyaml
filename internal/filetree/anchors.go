@@ -64,11 +64,14 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	// The registry starts empty and grows as anchors are collected
 	// Also enable includes if they're enabled, so anchors in included files are collected
 	parseOpts := &Options{
-		Logger:         opts.Logger,
-		EnableAnchors:  true,
-		EnableIncludes: opts.EnableIncludes,
-		Chroot:         opts.Chroot,
-		anchorRegistry: registry,
+		Logger:           opts.Logger,
+		EnableAnchors:    true,
+		EnableIncludes:   opts.EnableIncludes,
+		Chroot:           opts.Chroot,
+		anchorRegistry:   registry,
+		Indent:           opts.Indent,
+		CompactSeqIndent: opts.CompactSeqIndent,
+		QuotePreference:  opts.QuotePreference,
 	}
 
 	// Track which files have been successfully parsed
@@ -153,7 +156,8 @@ func buildAnchorMapping(registry *anchorRegistry) *yaml.Node {
 // Uses document separator (---) to separate anchor definitions from user YAML.
 // yaml.v4 automatically resolves aliases across documents, so anchors defined in the first document
 // are available to aliases in subsequent documents.
-func prependAnchorsToYAML(yamlBytes []byte, registry *anchorRegistry) ([]byte, error) {
+// Dumper style (indent, compact sequences, quote preference) is taken from opts to match the main pack.
+func prependAnchorsToYAML(yamlBytes []byte, registry *anchorRegistry, opts *Options) ([]byte, error) {
 	if registry == nil || len(registry.anchors) == 0 {
 		return yamlBytes, nil
 	}
@@ -161,12 +165,16 @@ func prependAnchorsToYAML(yamlBytes []byte, registry *anchorRegistry) ([]byte, e
 	anchorMapping := buildAnchorMapping(registry)
 
 	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	if err := enc.Encode(anchorMapping); err != nil {
+	dumper, err := yaml.NewDumper(&buf, opts.DumperOptions()...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create dumper for anchor definitions: %w", err)
+	}
+	if err := dumper.Dump(anchorMapping); err != nil {
+		_ = dumper.Close()
 		return nil, fmt.Errorf("failed to encode anchor definitions: %w", err)
 	}
-	if err := enc.Close(); err != nil {
-		return nil, fmt.Errorf("failed to close encoder: %w", err)
+	if err := dumper.Close(); err != nil {
+		return nil, fmt.Errorf("failed to close dumper: %w", err)
 	}
 
 	// Append document separator and original YAML

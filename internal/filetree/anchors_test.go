@@ -64,7 +64,7 @@ other: data`,
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var node yaml.Node
-			if err := yaml.Unmarshal([]byte(tt.yaml), &node); err != nil {
+			if err := yaml.Load([]byte(tt.yaml), &node); err != nil {
 				t.Fatalf("Failed to parse YAML: %v", err)
 			}
 
@@ -216,12 +216,15 @@ func TestCrossFileAnchors_PreserveMode(t *testing.T) {
 
 	// Marshal to YAML string to check alias is preserved
 	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	if err := enc.Encode(resultNode); err != nil {
-		t.Fatalf("Failed to encode result: %v", err)
+	dumper, err := yaml.NewDumper(&buf, yaml.WithIndent(2))
+	if err != nil {
+		t.Fatalf("Failed to create dumper: %v", err)
 	}
-	if err := enc.Close(); err != nil {
-		t.Fatalf("Failed to close encoder: %v", err)
+	if err := dumper.Dump(resultNode); err != nil {
+		t.Fatalf("Failed to dump result: %v", err)
+	}
+	if err := dumper.Close(); err != nil {
+		t.Fatalf("Failed to close dumper: %v", err)
 	}
 
 	resultYAML := buf.String()

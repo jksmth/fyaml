@@ -24,6 +24,9 @@ var (
 	// ErrInvalidMergeStrategy is returned when MergeStrategy is not MergeShallow or MergeDeep.
 	ErrInvalidMergeStrategy = errors.New("invalid merge strategy")
 
+	// ErrInvalidQuotePreference is returned when QuotePreference is not 'single', 'double', or 'legacy'.
+	ErrInvalidQuotePreference = errors.New("invalid quote preference")
+
 	// ErrInvalidIndent is returned when Indent is less than 1.
 	ErrInvalidIndent = errors.New("invalid indent")
 

@@ -15,6 +15,8 @@ import (
 	"github.com/jksmth/fyaml/internal/logger"
 )
 
+func boolPtr(b bool) *bool { return &b }
+
 // Helper to create PackOptions for tests.
 // Mode defaults to "canonical" if not specified (for mode-agnostic tests).
 // Mode-specific tests (golden tests) should explicitly specify the mode.
@@ -225,6 +227,8 @@ func TestPack_Golden_Canonical(t *testing.T) {
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", enableIncludes, false, "canonical")
 			opts.EnableAnchors = enableAnchors
+			opts.CompactSeqIndent = boolPtr(false)
+			opts.QuotePreference = "legacy"
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
@@ -304,6 +308,8 @@ func TestPack_Golden_Preserve(t *testing.T) {
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", enableIncludes, false, "preserve")
 			opts.EnableAnchors = enableAnchors
+			opts.CompactSeqIndent = boolPtr(false)
+			opts.QuotePreference = "legacy"
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
@@ -779,7 +785,10 @@ func TestPack_ConvertBooleans(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := fyaml.Pack(context.Background(), testOpts("../../testdata/convert-booleans/input", "yaml", false, tt.convertBooleans))
+			opts := testOpts("../../testdata/convert-booleans/input", "yaml", false, tt.convertBooleans)
+			opts.CompactSeqIndent = boolPtr(false)
+			opts.QuotePreference = "legacy"
+			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
 			expected, err := os.ReadFile(tt.expectedFile)
@@ -956,20 +965,32 @@ func TestPack_WithLogger(t *testing.T) {
 }
 
 func TestPack_Indent_YAML(t *testing.T) {
-	// Test indent values for YAML (default and custom)
+	// Test indent values for YAML (default and custom).
+	// go-yaml v4 requires 2-9 for YAML; we pass indent through and rely on the library's validation.
 	tests := []struct {
-		name   string
-		indent int
+		name        string
+		indent      int
+		expectError bool // true when go-yaml rejects (e.g. 1 or 10)
 	}{
-		{"default (2 spaces)", 2},
-		{"1 space", 1},
-		{"4 spaces", 4},
-		{"8 spaces", 8},
+		{"default (2 spaces)", 2, false},
+		{"1 space (rejected by go-yaml)", 1, true},
+		{"4 spaces", 4, false},
+		{"8 spaces", 8, false},
+		{"10 spaces (rejected by go-yaml)", 10, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := fyaml.Pack(context.Background(), testOptsWithIndent("../../testdata/simple/input", "yaml", false, false, tt.indent))
+			if tt.expectError {
+				if err == nil {
+					t.Fatalf("pack() expected error for indent %d with YAML (go-yaml requires 2-9)", tt.indent)
+				}
+				if !strings.Contains(err.Error(), "indent") {
+					t.Errorf("pack() error should be from go-yaml about indent, got: %v", err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("pack() error = %v", err)
 			}

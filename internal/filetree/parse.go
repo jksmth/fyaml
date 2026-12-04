@@ -68,7 +68,7 @@ func (n *Node) prepareYAMLBuffer(opts *Options) ([]byte, bool, error) {
 		return buf, false, nil
 	}
 
-	prepended, prependErr := prependAnchorsToYAML(buf, opts.anchorRegistry)
+	prepended, prependErr := prependAnchorsToYAML(buf, opts.anchorRegistry, opts)
 	if prependErr != nil {
 		// If prepending fails, try parsing without it (might work if no cross-file aliases)
 		opts.log().Debugf("Failed to prepend anchors to %s, trying without: %v", n.FullPath, prependErr)
@@ -89,12 +89,15 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		return nil, err
 	}
 
-	decoder := yaml.NewDecoder(bytes.NewReader(buf))
+	loader, err := yaml.NewLoader(bytes.NewReader(buf))
+	if err != nil {
+		return nil, formatYAMLError(err, n.FullPath)
+	}
 	var documents []*yaml.Node
 
 	for {
 		var doc yaml.Node
-		if err := decoder.Decode(&doc); err != nil {
+		if err := loader.Load(&doc); err != nil {
 			if err == io.EOF {
 				break
 			}
@@ -217,19 +220,13 @@ func formatYAMLError(err error, filePath string) error {
 		return nil
 	}
 
-	// Check for ParserError (syntax errors)
-	var parserErr *yaml.ParserError
-	if errors.As(err, &parserErr) {
-		return fmt.Errorf("YAML/JSON syntax error in %s:%d:%d: %s",
-			filePath, parserErr.Line, parserErr.Column, parserErr.Message)
-	}
-
-	// Check for TypeError (type conversion errors)
-	var typeErr *yaml.TypeError
-	if errors.As(err, &typeErr) {
+	// LoadErrors first: LoadErrors.As can match *ConstructError, so *LoadErrors
+	// would otherwise be handled as a single LoadError.
+	var loadErrors *yaml.LoadErrors
+	if errors.As(err, &loadErrors) {
 		var errMsgs []string
-		for _, e := range typeErr.Errors {
-			if e.Line > 0 && e.Column > 0 {
+		for _, e := range loadErrors.Errors {
+			if e.Line > 0 || e.Column > 0 {
 				errMsgs = append(errMsgs, fmt.Sprintf("  line %d:%d: %v",
 					e.Line, e.Column, e.Err))
 			} else {
@@ -238,6 +235,13 @@ func formatYAMLError(err error, filePath string) error {
 		}
 		return fmt.Errorf("YAML/JSON type errors in %s:\n%s",
 			filePath, strings.Join(errMsgs, "\n"))
+	}
+
+	// LoadError: single syntax/construct error with position
+	var loadErr *yaml.LoadError
+	if errors.As(err, &loadErr) {
+		return fmt.Errorf("YAML/JSON syntax error in %s:%d:%d: %s",
+			filePath, loadErr.Line, loadErr.Column, loadErr.Err)
 	}
 
 	// Fallback to generic error with file path

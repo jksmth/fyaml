@@ -91,7 +91,7 @@ func (n *Node) marshalLeafMap(opts *Options) (interface{}, error) {
 
 	// Decode to interface{} (loses comments and key order)
 	var content interface{}
-	if err := node.Decode(&content); err != nil {
+	if err := node.Load(&content); err != nil {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
 

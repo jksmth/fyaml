@@ -127,11 +127,14 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 	}
 
 	var f Fragment
-	err = yaml.Unmarshal(data, &f)
+	err = yaml.Load(data, &f)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
 
+	// With go-yaml v4, Load into Fragment uses Construct's document() which unwraps
+	// DocumentNode and passes Content[0] to UnmarshalYAML. f.Content is thus the
+	// document root (mapping/sequence), not a DocumentNode. We return it as-is.
 	return f.Content, nil
 }
 

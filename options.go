@@ -57,7 +57,17 @@ type PackOptions struct {
 	EnableAnchors bool
 
 	// Indent is the number of spaces for indentation. Defaults to 2 if zero.
+	// For YAML, the value is passed to go-yaml v4 which requires 2-9; values outside
+	// that range produce an error from the library. For JSON, any value >= 1 is accepted.
 	Indent int
+
+	// CompactSeqIndent controls sequence indentation in YAML output.
+	// nil = use go-yaml default (true: compact "- "). false = v3-style "  - ".
+	CompactSeqIndent *bool
+
+	// QuotePreference controls string quoting in YAML output.
+	// "" or "single" = QuoteSingle. "double" = QuoteDouble. "legacy" = QuoteLegacy (v3-like).
+	QuotePreference string
 
 	// Chroot is the security/confinement boundary (like chroot).
 	// If empty, defaults to Dir (current behavior).
@@ -107,6 +117,17 @@ func ParseMergeStrategy(s string) (MergeStrategy, error) {
 		return MergeDeep, nil
 	default:
 		return "", fmt.Errorf("%w: %s (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, s)
+	}
+}
+
+// ParseQuotePreference parses a quote preference string for YAML output.
+// Accepted values: "single", "double", "legacy". Returns an error otherwise.
+func ParseQuotePreference(s string) (string, error) {
+	switch s {
+	case "single", "double", "legacy":
+		return s, nil
+	default:
+		return "", fmt.Errorf("%w: %s (must be 'single', 'double', or 'legacy')", ErrInvalidQuotePreference, s)
 	}
 }
 
