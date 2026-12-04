@@ -34,9 +34,16 @@ jobs:
         if: ${{ steps.rp.outputs.pr != '' && steps.rp.outputs.release_created != 'true' }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-          PR_NUMBER: ${{ steps.rp.outputs.pr }}
+          PR_JSON: ${{ steps.rp.outputs.pr }}
         run: |
           set -euo pipefail
+          
+          # Extract PR number from JSON object (release-please-action v5 returns JSON)
+          PR_NUMBER=$(echo "${PR_JSON}" | jq -r '.number')
+          if [[ -z "${PR_NUMBER}" ]] || [[ "${PR_NUMBER}" == "null" ]]; then
+            echo "Warning: Could not extract PR number from output, skipping auto-merge"
+            exit 0
+          fi
           
           echo "Release PR #${PR_NUMBER} detected, checking if it's a patch release..."
           
@@ -58,11 +65,16 @@ jobs:
           
           echo "New version: ${NEW_VERSION}"
           
-          # Get latest released tag
-          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-          LATEST_VERSION="${LATEST_TAG#v}"
-          
-          echo "Latest version: ${LATEST_VERSION}"
+          # Get latest released version
+          # Prefer .release-please-manifest.json if it exists, otherwise use git tags
+          if [[ -f .release-please-manifest.json ]]; then
+            LATEST_VERSION=$(jq -r '..' .release-please-manifest.json | head -1)
+            echo "Latest version (from manifest): ${LATEST_VERSION}"
+          else
+            LATEST_TAG=$(git tag --sort=-v:refname | head -1 || echo "v0.0.0")
+            LATEST_VERSION="${LATEST_TAG#v}"
+            echo "Latest version (from tags): ${LATEST_VERSION}"
+          fi
           
           # Parse versions into components
           IFS='.' read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "${NEW_VERSION}"
@@ -73,16 +85,16 @@ jobs:
             echo "✓ Patch release detected (${LATEST_VERSION} → ${NEW_VERSION}), enabling auto-merge..."
             
             # Enable auto-merge (idempotent - won't fail if already enabled)
-            gh pr merge "${PR_NUMBER}" --auto --squash 2>&1 || {
+            if gh pr merge "${PR_NUMBER}" --auto --squash 2>&1; then
+              echo "✓ Auto-merge enabled for patch release PR #${PR_NUMBER}"
+            else
               # Check if it's already enabled (idempotent)
               if gh pr view "${PR_NUMBER}" --json autoMergeRequest --jq '.autoMergeRequest' | grep -q "null"; then
-                echo "Warning: Failed to enable auto-merge, but continuing"
+                echo "::warning::Failed to enable auto-merge on PR #${PR_NUMBER}"
               else
                 echo "✓ Auto-merge already enabled"
               fi
-            }
-            
-            echo "✓ Auto-merge enabled for patch release PR #${PR_NUMBER}"
+            fi
           else
             echo "✗ Not a patch release (${LATEST_VERSION} → ${NEW_VERSION}), requires manual merge"
             echo "  Major: ${OLD_MAJOR} → ${NEW_MAJOR}"
