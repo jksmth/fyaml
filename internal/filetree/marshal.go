@@ -78,20 +78,32 @@ func (o *Options) EffectiveIndent() int {
 }
 
 // DumperOptions returns yaml.Option slice for creating a Dumper with these settings.
-// Safe to call on nil receiver (returns sensible defaults: indent 2, compact sequences, single quotes).
+// Safe to call on nil receiver (returns v1 defaults: indent 2, non-compact sequences, legacy quoting).
+// V1 defaults maintain backward compatibility with go-yaml v3 / v4.0.0-rc.3 output.
 func (o *Options) DumperOptions() []yaml.Option {
 	opts := []yaml.Option{yaml.WithIndent(o.EffectiveIndent())}
+	
+	// CompactSeqIndent: default false (non-compact, v3 style) for v1 backward compatibility
+	compactSeq := false
 	if o != nil && o.CompactSeqIndent != nil {
-		opts = append(opts, yaml.WithCompactSeqIndent(*o.CompactSeqIndent))
+		compactSeq = *o.CompactSeqIndent
 	}
+	opts = append(opts, yaml.WithCompactSeqIndent(compactSeq))
+	
+	// QuotePreference: default "legacy" for v1 backward compatibility
+	quoteStyle := yaml.QuoteLegacy
 	if o != nil {
 		switch o.QuotePreference {
+		case "single":
+			quoteStyle = yaml.QuoteSingle
 		case "double":
-			opts = append(opts, yaml.WithQuotePreference(yaml.QuoteDouble))
-		case "legacy":
-			opts = append(opts, yaml.WithQuotePreference(yaml.QuoteLegacy))
+			quoteStyle = yaml.QuoteDouble
+		case "legacy", "":
+			quoteStyle = yaml.QuoteLegacy
 		}
 	}
+	opts = append(opts, yaml.WithQuotePreference(quoteStyle))
+	
 	return opts
 }
 

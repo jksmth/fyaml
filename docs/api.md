@@ -269,8 +269,8 @@ type PackOptions struct {
 - **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.
 - **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, go-yaml v4 requires 2-9; values outside that range produce an error from the library. For JSON, must be at least 1.
-- **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = use go-yaml default (compact `- `). `false` = v3-style full block (`  - `). Only affects YAML output.
-- **QuotePreference** - Controls string quoting in YAML output. `""` or `"single"` = single quotes. `"double"` = double quotes. `"legacy"` = mixed quoting (v2/v3-like). Only affects YAML output.
+- **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = default v3-compatible full block (`  - `). `true` = compact v4 style (`- `). `false` = full block. Only affects YAML output.
+- **QuotePreference** - Controls string quoting in YAML output. `""` = default legacy (v3-compatible mixed quoting). `"single"` = single quotes. `"double"` = double quotes. `"legacy"` = mixed quoting. Only affects YAML output.
 - **Logger** - Optional logger for verbose output. If nil, no logging is performed.
 
 **Example:**

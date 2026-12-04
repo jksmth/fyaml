@@ -121,8 +121,11 @@ func ParseMergeStrategy(s string) (MergeStrategy, error) {
 }
 
 // ParseQuotePreference parses a quote preference string for YAML output.
-// Accepted values: "single", "double", "legacy". Returns an error otherwise.
+// Accepted values: "" (empty, defaults to legacy), "single", "double", "legacy". Returns an error otherwise.
 func ParseQuotePreference(s string) (string, error) {
+	if s == "" {
+		return "", nil // Empty string is valid, defaults to legacy in DumperOptions
+	}
 	switch s {
 	case "single", "double", "legacy":
 		return s, nil

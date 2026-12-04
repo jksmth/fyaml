@@ -70,12 +70,12 @@ fyaml [global flags] [DIR] [flags]
 - `--enable-anchors` - Enable anchor references across different files (extension)
 - `--enable-includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (extension)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
-- `--indent int` - Number of spaces for indentation (default: `2`)
-- `--indent-sequences` - Indent list items with full block (`  - `). Default uses compact form (`- `)
+- `--indent int` - Number of spaces for indentation. Valid range: 2-9 (default: `2`)
+- `--compact-sequences` - Use compact sequence style (`- `) instead of full block (`  - `). Default: false (full block, v3 compatible)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
 - `-o, --output string` - Write output to file, or `-` for stdin when used with `--check` (default: stdout)
-- `--quote string` - When a string must be quoted: `single` ('x'), `double` ("x"), or `legacy` (mixed, go-yaml v2/v3). Default: `single`
+- `--quote string` - String quoting style: `single` ('x'), `double` ("x"), or `legacy` (mixed, v3 compatible). Default: `legacy`
 - `-V, --version` - Print version information and exit
 
 **Examples:**

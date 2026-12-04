@@ -32,8 +32,8 @@ var (
 	mode            string
 	mergeStrategy   string
 	chroot          string
-	indentSequences bool
-	quote           string
+	compactSequences bool
+	quote            string
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -118,10 +118,11 @@ Examples:
 			Chroot:            chroot,
 			Logger:            log,
 		}
-		// Always use non-compact sequence indentation for backward compatibility with v3
-		// (go-yaml v4 defaults to compact, but v3 used non-compact)
-		f := false
-		opts.CompactSeqIndent = &f
+		// Set compact sequences if flag is set (v4 style is opt-in)
+		if compactSequences {
+			t := true
+			opts.CompactSeqIndent = &t
+		}
 
 		// Call the public API
 		result, err := fyaml.Pack(context.Background(), opts)
@@ -180,10 +181,10 @@ func init() {
 		"Merge strategy: 'shallow' (last wins) or 'deep' (recursive)")
 	rootCmd.PersistentFlags().StringVar(&chroot, "chroot", "",
 		"Security/confinement boundary for includes (default: same as DIR)")
-	rootCmd.PersistentFlags().BoolVar(&indentSequences, "indent-sequences", false,
-		"Indent list items with full block (  - ). Default uses compact form ( - )")
-	rootCmd.PersistentFlags().StringVar(&quote, "quote", "single",
-		"When a string must be quoted: single ('x'), double (\"x\"), or legacy (mixed, go-yaml v2/v3). Default: single")
+	rootCmd.PersistentFlags().BoolVar(&compactSequences, "compact-sequences", false,
+		"Use compact sequence style (- ) instead of full block (  - ). Default: false (full block, v3 compatible)")
+	rootCmd.PersistentFlags().StringVar(&quote, "quote", "",
+		"String quoting style: single ('x'), double (\"x\"), or legacy (mixed, v3 compatible). Default: legacy")
 
 	// Version flag
 	rootCmd.Flags().BoolP("version", "V", false,
