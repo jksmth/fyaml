@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/jksmth/fyaml/compare/v1.15.4...v1.16.0) (2026-12-04)
+
+
+### Features
+
+* upgrade to go-yaml v4.0.0 with full API migration ([#119](https://github.com/jksmth/fyaml/issues/119)) ([eec6f55](https://github.com/jksmth/fyaml/commit/eec6f55c85aec1606dc436376e388512ac7a10eb))
+
 ## [Unreleased]
 
 ### Changed
