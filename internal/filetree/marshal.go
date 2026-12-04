@@ -44,8 +44,8 @@ type Options struct {
 
 	// YAML dump style (used by DumperOptions)
 	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
-	CompactSeqIndent *bool  // nil = go-yaml default (compact "- "). false = v3-style "  - "
-	QuotePreference  string // "" or "single" = single. "double" or "legacy"
+	CompactSeqIndent *bool  // nil = non-compact (v3-style "  - ", false). true = compact "- "
+	QuotePreference  string // "" = legacy (default). "single", "double", or "legacy"
 
 	// Logging
 	Logger logger.Logger // Logger for verbose output (nil-safe: defaults to Nop())

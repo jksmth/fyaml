@@ -62,11 +62,11 @@ type PackOptions struct {
 	Indent int
 
 	// CompactSeqIndent controls sequence indentation in YAML output.
-	// nil = use go-yaml default (true: compact "- "). false = v3-style "  - ".
+	// nil = non-compact (false, v3-style "  - "). true = compact v4-style "- ".
 	CompactSeqIndent *bool
 
 	// QuotePreference controls string quoting in YAML output.
-	// "" or "single" = QuoteSingle. "double" = QuoteDouble. "legacy" = QuoteLegacy (v3-like).
+	// "" = legacy (default, v3-compatible). "single" = QuoteSingle. "double" = QuoteDouble.
 	QuotePreference string
 
 	// Chroot is the security/confinement boundary (like chroot).
