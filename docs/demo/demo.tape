@@ -1,5 +1,6 @@
 # Simple usage demo. From the repo root: vhs docs/demo/demo.tape
-# Hidden setup builds fyaml and copies docs/demo/config into a temp dir.
+# Hidden setup builds fyaml and copies docs/demo/app into a temp dir.
+# Files live in app/config/, not at the pack root, so each filename becomes a key.
 
 Output docs/demo/demo.gif
 
@@ -16,7 +17,7 @@ Set TypingSpeed 45ms
 Set Framerate 15
 
 Hide
-Type@1ms `WORK=$(mktemp -d) && go build -o "$WORK/fyaml" ./cmd/fyaml && DEMO=$(mktemp -d) && cp -a docs/demo/config "$DEMO/config" && cd "$DEMO" && export PATH="$WORK:$PATH" && export PS1='> ' && echo token-$((30+3))`
+Type@1ms `WORK=$(mktemp -d) && go build -o "$WORK/fyaml" ./cmd/fyaml && DEMO=$(mktemp -d) && cp -a docs/demo/app "$DEMO/app" && cd "$DEMO" && export PATH="$WORK:$PATH" && export PS1='> ' && echo token-$((30+3))`
 Enter
 Wait+Screen@180s /token-33/
 Sleep 200ms
@@ -28,7 +29,7 @@ Show
 Type "# A config folder, split into small files"
 Enter
 Sleep 250ms
-Type@25ms "tree config"
+Type@25ms "tree app"
 Enter
 Sleep 2s
 
@@ -36,7 +37,7 @@ Type@20ms "clear"
 Enter
 Sleep 200ms
 
-Type@25ms "cat config/database.yml"
+Type@25ms "cat app/config/database.yml"
 Enter
 Sleep 2s
 
@@ -47,12 +48,12 @@ Sleep 200ms
 Type "# fyaml packs them into one YAML file"
 Enter
 Sleep 250ms
-Type@25ms "fyaml config -o app.yml"
+Type@25ms "fyaml app -o app.yml"
 Enter
 Sleep 400ms
 Type@25ms "cat app.yml"
 Enter
-Sleep 2.6s
+Sleep 3s
 
 Type@20ms "clear"
 Enter
