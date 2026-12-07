@@ -29,61 +29,9 @@ Sleep 300ms
 Show
 
 Type "# One 345-line workflow"
-Sleep 550ms
+Sleep 1.5s
 Enter
 Type@32ms "wc -l ci.yml"
-Enter
-Sleep 1.2s
-
-Hide
-Type "clear"
-Enter
-Sleep 100ms
-Show
-
-Type "# As small files"
-Sleep 550ms
-Enter
-Type@32ms "tree"
-Enter
-Sleep 1.55s
-
-Hide
-Type "clear"
-Enter
-Sleep 100ms
-Show
-
-Type@32ms "cat workflow/jobs/test.yml"
-Enter
-Sleep 1.55s
-
-Hide
-Type "clear"
-Enter
-Sleep 100ms
-Show
-
-Type "# Keep scripts as real .sh files"
-Sleep 550ms
-Enter
-Type@32ms "cat scripts/test.sh"
-Enter
-Sleep 1.55s
-
-Hide
-Type "clear"
-Enter
-Sleep 100ms
-Show
-
-Type "# Includes, cross-file anchors, original key order"
-Sleep 550ms
-Enter
-Type@18ms "fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml"
-Enter
-Sleep 300ms
-Type@32ms "cat ci.yml"
 Enter
 Sleep 2.5s
 
@@ -93,7 +41,59 @@ Enter
 Sleep 100ms
 Show
 
+Type "# As small files"
+Sleep 1.5s
+Enter
+Type@32ms "tree"
+Enter
+Sleep 4s
+
+Hide
+Type "clear"
+Enter
+Sleep 100ms
+Show
+
+Type@32ms "cat workflow/jobs/test.yml"
+Enter
+Sleep 4s
+
+Hide
+Type "clear"
+Enter
+Sleep 100ms
+Show
+
+Type "# Keep scripts as real .sh files"
+Sleep 1.5s
+Enter
+Type@32ms "cat scripts/test.sh"
+Enter
+Sleep 3.5s
+
+Hide
+Type "clear"
+Enter
+Sleep 100ms
+Show
+
+Type "# Includes, cross-file anchors, original key order"
+Sleep 1.5s
+Enter
+Type@12ms "fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml"
+Enter
+Sleep 250ms
+Type@32ms "cat ci.yml"
+Enter
+Sleep 5s
+
+Hide
+Type "clear"
+Enter
+Sleep 100ms
+Show
+
 Type "# brew install jksmth/tap/fyaml"
-Sleep 1.1s
+Sleep 1.2s
 Enter
 Sleep 300ms
