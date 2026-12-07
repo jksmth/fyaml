@@ -1,7 +1,13 @@
-# VHS tape for fyaml demo - GitHub Actions workflow example
-# Run from repository root: vhs docs/demo/demo.tape
+# GitHub Actions demo. Run from the repository root: vhs docs/demo/demo.tape
+# Hidden setup builds fyaml, copies this example into a fresh temp dir, and
+# installs a pinned actionlint there. Nothing is written under .github/workflows.
 
 Output docs/demo/demo.gif
+
+Require go
+Require curl
+Require tar
+Require tree
 
 Set Shell bash
 Set Theme "Catppuccin Mocha"
@@ -9,78 +15,70 @@ Set FontSize 20
 Set Width 1200
 Set Height 700
 Set Padding 20
+Set TypingSpeed 10ms
 
-# Build fyaml and install actionlint (hidden)
 Hide
-Type "go build -o ./fyaml ./cmd/fyaml 2>&1"
+Type@1ms `WORK=$(mktemp -d) && go build -o "$WORK/fyaml" ./cmd/fyaml && curl -fsSL -o "$WORK/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz && tar -xzf "$WORK/actionlint.tar.gz" -C "$WORK" actionlint && DEMO=$(mktemp -d) && cp -a examples/github-actions/. "$DEMO/" && cd "$DEMO" && export PATH="$WORK:$PATH" && export PS1='> ' && echo token-$((40+2))`
 Enter
-Sleep 3s
-Type "export PATH=$PWD:$PATH"
-Enter
-Type "mkdir -p .github/workflows"
-Enter
-Type "curl -sL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash 2>&1 >/dev/null"
-Enter
-Sleep 2s
-Type "export PATH=$PWD:$PATH"
-Enter
+Wait+Screen@180s /token-42/
+Sleep 300ms
 Type "clear"
 Enter
+Sleep 200ms
 Show
 
-# Beat 1: Problem statement
-Type "# Split giant CI configs into organized folders"
-Sleep 500ms
+# Beat 1: six jobs, shared steps, scripts
+Type "tree -L 3"
+Sleep 250ms
 Enter
-Sleep 1s
-
-Type "tree examples/github-actions -L 2"
-Sleep 400ms
-Enter
-Sleep 2.5s
+Sleep 2.6s
 
 Type "clear"
 Enter
+Sleep 250ms
 
-# Beat 2: Show file content
-Type "cat examples/github-actions/jobs/test.yml"
-Sleep 400ms
+# Beat 2: scale of the split sources
+Type "wc -l workflow/@workflow.yml workflow/jobs/*.yml shared/*.yml scripts/*.sh"
+Sleep 250ms
 Enter
 Sleep 3s
 
 Type "clear"
 Enter
+Sleep 250ms
 
-# Beat 3: Pack with preserve mode
-Type "# Pack into a single workflow file"
-Sleep 400ms
+# Beat 3: cross-file anchor and includes (not something cat or yq give you)
+Type "cat workflow/jobs/test.yml"
+Sleep 250ms
 Enter
-Sleep 500ms
-
-Type "fyaml examples/github-actions --mode preserve -o .github/workflows/ci.yml"
-Sleep 400ms
-Enter
-Sleep 1s
+Sleep 3s
 
 Type "clear"
 Enter
+Sleep 250ms
 
-# Beat 4: Show the result
-Type "head -22 .github/workflows/ci.yml"
-Sleep 400ms
+# Beat 4: pack. preserve keeps name / on / jobs in source order
+Type "fyaml workflow --chroot . --enable-includes --enable-anchors -m preserve -o ci.yml"
+Sleep 250ms
 Enter
-Sleep 3.5s
+Sleep 1.2s
 
 Type "clear"
 Enter
+Sleep 250ms
 
-# Beat 5: Validate
-Type "# Valid GitHub Actions workflow ✓"
-Sleep 400ms
+# Beat 5: payoff — name, on, jobs, anchor kept, includes expanded
+Type "head -n 20 ci.yml"
+Sleep 250ms
 Enter
-Sleep 500ms
+Sleep 3.4s
 
-Type "actionlint .github/workflows/ci.yml && echo 'Workflow is valid!'"
-Sleep 400ms
+Type "clear"
 Enter
-Sleep 2s
+Sleep 250ms
+
+# Beat 6: one file, and actionlint accepts the aliases and includes
+Type "wc -l ci.yml && actionlint ci.yml && echo workflow ok"
+Sleep 250ms
+Enter
+Sleep 3s
