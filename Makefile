@@ -48,6 +48,7 @@ install: ## install fyaml via go install
 verify-examples: build ## verify example directories
 	@echo "Verifying examples..."
 	@./fyaml examples/basic > /dev/null && echo "✓ examples/basic" || (echo "✗ examples/basic failed" && exit 1)
+	@./fyaml examples/github-actions > /dev/null && echo "✓ examples/github-actions" || (echo "✗ examples/github-actions failed" && exit 1)
 	@./fyaml examples/with-at-files > /dev/null && echo "✓ examples/with-at-files" || (echo "✗ examples/with-at-files failed" && exit 1)
 	@./fyaml examples/with-includes --enable-includes > /dev/null && echo "✓ examples/with-includes" || (echo "✗ examples/with-includes failed" && exit 1)
 	@./fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes --enable-includes > /dev/null && echo "✓ examples/with-shared-includes" || (echo "✗ examples/with-shared-includes failed" && exit 1)

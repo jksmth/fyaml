@@ -1,12 +1,13 @@
-# VHS tape for fyaml demo
-# Run from repository root: cd /path/to/fyaml && vhs docs/demo/demo.tape
+# VHS tape for fyaml demo - GitHub Actions workflow example
+# Run from repository root: vhs docs/demo/demo.tape
 
 Output docs/demo/demo.gif
 
 Set Shell bash
-Set FontSize 16
+Set Theme "Catppuccin Mocha"
+Set FontSize 14
 Set Width 1200
-Set Height 600
+Set Height 700
 Set Padding 20
 
 # Build fyaml locally (hidden)
@@ -20,28 +21,33 @@ Type "clear"
 Enter
 Show
 
-# Demo starts here
-Type "# Organize config in folders, compile to one file"
+# Demo starts
+Type "# Split giant CI configs into organized folders"
 Sleep 500ms
 Enter
-Sleep 500ms
+Sleep 800ms
 
-Type "tree examples/basic"
-Sleep 500ms
+Type "tree examples/github-actions"
+Sleep 400ms
 Enter
-Sleep 1.5s
+Sleep 2s
 
-Type "echo '---'"
-Sleep 200ms
-Enter
-Sleep 500ms
-
-Type "fyaml examples/basic"
-Sleep 500ms
+Type "cat examples/github-actions/jobs/test.yml"
+Sleep 400ms
 Enter
 Sleep 2.5s
 
-Type "# That's it! One command, one file."
+Type "# Pack into a single workflow file"
+Sleep 400ms
+Enter
+Sleep 500ms
+
+Type "fyaml examples/github-actions | head -25"
+Sleep 400ms
+Enter
+Sleep 3.5s
+
+Type "# One command. One file. Done."
 Sleep 500ms
 Enter
-Sleep 1s
+Sleep 1.5s
