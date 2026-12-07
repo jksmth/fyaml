@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.1](https://github.com/jksmth/fyaml/compare/v1.17.0...v1.17.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **release:** publish homebrew cask to jksmth/homebrew-tap ([#142](https://github.com/jksmth/fyaml/issues/142)) ([0287ba8](https://github.com/jksmth/fyaml/commit/0287ba80fc2fd2a867fdd0a1726e3afeed687997))
+
 ## [1.17.0](https://github.com/jksmth/fyaml/compare/v1.16.0...v1.17.0) (2026-12-07)
 
 
