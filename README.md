@@ -60,10 +60,6 @@ Run `fyaml config/` → produces one `config.yml` with everything merged.
 
 ![fyaml demo](docs/demo/demo.gif)
 
-Includes, anchors, and a one-line diff.
-
-![fyaml features](docs/demo/features.gif)
-
 ---
 
 ## Quick Start
@@ -180,6 +176,10 @@ services:
 - **Cross-file anchors**: Reference YAML anchors across files with `--enable-anchors`
 - **File includes**: Use `!include` directives to share snippets across configs
 
+Small files, includes, and cross-file anchors, packed into one workflow.
+
+![fyaml includes](docs/demo/includes.gif)
+
 For complete feature documentation, see the [Usage Guide](https://jksmth.github.io/fyaml/usage/).
 
 ---
@@ -258,6 +258,10 @@ fyaml --version
 
 - **Canonical mode (default)**: Sorts keys alphabetically, removes comments. Deterministic diffs.
 - **Preserve mode**: Keeps authored key order and comments.
+
+Edit one small file, and the packed diff stays one line.
+
+![fyaml diff](docs/demo/diff.gif)
 
 Both modes are deterministic. Use `--mode preserve` (or `-m preserve`) to preserve order and comments.
 

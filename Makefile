@@ -126,10 +126,13 @@ demo: ## regenerate demo GIFs (requires vhs, tree, git)
 	@if command -v vhs >/dev/null 2>&1; then \
 		echo "Generating docs/demo/demo.gif..."; \
 		vhs docs/demo/demo.tape; \
-		echo "Generating docs/demo/features.gif..."; \
-		vhs docs/demo/features.tape; \
+		echo "Generating docs/demo/includes.gif..."; \
+		vhs docs/demo/includes.tape; \
+		echo "Generating docs/demo/diff.gif..."; \
+		vhs docs/demo/diff.tape; \
 		echo "✓ docs/demo/demo.gif"; \
-		echo "✓ docs/demo/features.gif"; \
+		echo "✓ docs/demo/includes.gif"; \
+		echo "✓ docs/demo/diff.gif"; \
 	else \
 		echo "vhs not installed. Install with: go install github.com/charmbracelet/vhs@latest"; \
 		exit 1; \

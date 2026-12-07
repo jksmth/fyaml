@@ -12,10 +12,6 @@ Split the config across a folder tree. `fyaml` compiles it back into one file.
 
 ![fyaml demo](demo/demo.gif)
 
-Includes, anchors, and a one-line diff.
-
-![fyaml features](demo/features.gif)
-
 ## Quick Start
 
 ### Install
@@ -55,6 +51,10 @@ fyaml config/ -o packed.yml --check
 - **Cross-file YAML anchors**: Reference anchors across files with `--enable-anchors` (see [YAML Anchors and Aliases](usage/anchors-aliases.md))
 - **No logic or templating**: Pure structure compilation, no execution model
 - **JSON support**: Accepts JSON input and can output JSON
+
+Small files, includes, and cross-file anchors, packed into one workflow.
+
+![fyaml includes](demo/includes.gif)
 
 ## How It Works
 
@@ -128,6 +128,10 @@ fyaml is **not** a good fit if you need:
 - ❌ Runtime behavior
 
 Those concerns are better handled by other tools.
+
+Edit one small file, and the packed diff stays one line.
+
+![fyaml diff](demo/diff.gif)
 
 ## Documentation
 
