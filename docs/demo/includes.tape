@@ -33,7 +33,7 @@ Sleep 1.5s
 Enter
 Type@32ms "wc -l ci.yml"
 Enter
-Sleep 2.5s
+Sleep 3.5s
 
 Hide
 Type "clear"
@@ -46,7 +46,7 @@ Sleep 1.5s
 Enter
 Type@32ms "tree"
 Enter
-Sleep 4s
+Sleep 5s
 
 Hide
 Type "clear"
@@ -56,7 +56,7 @@ Show
 
 Type@32ms "cat workflow/jobs/test.yml"
 Enter
-Sleep 4s
+Sleep 5s
 
 Hide
 Type "clear"
@@ -69,7 +69,7 @@ Sleep 1.5s
 Enter
 Type@32ms "cat scripts/test.sh"
 Enter
-Sleep 3.5s
+Sleep 4.5s
 
 Hide
 Type "clear"
@@ -85,7 +85,7 @@ Enter
 Sleep 250ms
 Type@32ms "cat ci.yml"
 Enter
-Sleep 5s
+Sleep 6s
 
 Hide
 Type "clear"

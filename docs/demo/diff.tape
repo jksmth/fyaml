@@ -34,7 +34,7 @@ Sleep 1.4s
 Enter
 Type@32ms "git diff workflow/@workflow.yml"
 Enter
-Sleep 3.4s
+Sleep 4.4s
 
 Hide
 Type "clear"
@@ -42,7 +42,7 @@ Enter
 Sleep 100ms
 Show
 
-Type "# Pack again"
+Type "# Pack"
 Sleep 1.4s
 Enter
 Type@18ms "fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml"

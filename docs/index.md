@@ -52,9 +52,7 @@ fyaml config/ -o packed.yml --check
 - **No logic or templating**: Pure structure compilation, no execution model
 - **JSON support**: Accepts JSON input and can output JSON
 
-Small files, includes, and cross-file anchors, packed into one workflow.
-
-![fyaml includes](demo/includes.gif)
+Small files, includes, and cross-file anchors, packed into one workflow. [See it in action](usage/file-includes.md).
 
 ## How It Works
 
@@ -129,9 +127,7 @@ fyaml is **not** a good fit if you need:
 
 Those concerns are better handled by other tools.
 
-Edit one small file, and the packed diff stays one line.
-
-![fyaml diff](demo/diff.gif)
+Edit one small file, and the packed diff stays one line. [See it in action](usage/output-modes.md).
 
 ## Documentation
 

@@ -31,7 +31,7 @@ Enter
 Sleep 250ms
 Type@25ms "tree app"
 Enter
-Sleep 2s
+Sleep 3s
 
 Type@20ms "clear"
 Enter
@@ -39,7 +39,7 @@ Sleep 200ms
 
 Type@25ms "cat app/config/database.yml"
 Enter
-Sleep 2s
+Sleep 3s
 
 Type@20ms "clear"
 Enter
@@ -53,7 +53,7 @@ Enter
 Sleep 400ms
 Type@25ms "cat app.yml"
 Enter
-Sleep 3s
+Sleep 4s
 
 Type@20ms "clear"
 Enter
