@@ -122,14 +122,14 @@ uninstall-hooks: $(venv) ## uninstall pre-commit git hooks for repo
 	@$(venv)/bin/pre-commit clean
 	@$(venv)/bin/pre-commit uninstall
 
-demo: ## regenerate demo GIFs (requires vhs, tree, curl, tar)
+demo: ## regenerate demo GIFs (requires vhs, tree, git)
 	@if command -v vhs >/dev/null 2>&1; then \
 		echo "Generating docs/demo/demo.gif..."; \
 		vhs docs/demo/demo.tape; \
-		echo "Generating docs/demo/alert-rules.gif..."; \
-		vhs docs/demo/alert-rules.tape; \
+		echo "Generating docs/demo/features.gif..."; \
+		vhs docs/demo/features.tape; \
 		echo "✓ docs/demo/demo.gif"; \
-		echo "✓ docs/demo/alert-rules.gif"; \
+		echo "✓ docs/demo/features.gif"; \
 	else \
 		echo "vhs not installed. Install with: go install github.com/charmbracelet/vhs@latest"; \
 		exit 1; \

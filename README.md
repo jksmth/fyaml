@@ -60,11 +60,9 @@ Run `fyaml config/` → produces one `config.yml` with everything merged.
 
 ![fyaml demo](docs/demo/demo.gif)
 
-## More examples
+Includes, anchors, and a one-line diff.
 
-Prometheus alert rules, one file per team, packed into the single `groups:` document Prometheus, mimirtool, and Grafana load.
-
-![Alert rules demo](docs/demo/alert-rules.gif)
+![fyaml features](docs/demo/features.gif)
 
 ---
 

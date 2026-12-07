@@ -1,0 +1,3 @@
+host: db.internal
+database: billing
+pool: 10

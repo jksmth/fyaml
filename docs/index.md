@@ -12,11 +12,9 @@ Split the config across a folder tree. `fyaml` compiles it back into one file.
 
 ![fyaml demo](demo/demo.gif)
 
-## More examples
+Includes, anchors, and a one-line diff.
 
-Prometheus alert rules, one file per team, packed into the single `groups:` document Prometheus, mimirtool, and Grafana load.
-
-![Alert rules demo](demo/alert-rules.gif)
+![fyaml features](demo/features.gif)
 
 ## Quick Start
 
