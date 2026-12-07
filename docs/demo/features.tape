@@ -28,12 +28,12 @@ Enter
 Sleep 150ms
 Show
 
-Type "# One 378-line workflow"
+Type "# One 345-line workflow"
 Enter
 Sleep 200ms
 Type@25ms "wc -l ci.yml"
 Enter
-Sleep 1.8s
+Sleep 1.6s
 
 Type@20ms "clear"
 Enter
@@ -44,7 +44,7 @@ Enter
 Sleep 200ms
 Type@25ms "tree"
 Enter
-Sleep 2.5s
+Sleep 2.2s
 
 Type@20ms "clear"
 Enter
@@ -52,7 +52,18 @@ Sleep 180ms
 
 Type@25ms "cat workflow/jobs/test.yml"
 Enter
-Sleep 2.4s
+Sleep 2.2s
+
+Type@20ms "clear"
+Enter
+Sleep 180ms
+
+Type "# Keep scripts as real .sh files"
+Enter
+Sleep 200ms
+Type@25ms "cat scripts/test.sh"
+Enter
+Sleep 2.2s
 
 Type@20ms "clear"
 Enter
@@ -63,7 +74,10 @@ Enter
 Sleep 200ms
 Type@18ms "fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml"
 Enter
-Sleep 1.3s
+Sleep 400ms
+Type@25ms "cat ci.yml"
+Enter
+Sleep 2.2s
 
 Type@20ms "clear"
 Enter
@@ -85,7 +99,7 @@ Enter
 Sleep 350ms
 Type@25ms "git diff"
 Enter
-Sleep 3.2s
+Sleep 5.5s
 
 Type@20ms "clear"
 Enter
