@@ -107,6 +107,8 @@ docker_signs:
 homebrew_casks:
   - name: fyaml
     repository:
+      owner: jksmth
+      name: homebrew-tap
       git:
         url: "git@github.com:jksmth/homebrew-tap.git"
         private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
