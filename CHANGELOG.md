@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/jksmth/fyaml/compare/v1.16.0...v1.17.0) (2026-12-07)
+
+
+### Features
+
+* improve discoverability with Homebrew tap, better README, and demo GIF ([#133](https://github.com/jksmth/fyaml/issues/133)) ([1d06c1c](https://github.com/jksmth/fyaml/commit/1d06c1cd695e0e27a8b4c400ff414d843163fd58))
+
 ## [1.16.0](https://github.com/jksmth/fyaml/compare/v1.15.4...v1.16.0) (2026-12-04)
 
 
