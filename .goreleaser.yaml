@@ -107,10 +107,10 @@ docker_signs:
 homebrew_casks:
   - name: fyaml
     repository:
-      owner: jksmth
-      name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    skip_upload: "{{ if index .Env \"HOMEBREW_TAP_GITHUB_TOKEN\" }}false{{ else }}true{{ end }}"
+      git:
+        url: "git@github.com:jksmth/homebrew-tap.git"
+        private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
+    skip_upload: "{{ if index .Env \"HOMEBREW_TAP_DEPLOY_KEY\" }}false{{ else }}true{{ end }}"
     homepage: "https://github.com/jksmth/fyaml"
     description: "Compile directory-structured YAML/JSON files into a single document"
     license: MIT
