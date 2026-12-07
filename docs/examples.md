@@ -155,6 +155,16 @@ version: 1.0.0
 
 The following examples demonstrate individual concepts. Each has a corresponding runnable example in the repository:
 
+- **[GitHub Actions Example](https://github.com/jksmth/fyaml/tree/main/examples/github-actions)** - Jobs, `!include` / `!include-text`, and a cross-file permissions anchor packed into one workflow
+  ```bash
+  fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-includes --enable-anchors --mode preserve
+  ```
+
+- **[Alert Rules Example](https://github.com/jksmth/fyaml/tree/main/examples/alert-rules)** - Per-team Prometheus rules `!include`d into one `groups:` list
+  ```bash
+  fyaml examples/alert-rules/rules --chroot examples/alert-rules --enable-includes --mode preserve
+  ```
+
 - **[Basic Example](https://github.com/jksmth/fyaml/tree/main/examples/basic)** - Simple directory structure
   ```bash
   fyaml examples/basic

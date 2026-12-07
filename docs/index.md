@@ -1,29 +1,46 @@
 # fyaml Documentation
 
-**fyaml** compiles a directory tree of YAML or JSON files into a single deterministic document (with optional comment and key order preservation).
+**Compile a folder tree of YAML files into one file.**
 
-## What is fyaml?
+## The Problem
 
-fyaml solves a common, recurring problem:
+You need one giant YAML file — CircleCI config, GitHub Actions workflows, Prometheus alert rules, Grafana dashboards, Kubernetes manifests — but editing thousands of lines in one file is painful. Merge conflicts. Hard to review. Easy to break.
 
-> Some tools expect configuration to live in a single YAML file, even as that file grows to thousands of lines.
+## The Solution
 
-fyaml lets you work with structure and small files, while still producing the single file those tools expect.
+Split the config across a folder tree. `fyaml` compiles it back into one file.
+
+![fyaml demo](demo/demo.gif)
 
 ## Quick Start
 
+### Install
+
 ```bash
-# Install fyaml
+# Homebrew (macOS/Linux)
+brew install jksmth/tap/fyaml
+
+# Go
+go install github.com/jksmth/fyaml@latest
+
+# Quick install script (Linux/macOS)
 curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/main/install.sh | bash
 
-# Pack current directory to stdout
-fyaml
+# Docker
+docker run --rm -v $(pwd):/workspace ghcr.io/jksmth/fyaml:latest pack /workspace/config
+```
 
-# Pack specific directory
+### Use it
+
+```bash
+# Pack a directory
 fyaml config/
 
 # Write to a file
-fyaml -o output.yml
+fyaml config/ -o packed.yml
+
+# Check if output matches existing file (exits 2 if different)
+fyaml config/ -o packed.yml --check
 ```
 
 ## Key Features
@@ -34,6 +51,8 @@ fyaml -o output.yml
 - **Cross-file YAML anchors**: Reference anchors across files with `--enable-anchors` (see [YAML Anchors and Aliases](usage/anchors-aliases.md))
 - **No logic or templating**: Pure structure compilation, no execution model
 - **JSON support**: Accepts JSON input and can output JSON
+
+Small files, includes, and cross-file anchors, packed into one workflow. [See it in action](usage/file-includes.md).
 
 ## How It Works
 
@@ -107,6 +126,8 @@ fyaml is **not** a good fit if you need:
 - ❌ Runtime behavior
 
 Those concerns are better handled by other tools.
+
+Edit one small file, and the packed diff stays one line. [See it in action](usage/output-modes.md).
 
 ## Documentation
 

@@ -1,0 +1,16 @@
+name: payments
+interval: 30s
+rules:
+  - alert: PaymentErrorRate
+    expr: sum(rate(payments_errors_total[5m])) > 0.05
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Payments error rate is above 5%
+      runbook: https://runbooks.example/payments
+  - alert: PaymentLatency
+    expr: rate(payments_latency_seconds_sum[5m]) > 0.5
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Payments latency is above 500ms

@@ -1,0 +1,33 @@
+name: platform
+interval: 1m
+rules:
+  - alert: PlatformDown
+    expr: up{job="platform"} == 0
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Platform target is down
+  - alert: DiskFull
+    expr: node_filesystem_avail_bytes{job="platform"} < 1e9
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Platform disk is nearly full
+  - alert: CPUSaturation
+    expr: rate(node_cpu_seconds_total{job="platform",mode="idle"}[5m]) < 0.1
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Platform CPU is saturated
+  - alert: MemoryPressure
+    expr: node_memory_MemAvailable_bytes{job="platform"} < 2e8
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Platform memory is low
+  - alert: CertExpiry
+    expr: probe_ssl_earliest_cert_expiry{job="platform"} - time() < 7 * 24 * 3600
+    for: 1h
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: A platform certificate expires soon

@@ -1,0 +1,27 @@
+name: search
+interval: 1m
+rules:
+  - alert: SearchErrorRate
+    expr: sum(rate(search_errors_total[5m])) > 0.1
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Search error rate is above 10%
+  - alert: SearchLatency
+    expr: rate(search_latency_seconds_sum[5m]) > 0.3
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Search latency is high
+  - alert: IndexLag
+    expr: search_index_lag_seconds > 60
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Search index is lagging
+  - alert: ZeroResults
+    expr: sum(rate(search_zero_results_total[15m])) > 3
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Zero-result searches spiked

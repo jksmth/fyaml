@@ -8,6 +8,10 @@ This feature is useful for:
 - Keeping scripts and commands in separate files for better organization
 - Reusing YAML fragments without duplication
 
+Small files, includes, and cross-file anchors, packed into one workflow.
+
+![fyaml includes](../demo/includes.gif)
+
 ## Include Mechanisms
 
 fyaml supports three include mechanisms:

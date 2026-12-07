@@ -1,10 +1,14 @@
-// Package fyaml provides a programmatic API for compiling directory-structured
-// YAML/JSON files into a single document.
+// Package fyaml compiles a folder tree of YAML/JSON files into a single document.
 //
-// fyaml compiles a directory tree of YAML or JSON files into a single
-// deterministic document. Directory names become map keys, file names
-// (without extension) become nested keys, and files starting with @ merge
-// their contents into the parent directory.
+// Use fyaml to organize large configuration files (CircleCI config, GitHub Actions,
+// Prometheus/Grafana rules, Kubernetes manifests) as a directory structure, then
+// compile them into the single YAML file your tools expect.
+//
+// Directory names become map keys, file names (without extension) become nested keys,
+// and files starting with @ merge their contents into the parent directory.
+//
+// Output is deterministic: canonical mode (default) sorts keys and removes comments,
+// while preserve mode maintains authored order and comments.
 //
 // Example:
 //

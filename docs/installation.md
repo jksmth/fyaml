@@ -2,6 +2,20 @@
 
 fyaml can be installed using several methods. Choose the one that best fits your environment.
 
+## Homebrew (recommended for macOS/Linux)
+
+The easiest way to install fyaml on macOS or Linux:
+
+```bash
+brew install jksmth/tap/fyaml
+```
+
+Verify installation:
+
+```bash
+fyaml --version
+```
+
 ## Quick Install (Linux/macOS)
 
 The fastest way to install fyaml on Linux or macOS:

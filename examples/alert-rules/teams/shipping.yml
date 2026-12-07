@@ -1,0 +1,27 @@
+name: shipping
+interval: 30s
+rules:
+  - alert: LabelErrors
+    expr: sum(rate(shipping_label_errors_total[5m])) > 0.03
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Shipping labels are failing
+  - alert: CarrierTimeouts
+    expr: sum(rate(shipping_carrier_timeouts_total[5m])) > 0.2
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Carrier calls are timing out
+  - alert: TrackingLag
+    expr: shipping_tracking_lag_seconds > 300
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Tracking updates are stale
+  - alert: RateShopErrors
+    expr: sum(rate(shipping_rateshop_errors_total[5m])) > 0.04
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Rate shopping is failing

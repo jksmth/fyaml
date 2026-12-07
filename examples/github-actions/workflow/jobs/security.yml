@@ -1,0 +1,6 @@
+runs-on: ubuntu-latest
+permissions: *default_permissions
+steps:
+  - !include ../../shared/checkout.yml
+  - name: Audit dependencies
+    run: !include-text ../../scripts/security.sh

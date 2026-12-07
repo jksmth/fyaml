@@ -1,0 +1,7 @@
+runs-on: ubuntu-latest
+permissions: *default_permissions
+steps:
+  - !include ../../shared/checkout.yml
+  - !include ../../shared/setup-node.yml
+  - name: Lint
+    run: !include-text ../../scripts/lint.sh

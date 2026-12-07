@@ -1,0 +1,33 @@
+name: billing
+interval: 30s
+rules:
+  - alert: InvoiceFailures
+    expr: sum(rate(billing_invoice_errors_total[5m])) > 0.04
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Invoice creation is failing
+  - alert: WebhookLag
+    expr: billing_webhook_lag_seconds > 30
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Billing webhooks are lagging
+  - alert: RefundErrors
+    expr: sum(rate(billing_refund_errors_total[5m])) > 0.03
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Refunds are failing
+  - alert: QueueDepth
+    expr: billing_queue_depth > 100
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Billing queue is backed up
+  - alert: DunningStuck
+    expr: billing_dunning_stuck > 0
+    for: 30m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Dunning jobs are stuck

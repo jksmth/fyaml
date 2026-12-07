@@ -15,6 +15,10 @@ This mode is ideal for:
 - Tools that don't care about key ordering or comments
 - When sorted keys make diffs more readable and predictable
 
+Edit one small file, and the packed diff stays one line.
+
+![fyaml diff](../demo/diff.gif)
+
 ```bash
 fyaml --mode canonical    # Explicit canonical mode (default)
 fyaml                     # Same as above

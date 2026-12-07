@@ -1,0 +1,27 @@
+name: edge
+interval: 1m
+rules:
+  - alert: Edge5xx
+    expr: sum(rate(edge_requests_total{code=~"5.."}[5m])) > 1
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Edge 5xx rate is high
+  - alert: EdgeLatency
+    expr: histogram_quantile(0.99, sum(rate(edge_latency_bucket[5m])) by (le)) > 0.8
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Edge p99 latency is high
+  - alert: TLSErrors
+    expr: sum(rate(edge_tls_errors_total[5m])) > 0.2
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: TLS handshake errors
+  - alert: CacheMissStorm
+    expr: sum(rate(edge_cache_miss_total[5m])) > 50
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Cache misses spiked
