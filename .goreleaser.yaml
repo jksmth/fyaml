@@ -104,5 +104,23 @@ docker_signs:
       - "--yes"
       - "${artifact}"
 
+homebrew_casks:
+  - name: fyaml
+    repository:
+      owner: jksmth
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    skip_upload: "{{ if index .Env \"HOMEBREW_TAP_GITHUB_TOKEN\" }}false{{ else }}true{{ end }}"
+    homepage: "https://github.com/jksmth/fyaml"
+    description: "Compile directory-structured YAML/JSON files into a single document"
+    license: MIT
+    directory: Casks
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fyaml"]
+          end
+
 release:
   mode: keep-existing

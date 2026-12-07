@@ -9,239 +9,272 @@
 [![Release](https://img.shields.io/github/v/release/jksmth/fyaml?include_prereleases&sort=semver)](https://github.com/jksmth/fyaml/releases)
 [![Go Reference](https://pkg.go.dev/badge/github.com/jksmth/fyaml.svg)](https://pkg.go.dev/github.com/jksmth/fyaml)
 
+**Compile a folder tree of YAML files into one file.**
+
 📖 [Documentation](https://jksmth.github.io/fyaml/) • 🚀 [Installation](https://jksmth.github.io/fyaml/installation/) • 📚 [Usage Guide](https://jksmth.github.io/fyaml/usage/) • 🐛 [Issues](https://github.com/jksmth/fyaml/issues)
 
-**fyaml** compiles a directory tree of YAML or JSON files into a single deterministic document (with optional comment and key order preservation).
+---
 
-It exists to solve a common, recurring problem:
+## The Problem
 
-> Some tools expect configuration to live in a single YAML file, even as that file grows to thousands of lines.
+You need one giant YAML file — CircleCI config, GitHub Actions workflows, Prometheus alert rules, Grafana dashboards, Kubernetes manifests — but editing thousands of lines in one file is painful. Merge conflicts. Hard to review. Easy to break.
 
-fyaml lets you work with structure and small files, while still producing the single file those tools expect.
+## The Solution
 
-## Quick Example
+Split the config across a folder tree. `fyaml` compiles it back into one file.
 
-Given a directory structure:
+<table>
+<tr>
+<td width="50%">
+
+**Before: One giant file**
+
+```
+config.yml  (1000+ lines)
+```
+
+</td>
+<td width="50%">
+
+**After: Organized folders**
 
 ```
 config/
-  entities/
-    item1.yml
-    item2.yml
+  alerts/
+    disk.yml
+    memory.yml
+  dashboards/
+    overview.yml
+    details.yml
 ```
 
-**`entities/item1.yml`:**
+</td>
+</tr>
+</table>
 
-```yaml
-entity:
-  id: example1
-  attributes:
-    name: sample name
-    tags:
-      - tag1
-      - tag2
-```
+Run `fyaml config/` → produces one `config.yml` with everything merged.
 
-**`entities/item2.yml`:**
+---
 
-```yaml
-entity:
-  id: example2
-  attributes:
-    name: another name
-    tags: []
-```
+## Demo
 
-Run:
+![fyaml demo](docs/demo/demo.gif)
+
+---
+
+## Quick Start
+
+### Install
 
 ```bash
-fyaml                    # Pack current directory
-fyaml config/            # Pack specific directory
-fyaml -o output.yml      # Pack current directory to file
-fyaml -m preserve        # Preserve authored order and comments
+# Homebrew (macOS/Linux)
+brew install jksmth/tap/fyaml
+
+# Go
+go install github.com/jksmth/fyaml@latest
+
+# Quick install script (Linux/macOS)
+curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/main/install.sh | bash
+
+# Docker
+docker run --rm -v $(pwd):/workspace ghcr.io/jksmth/fyaml:latest pack /workspace/config
 ```
 
-Produces:
-
-```yaml
-entities:
-  item1:
-    entity:
-      id: example1
-      attributes:
-        name: sample name
-        tags:
-          - tag1
-          - tag2
-  item2:
-    entity:
-      id: example2
-      attributes:
-        name: another name
-        tags: []
-```
-
----
-
-## What problem this solves
-
-Many systems are designed around a **single YAML configuration file**:
-
-- CI/CD platforms
-- API specifications (such as OpenAPI)
-- Tools that do not support includes or composition
-
-As configurations grow, this becomes difficult to manage:
-
-- Files reach thousands of lines
-- Merge conflicts become common
-- Reviews get harder, not easier
-- Structure is implied by indentation and comments
-- Confidence in changes drops over time
-
-fyaml solves this by separating how configuration is **authored** (as files and directories) from how it is **consumed** (as a single document).
-
-You organize configuration as directories and files.
-fyaml compiles that structure into the single document the target system expects.
-
-There is no logic, templating, or execution model involved.
-
----
-
-## What fyaml does
-
-fyaml is intentionally limited in scope to keep output predictable and diffs trustworthy.
-
-- **Organize as you want** - Split large configs into small, focused files organized in directories
-- **Predictable output** - Deterministic output makes diffs meaningful. Choose between canonical mode (sorted keys, no comments) or preserve mode (authored order and comments). See [Output Modes](#output-modes) below.
-- **No surprises** - Pure structure compilation with no logic, templating, or execution model
-- **Build-time tool** - Runs as a build step, producing the single file your tools expect
-
-For technical details on how directory structure maps to YAML, see [How It Works](https://jksmth.github.io/fyaml/#how-it-works).
-
-### Output Modes
-
-fyaml supports two output modes:
-
-- **Canonical mode (default)** - Keys are sorted alphabetically and comments are removed. Sorted keys make diffs more readable.
-- **Preserve mode** - Maintains the authored key order and preserves comments. Useful when you want to keep documentation in comments or preserve the structure from source files.
-
-Both modes are deterministic. Use `--mode` (or `-m`) to select a mode:
+### Use it
 
 ```bash
-fyaml --mode canonical    # Default: sorted keys, no comments
-fyaml -m preserve         # Preserve order and comments
+# Pack a directory
+fyaml config/
+
+# Write to a file
+fyaml config/ -o packed.yml
+
+# Check if output matches existing file (exits 2 if different)
+fyaml config/ -o packed.yml --check
 ```
 
-For more details, see [Usage Guide - Output Modes](https://jksmth.github.io/fyaml/usage/#output-modes).
+### Example
+
+**Directory structure:**
+
+```
+config/
+  services/
+    api.yml
+    worker.yml
+```
+
+**`services/api.yml`:**
+
+```yaml
+service:
+  name: api
+  port: 8080
+```
+
+**`services/worker.yml`:**
+
+```yaml
+service:
+  name: worker
+  replicas: 3
+```
+
+**Result** (`fyaml config/`):
+
+```yaml
+services:
+  api:
+    service:
+      name: api
+      port: 8080
+  worker:
+    service:
+      name: worker
+      replicas: 3
+```
 
 ---
 
-## When to use this
+## Why fyaml?
 
-Use fyaml when:
+**Use fyaml when:**
 
-- You need to produce a single YAML or JSON file
-- The configuration is large enough to benefit from structure
-- Readable diffs and predictable output matter
-- You want organization without adding logic
+- ✅ You need to produce a single YAML file
+- ✅ Your config is big enough to split up (hundreds or thousands of lines)
+- ✅ You want predictable, deterministic output
+- ✅ You want structure without logic/templating
 
-fyaml is not a good fit if you need:
+**Don't use fyaml if you need:**
 
-- conditionals
-- loops
-- variable resolution
-- runtime behavior
+- ❌ Conditionals, loops, or variables (use a template language)
+- ❌ Schema validation (use a linter)
+- ❌ Kubernetes-specific abstractions (see alternatives below)
 
-Those concerns are better handled by other tools.
+---
+
+## Why not X?
+
+| Tool | When to use it instead |
+|------|------------------------|
+| **yq** | Querying/transforming YAML. `yq` is a Swiss army knife for YAML manipulation. Use it when you need to extract, filter, or transform existing YAML. `fyaml` is focused on compiling a directory tree into one file. |
+| **kustomize** | Managing Kubernetes manifests with overlays and patches. If you're working exclusively with k8s and need base/overlay patterns, kustomize is built for that. `fyaml` is simpler and works with any YAML (not just k8s). |
+| **helm** | Templating Kubernetes resources with conditionals and variables. Use helm when you need logic (if/else, loops, etc.). `fyaml` has no templating — it's pure structure. |
+| **cue** | Type-safe configuration with validation and constraints. CUE is a full configuration language with schema enforcement. `fyaml` is a simple compiler with no type system. |
+| **ytt** | Kubernetes-focused templating with overlays. Similar tradeoffs to kustomize/helm. Use ytt if you need Starlark-based templating. `fyaml` is simpler and has no logic. |
+
+**Bottom line:** `fyaml` does one thing: compile a folder tree into one YAML file. No templating. No validation. No runtime logic. If you need those, combine fyaml with other tools (e.g., `envsubst` for variables, linters for validation).
+
+---
+
+## Features
+
+- **Directory structure → YAML structure**: Folders become map keys, files become nested keys
+- **Deterministic output**: Two modes — canonical (sorted keys, no comments) or preserve (keep order and comments)
+- **No logic**: Pure structure compilation. Add templating with external tools if you need it
+- **JSON support**: Read `.json` files, output JSON with `--format json`
+- **Cross-file anchors**: Reference YAML anchors across files with `--enable-anchors`
+- **File includes**: Use `!include` directives to share snippets across configs
+
+For complete feature documentation, see the [Usage Guide](https://jksmth.github.io/fyaml/usage/).
+
+---
 
 ## Installation
 
-### Quick Install (Linux/macOS)
+See the [Installation Guide](https://jksmth.github.io/fyaml/installation/) for all options (binaries, Docker, Windows, verification).
+
+### Homebrew (recommended for macOS/Linux)
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/main/install.sh | bash
+brew install jksmth/tap/fyaml
 ```
 
-**Note:** This downloads and executes a script. For verification steps, see [Verification](#verification) below.
-
-### From Source (Go)
+### Go
 
 ```bash
 go install github.com/jksmth/fyaml@latest
 ```
 
-### Docker
-
-**Run directly:**
+### Quick Install Script (Linux/macOS)
 
 ```bash
-docker run --rm -v $(pwd):/workspace ghcr.io/jksmth/fyaml:latest pack /workspace/examples/basic
+curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/main/install.sh | bash
 ```
 
-For more installation options (pre-built binaries, Windows, multi-stage Docker), see the [Installation Guide](https://jksmth.github.io/fyaml/installation/).
+Installs to `$HOME/.local/bin/fyaml` by default. Override with `DESTDIR`:
 
-## Verification
+```bash
+DESTDIR=/usr/local/bin curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/main/install.sh | bash
+```
 
-fyaml releases are signed with [cosign](https://github.com/sigstore/cosign) using keyless signing.
+### Docker
 
-For verification steps (binaries, Docker images, SBOMs), see [Installation - Verification](https://jksmth.github.io/fyaml/installation/#verification).
+```bash
+docker run --rm -v $(pwd):/workspace ghcr.io/jksmth/fyaml:latest pack /workspace/config
+```
+
+### Verification
+
+All releases are signed with [cosign](https://github.com/sigstore/cosign). See [Installation - Verification](https://jksmth.github.io/fyaml/installation/#verification) for verification steps.
+
+---
 
 ## Usage
 
-### Basic Usage
+### Basic Commands
 
 ```bash
 # Pack current directory to stdout
 fyaml
 
 # Pack specific directory
-fyaml /path/to/config
+fyaml config/
 
 # Write to file
-fyaml /path/to/config -o output.yml
+fyaml config/ -o output.yml
 
 # Output as JSON
-fyaml /path/to/config --format json -o output.json
+fyaml config/ --format json -o output.json
 
-# Preserve authored order and comments
-fyaml /path/to/config --mode preserve -o output.yml
+# Preserve authored order and comments (default is canonical: sorted keys, no comments)
+fyaml config/ --mode preserve -o output.yml
 
-# Check if output matches existing file
-fyaml /path/to/config -o output.yml --check
+# Check if output matches existing file (exits 2 if different)
+fyaml config/ -o output.yml --check
 
 # Verbose output (show files being processed)
-fyaml -v /path/to/config
-
-# Pack directory with conflicting name (e.g., directory named "pack")
-fyaml --dir pack
+fyaml -v config/
 
 # Show version
 fyaml --version
 ```
 
-**Note:** `fyaml pack [DIR]` is an alias for `fyaml [DIR]` and works identically for backward compatibility. Both `fyaml version` and `fyaml --version` (or `fyaml -V`) work to show version information.
+### Output Modes
 
-### More examples and patterns
+- **Canonical mode (default)**: Sorts keys alphabetically, removes comments. Deterministic diffs.
+- **Preserve mode**: Keeps authored key order and comments.
 
-- See the [Usage Guide](https://jksmth.github.io/fyaml/usage/) for:
-  - [Directory structure rules](https://jksmth.github.io/fyaml/usage/#directory-structure-rules) - Basic structure, root files, `@` files and directories
-  - [File includes](https://jksmth.github.io/fyaml/usage/#file-includes) - Using `!include`, `!include-text`, and `<<include()>>`
-  - [Limitations](https://jksmth.github.io/fyaml/usage/#limitations) - File content requirements, YAML anchors, multi-document files
-- See the [Examples](https://jksmth.github.io/fyaml/examples/) and the [`examples/`](examples/) directory for runnable examples.
-- See the [Command Reference](https://jksmth.github.io/fyaml/reference/) for:
-  - [Commands](https://jksmth.github.io/fyaml/reference/#commands) - Main command, `pack` alias, `version`
-  - [Flags reference](https://jksmth.github.io/fyaml/reference/#flags-reference) - All available flags and options including `--dir` for avoiding subcommand conflicts
+Both modes are deterministic. Use `--mode preserve` (or `-m preserve`) to preserve order and comments.
+
+### How It Works
+
+- Directory names → map keys
+- File names (without extension) → nested keys
+- Files starting with `@` → merge into parent directory
+- Root-level files → merge directly into output
+
+For detailed rules, see [Usage Guide - Directory Structure](https://jksmth.github.io/fyaml/usage/#directory-structure-rules).
+
+### More Examples
+
+- [Usage Guide](https://jksmth.github.io/fyaml/usage/) — patterns, includes, anchors, limitations
+- [Examples](https://jksmth.github.io/fyaml/examples/) — runnable examples
+- [Command Reference](https://jksmth.github.io/fyaml/reference/) — all flags and options
+
+---
 
 ## Using as a Library
-
-fyaml can be used as a Go library in your own projects. Import the package:
-
-```go
-import "github.com/jksmth/fyaml"
-```
-
-### Basic Example
 
 ```go
 package main
@@ -265,89 +298,59 @@ func main() {
 }
 ```
 
-### With Options
-
-```go
-result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
-    Dir:             "./config",
-    Format:          fyaml.FormatJSON,
-    Mode:            fyaml.ModePreserve,
-    MergeStrategy:   fyaml.MergeDeep,
-    EnableIncludes:  true,
-    EnableAnchors:   true,
-    ConvertBooleans: true,
-    Chroot:          ".", // Optional: allow includes from project root
-    Indent:          4,
-})
-```
-
-### With Logging
-
-```go
-import (
-    "context"
-    "os"
-    "github.com/jksmth/fyaml"
-)
-
-logger := fyaml.NewLogger(os.Stderr, true)
-
-result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
-    Dir:    "./config",
-    Logger: logger,
-})
-```
-
-### API Reference
-
 See [pkg.go.dev](https://pkg.go.dev/github.com/jksmth/fyaml) for complete API documentation.
 
-## Exit Codes
-
-- `0` - Success
-- `1` - Pack or IO error
-- `2` - `--check` mismatch (output differs from expected)
+---
 
 ## About
 
-fyaml implements the [FYAML specification](SPECIFICATION.md) (also available at [github.com/CircleCI-Public/fyaml](https://github.com/CircleCI-Public/fyaml/blob/master/fyaml-specification.md)).
+fyaml implements the [FYAML specification](SPECIFICATION.md) created by CircleCI for their `config pack` command. The spec is also available at [github.com/CircleCI-Public/fyaml](https://github.com/CircleCI-Public/fyaml/blob/master/fyaml-specification.md).
 
-It's a small, focused tool that:
+This implementation adds optional extensions (JSON support, file includes, cross-file anchors) that enhance functionality while maintaining spec compliance. See [Extensions](#extensions) below.
 
-- Works with any YAML-based system
-- Produces deterministic output
-- Has a minimal surface area focused on one task
-- Does not implement templating, variables, or conditionals
+**Implementation Note:** In canonical mode (default), fyaml sorts all map keys alphabetically to ensure deterministic output. Preserve mode maintains authored key order and comments. Both modes are deterministic. The FYAML specification does not mandate key ordering, so this is an implementation choice for reproducibility.
 
-**Need templating or variable substitution?** Use external tools like `envsubst` alongside fyaml. This keeps fyaml focused on structure compilation while allowing you to use specialized tools for templating. See [Usage Guide - Integration with Templating](https://jksmth.github.io/fyaml/usage/#integration-with-templating) for examples.
+**Portions of this code are derived from the [CircleCI CLI](https://github.com/CircleCI-Public/circleci-cli), which is also licensed under the MIT License. See [NOTICE](NOTICE) for details.**
 
-**Extensions:** fyaml includes optional extensions (like JSON support) that enhance functionality while maintaining spec compliance. See the [Extensions](#extensions) section for details.
-
-**Implementation Note:** In canonical mode (default), fyaml sorts all map keys alphabetically to ensure deterministic output. Preserve mode maintains authored key order and comments. Both modes are deterministic. The FYAML specification does not specify key ordering, so this is an implementation choice that provides reproducibility.
+---
 
 ## Extensions
 
 fyaml includes the following extensions beyond the FYAML specification. These features are opt-in and do not affect spec-compliant behavior.
 
-- **JSON Support** - Accept `.json` files and output JSON format. See [Usage Guide - Output Format](https://jksmth.github.io/fyaml/usage/#output-format) and [Command Reference - --format/-f](https://jksmth.github.io/fyaml/reference/#format--f) for details.
-- **File Includes** - Use `!include`, `!include-text`, and `<<include()>>` directives to include content from other files. Use `--chroot` to share includes across multiple configuration directories. See [Usage Guide - File Includes](https://jksmth.github.io/fyaml/usage/#file-includes) for complete documentation.
-- **Cross-File Anchors** - Reference anchors defined in one file from another file. See [Usage Guide - YAML Anchors and Aliases](https://jksmth.github.io/fyaml/usage/#yaml-anchors-and-aliases) for complete documentation.
-- **Boolean Conversion** - Convert YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`). See [Usage Guide - Converting on/off and yes/no to true/false](https://jksmth.github.io/fyaml/usage/#converting-onoff-and-yesno-to-truefalse) for details.
-- **@ Directory Support** - Directories starting with `@` merge into parent map, similar to `@` files. See [Usage Guide - @ Directories](https://jksmth.github.io/fyaml/usage/#-directories) for details.
+- **JSON Support** — Accept `.json` files and output JSON format. See [Usage Guide - Output Format](https://jksmth.github.io/fyaml/usage/#output-format).
+- **File Includes** — Use `!include`, `!include-text`, and `<<include()>>` directives to include content from other files. Use `--chroot` to share includes across multiple configuration directories. See [Usage Guide - File Includes](https://jksmth.github.io/fyaml/usage/#file-includes).
+- **Cross-File Anchors** — Reference anchors defined in one file from another file with `--enable-anchors`. See [Usage Guide - YAML Anchors and Aliases](https://jksmth.github.io/fyaml/usage/#yaml-anchors-and-aliases).
+- **Boolean Conversion** — Convert YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`) with `--convert-booleans`. See [Usage Guide - Converting Booleans](https://jksmth.github.io/fyaml/usage/#converting-onoff-and-yesno-to-truefalse).
+- **@ Directory Support** — Directories starting with `@` merge into parent map, similar to `@` files. See [Usage Guide - @ Directories](https://jksmth.github.io/fyaml/usage/#-directories).
 
 For complete documentation on all extensions, see the [Usage Guide](https://jksmth.github.io/fyaml/usage/) and [Command Reference](https://jksmth.github.io/fyaml/reference/).
+
+---
+
+## Exit Codes
+
+- `0` — Success
+- `1` — Pack or IO error
+- `2` — `--check` mismatch (output differs from expected)
+
+---
 
 ## Links
 
 - [Documentation](https://jksmth.github.io/fyaml/)
 - [Examples](https://jksmth.github.io/fyaml/examples/)
-- [API Reference](https://jksmth.github.io/fyaml/api/)
+- [API Reference](https://pkg.go.dev/github.com/jksmth/fyaml)
 - [GitHub Repository](https://github.com/jksmth/fyaml)
+
+---
 
 ## License
 
 MIT License - see [LICENSE](LICENSE) for details.
 
-## Attribution
+---
 
-Portions of this code are derived from the [CircleCI CLI](https://github.com/CircleCI-Public/circleci-cli), which is also licensed under the MIT License. See [NOTICE](NOTICE) for details.
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, testing, and contribution guidelines.

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL = /bin/bash -o pipefail
 
-.PHONY: build test lint clean install verify-examples verify-testdata all format format-check help venv hooks install-hooks uninstall-hooks clean-venv
+.PHONY: build test lint clean install verify-examples verify-testdata all format format-check help venv hooks install-hooks uninstall-hooks clean-venv demo
 
 venv ?= .venv
 pip := $(venv)/bin/pip
@@ -104,3 +104,13 @@ install-hooks: $(venv) ## install pre-commit git hooks for repo
 uninstall-hooks: $(venv) ## uninstall pre-commit git hooks for repo
 	@$(venv)/bin/pre-commit clean
 	@$(venv)/bin/pre-commit uninstall
+
+demo: build ## regenerate the demo GIF
+	@if command -v vhs >/dev/null 2>&1; then \
+		echo "Generating demo GIF..."; \
+		cd docs/demo && vhs demo.tape; \
+		echo "✓ docs/demo/demo.gif"; \
+	else \
+		echo "vhs not installed. Install with: go install github.com/charmbracelet/vhs@latest"; \
+		exit 1; \
+	fi
