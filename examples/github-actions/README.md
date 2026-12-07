@@ -18,10 +18,10 @@ The `@workflow.yml` file merges directly into the root, while the `jobs/` direct
 ## Usage
 
 ```bash
-fyaml examples/github-actions
+fyaml examples/github-actions --mode preserve -o .github/workflows/ci.yml
 ```
 
-This produces a single GitHub Actions workflow file that can be saved to `.github/workflows/ci.yml`.
+This produces a single GitHub Actions workflow file. Using `--mode preserve` keeps the natural order (name, on, jobs) so the `@workflow.yml` merge is visible at the top.
 
 ## Why This Helps
 
