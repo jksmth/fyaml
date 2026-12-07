@@ -48,7 +48,23 @@ install: ## install fyaml via go install
 verify-examples: build ## verify example directories
 	@echo "Verifying examples..."
 	@./fyaml examples/basic > /dev/null && echo "✓ examples/basic" || (echo "✗ examples/basic failed" && exit 1)
-	@./fyaml examples/github-actions > /dev/null && echo "✓ examples/github-actions" || (echo "✗ examples/github-actions failed" && exit 1)
+	@out=$$(./fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-includes --enable-anchors --mode preserve) && \
+		printf '%s\n' "$$out" | head -n 1 | grep -qx 'name: CI' && \
+		printf '%s\n' "$$out" | grep -q 'permissions: \*default_permissions' && \
+		printf '%s\n' "$$out" | grep -q 'uses: actions/checkout@v4' && \
+		! printf '%s\n' "$$out" | grep -q '!include' && \
+		echo "✓ examples/github-actions" || (echo "✗ examples/github-actions failed" && exit 1)
+	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --enable-includes --mode preserve) && \
+		printf '%s\n' "$$out" | head -n 1 | grep -q 'Prometheus' && \
+		printf '%s\n' "$$out" | grep -q '^groups:' && \
+		printf '%s\n' "$$out" | grep -q '^  - name: payments' && \
+		printf '%s\n' "$$out" | grep -q 'severity: warning' && \
+		! printf '%s\n' "$$out" | grep -q '!include' && \
+		echo "✓ examples/alert-rules (preserve)" || (echo "✗ examples/alert-rules (preserve) failed" && exit 1)
+	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --enable-includes --mode canonical) && \
+		printf '%s\n' "$$out" | head -n 1 | grep -qx 'groups:' && \
+		printf '%s\n' "$$out" | grep -q '^  - interval: 30s' && \
+		echo "✓ examples/alert-rules (canonical)" || (echo "✗ examples/alert-rules (canonical) failed" && exit 1)
 	@./fyaml examples/with-at-files > /dev/null && echo "✓ examples/with-at-files" || (echo "✗ examples/with-at-files failed" && exit 1)
 	@./fyaml examples/with-includes --enable-includes > /dev/null && echo "✓ examples/with-includes" || (echo "✗ examples/with-includes failed" && exit 1)
 	@./fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes --enable-includes > /dev/null && echo "✓ examples/with-shared-includes" || (echo "✗ examples/with-shared-includes failed" && exit 1)

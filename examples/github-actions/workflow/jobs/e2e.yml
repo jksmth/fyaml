@@ -1,0 +1,13 @@
+runs-on: ubuntu-latest
+needs: [build]
+permissions: *default_permissions
+steps:
+  - !include ../../shared/checkout.yml
+  - !include ../../shared/setup-node.yml
+  - name: Download dist
+    uses: actions/download-artifact@v4
+    with:
+      name: dist
+      path: dist/
+  - name: End to end
+    run: !include-text ../../scripts/e2e.sh

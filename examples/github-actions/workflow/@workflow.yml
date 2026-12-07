@@ -4,3 +4,5 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+permissions: &default_permissions
+  contents: read

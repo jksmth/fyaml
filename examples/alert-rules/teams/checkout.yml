@@ -1,0 +1,10 @@
+name: checkout
+interval: 30s
+rules:
+  - alert: CheckoutErrorRate
+    expr: sum(rate(checkout_errors_total[5m])) > 0.02
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Checkout error rate is above 2%
+      runbook: https://runbooks.example/checkout

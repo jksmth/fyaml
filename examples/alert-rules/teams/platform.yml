@@ -1,0 +1,17 @@
+name: platform
+interval: 1m
+rules:
+  - alert: PlatformDown
+    expr: up{job="platform"} == 0
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Platform target is down
+      runbook: https://runbooks.example/platform
+  - alert: PlatformDiskFull
+    expr: node_filesystem_avail_bytes{job="platform"} < 1e9
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Platform disk has under 1GB free
+      runbook: https://runbooks.example/platform-disk

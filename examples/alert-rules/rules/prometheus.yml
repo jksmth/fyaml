@@ -1,0 +1,6 @@
+# One rules file for Prometheus, mimirtool, and Grafana
+groups:
+  - !include ../teams/payments.yml
+  - !include ../teams/checkout.yml
+  - !include ../teams/search.yml
+  - !include ../teams/platform.yml

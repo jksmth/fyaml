@@ -1,0 +1,13 @@
+runs-on: ubuntu-latest
+permissions: *default_permissions
+strategy:
+  matrix:
+    node: ["18", "20", "22"]
+steps:
+  - !include ../../shared/checkout.yml
+  - name: Setup Node
+    uses: actions/setup-node@v4
+    with:
+      node-version: ${{ matrix.node }}
+  - name: Test
+    run: !include-text ../../scripts/test.sh

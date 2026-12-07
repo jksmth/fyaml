@@ -1,0 +1,11 @@
+if: github.ref == 'refs/heads/main'
+runs-on: ubuntu-latest
+needs: [build, e2e]
+permissions:
+  contents: write
+steps:
+  - !include ../../shared/checkout.yml
+  - name: Release
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    run: !include-text ../../scripts/release.sh

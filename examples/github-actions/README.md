@@ -1,35 +1,22 @@
-# GitHub Actions Workflow Example
+# GitHub Actions
 
-This example shows how to organize a GitHub Actions workflow by splitting it into separate files for each job.
+Six jobs, shared steps, and a permission anchor packed into the one workflow file GitHub Actions runs.
 
-## Structure
+## What each piece does
 
-```
-github-actions/
-├── @workflow.yml      # Workflow metadata (name, triggers)
-└── jobs/
-    ├── lint.yml       # Linting job
-    ├── test.yml       # Test job with matrix
-    └── build.yml      # Build job
-```
+`workflow/@workflow.yml` merges at the root (`@` files do not become a key). It sets `name`, `on`, and `permissions: &default_permissions`.
 
-The `@workflow.yml` file merges directly into the root, while the `jobs/` directory becomes a `jobs:` key containing all job definitions.
+`workflow/jobs/*.yml` becomes the `jobs` map, one job per file. Each job (except release) reuses that anchor with `permissions: *default_permissions`. The anchor is defined in `@workflow.yml` and aliased from the job files, which needs `--enable-anchors`.
 
-## Usage
+`shared/checkout.yml` and `shared/setup-node.yml` are step maps outside the pack directory. Jobs pull them in with `- !include ../../shared/checkout.yml`. `scripts/*.sh` are inlined into `run:` with `!include-text`. Both need `--enable-includes`. They live outside `workflow/` so they are not emitted as extra keys; `--chroot .` is what allows those paths.
+
+`--mode preserve` keeps source order, so the packed file starts with `name`, `on`, then `jobs`.
+
+## Pack
+
+From this directory:
 
 ```bash
-fyaml examples/github-actions --mode preserve -o .github/workflows/ci.yml
+fyaml workflow --chroot . --enable-includes --enable-anchors --mode preserve -o ci.yml
+actionlint ci.yml
 ```
-
-This produces a single GitHub Actions workflow file. Using `--mode preserve` keeps the natural order (name, on, jobs) so the `@workflow.yml` merge is visible at the top.
-
-## Why This Helps
-
-Large GitHub Actions workflows can become thousands of lines. By splitting jobs into separate files:
-
-- Each job is easy to find and modify
-- Changes are easier to review (one job per file)
-- Merge conflicts are reduced
-- Job definitions can be reused across workflows
-
-The `@` prefix on `@workflow.yml` tells fyaml to merge its contents directly into the root rather than nesting under a `workflow` key.

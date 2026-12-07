@@ -1,0 +1,16 @@
+name: search
+interval: 1m
+rules:
+  - alert: SearchErrorRate
+    expr: sum(rate(search_errors_total[5m])) > 0.1
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Search error rate is above 10%
+      runbook: https://runbooks.example/search
+  - alert: SearchLatency
+    expr: rate(search_latency_seconds_sum[5m]) > 0.3
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Search latency is above 300ms
