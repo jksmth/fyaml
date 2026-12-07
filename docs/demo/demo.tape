@@ -33,10 +33,6 @@ Type@25ms "tree app"
 Enter
 Sleep 3s
 
-Type@20ms "clear"
-Enter
-Sleep 200ms
-
 Type@25ms "cat app/config/database.yml"
 Enter
 Sleep 3s
