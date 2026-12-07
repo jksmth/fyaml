@@ -1,6 +1,12 @@
 # One rules file for Prometheus, mimirtool, and Grafana
 groups:
-  - !include ../teams/payments.yml
+  - !include ../teams/auth.yml
+  - !include ../teams/billing.yml
   - !include ../teams/checkout.yml
-  - !include ../teams/search.yml
+  - !include ../teams/edge.yml
+  - !include ../teams/inventory.yml
+  - !include ../teams/notify.yml
+  - !include ../teams/payments.yml
   - !include ../teams/platform.yml
+  - !include ../teams/search.yml
+  - !include ../teams/shipping.yml

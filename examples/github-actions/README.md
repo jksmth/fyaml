@@ -18,5 +18,8 @@ From this directory:
 
 ```bash
 fyaml workflow --chroot . --enable-includes --enable-anchors --mode preserve -o ci.yml
+fyaml workflow --chroot . --enable-includes --enable-anchors --mode preserve -o ci.yml --check
 actionlint ci.yml
 ```
+
+`--check` exits 0 when `ci.yml` already matches this compile, and exits 2 when it has drifted.

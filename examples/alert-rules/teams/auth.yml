@@ -1,0 +1,33 @@
+name: auth
+interval: 30s
+rules:
+  - alert: AuthErrorRate
+    expr: sum(rate(auth_errors_total[5m])) > 0.03
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Auth error rate is high
+  - alert: AuthLatency
+    expr: rate(auth_latency_seconds_sum[5m]) > 0.4
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Auth latency is high
+  - alert: LoginFailures
+    expr: sum(rate(auth_login_failures_total[5m])) > 2
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Login failures are elevated
+  - alert: TokenRefreshErrors
+    expr: sum(rate(auth_token_refresh_errors_total[5m])) > 0.02
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Token refresh is failing
+  - alert: SessionStoreDown
+    expr: up{job="auth-sessions"} == 0
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Auth session store is down

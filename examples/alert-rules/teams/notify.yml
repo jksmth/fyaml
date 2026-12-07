@@ -1,0 +1,27 @@
+name: notify
+interval: 1m
+rules:
+  - alert: EmailBounce
+    expr: sum(rate(notify_email_bounce_total[15m])) > 0.2
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Email bounces are high
+  - alert: SMSFailures
+    expr: sum(rate(notify_sms_errors_total[5m])) > 0.04
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: SMS sends are failing
+  - alert: PushQueue
+    expr: notify_push_queue_depth > 500
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Push queue is backed up
+  - alert: TemplateMissing
+    expr: sum(rate(notify_template_missing_total[15m])) > 0
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: A notification template is missing

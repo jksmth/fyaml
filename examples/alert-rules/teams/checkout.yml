@@ -7,4 +7,27 @@ rules:
     labels: !include ../shared/labels.yml
     annotations:
       summary: Checkout error rate is above 2%
-      runbook: https://runbooks.example/checkout
+  - alert: CheckoutLatency
+    expr: rate(checkout_latency_seconds_sum[5m]) > 0.4
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Checkout latency is high
+  - alert: CartAbandon
+    expr: sum(rate(checkout_abandon_total[15m])) > 5
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Cart abandonment spiked
+  - alert: PaymentDeclines
+    expr: sum(rate(checkout_declines_total[5m])) > 1
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Card declines are elevated
+  - alert: TaxLookupErrors
+    expr: sum(rate(checkout_tax_errors_total[5m])) > 0.04
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Tax lookup is failing

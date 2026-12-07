@@ -1,0 +1,27 @@
+name: inventory
+interval: 1m
+rules:
+  - alert: StockSyncLag
+    expr: inventory_sync_lag_seconds > 120
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Stock sync is lagging
+  - alert: ReservationErrors
+    expr: sum(rate(inventory_reservation_errors_total[5m])) > 0.03
+    for: 10m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Reservations are failing
+  - alert: WarehouseDown
+    expr: up{job="warehouse"} == 0
+    for: 5m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: Warehouse service is down
+  - alert: NegativeStock
+    expr: inventory_negative_sku > 0
+    for: 15m
+    labels: !include ../shared/labels.yml
+    annotations:
+      summary: A SKU went negative

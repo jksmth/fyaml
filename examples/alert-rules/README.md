@@ -18,5 +18,8 @@ From this directory:
 
 ```bash
 fyaml rules --chroot . --enable-includes --mode preserve -o rules.yml
+fyaml rules --chroot . --enable-includes --mode preserve -o rules.yml --check
 promtool check rules rules.yml
 ```
+
+`--check` exits 0 when `rules.yml` already matches this compile, and exits 2 when it has drifted.
