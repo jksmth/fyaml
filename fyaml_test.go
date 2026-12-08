@@ -1133,3 +1133,110 @@ func TestPack_YAML13IncludedFilePacks(t *testing.T) {
 		t.Fatalf("output = %s", got)
 	}
 }
+
+func TestPack_IncludeDirectivePackRootFallback(t *testing.T) {
+	orb := map[string]string{
+		"src/jobs/build.yml":   "steps:\n  - run: <<include(scripts/build.sh)>>\n",
+		"src/scripts/build.sh": "echo build\n",
+	}
+
+	t.Run("orb layout", func(t *testing.T) {
+		root := createTestDir(t, orb)
+		var buf bytes.Buffer
+		opts := testOpts(filepath.Join(root, "src"), FormatYAML, true, false, ModeCanonical, MergeShallow)
+		opts.Logger = NewLogger(&buf, true)
+		got, err := Pack(context.Background(), opts)
+		if err != nil {
+			t.Fatalf("Pack() error = %v", err)
+		}
+		if !strings.Contains(string(got), "echo build") || strings.Contains(string(got), "<<include") {
+			t.Fatalf("output = %s", got)
+		}
+		absPack, err := filepath.Abs(filepath.Join(root, "src"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		log := buf.String()
+		want := "<<include(scripts/build.sh)>> using pack root path " + filepath.Join(absPack, "scripts", "build.sh")
+		if !strings.Contains(log, want) {
+			t.Fatalf("log = %s", log)
+		}
+	})
+
+	t.Run("quiet", func(t *testing.T) {
+		root := createTestDir(t, orb)
+		var buf bytes.Buffer
+		opts := testOpts(filepath.Join(root, "src"), FormatYAML, true, false, ModeCanonical, MergeShallow)
+		opts.Logger = NewLogger(&buf, false)
+		got, err := Pack(context.Background(), opts)
+		if err != nil {
+			t.Fatalf("Pack() error = %v", err)
+		}
+		if !strings.Contains(string(got), "echo build") {
+			t.Fatalf("output = %s", got)
+		}
+		if strings.Contains(buf.String(), "using pack root path") {
+			t.Fatalf("log = %s", buf.String())
+		}
+	})
+
+	t.Run("flag off leaves the directive", func(t *testing.T) {
+		root := createTestDir(t, orb)
+		var buf bytes.Buffer
+		opts := testOpts(filepath.Join(root, "src"), FormatYAML, false, false, ModeCanonical, MergeShallow)
+		opts.Logger = NewLogger(&buf, true)
+		got, err := Pack(context.Background(), opts)
+		if err != nil {
+			t.Fatalf("Pack() error = %v", err)
+		}
+		out := string(got)
+		if !strings.Contains(out, "include(scripts/build.sh)") || strings.Contains(out, "echo build") {
+			t.Fatalf("output = %s", out)
+		}
+		if strings.Contains(buf.String(), "using pack root path") {
+			t.Fatalf("log = %s", buf.String())
+		}
+	})
+
+	t.Run("wider chroot still uses the pack directory", func(t *testing.T) {
+		root := createTestDir(t, map[string]string{
+			"scripts/build.sh":     "from-chroot\n",
+			"src/scripts/build.sh": "from-pack\n",
+			"src/jobs/build.yml":   "run: <<include(scripts/build.sh)>>\n",
+		})
+		opts := testOpts(filepath.Join(root, "src"), FormatYAML, true, false, ModeCanonical, MergeShallow)
+		opts.Chroot = root
+		got, err := Pack(context.Background(), opts)
+		if err != nil {
+			t.Fatalf("Pack() error = %v", err)
+		}
+		out := string(got)
+		if !strings.Contains(out, "from-pack") || strings.Contains(out, "from-chroot") {
+			t.Fatalf("output = %s", out)
+		}
+	})
+
+	t.Run("file only under chroot is not used", func(t *testing.T) {
+		root := createTestDir(t, map[string]string{
+			"scripts/build.sh":   "from-chroot\n",
+			"src/jobs/build.yml": "run: <<include(scripts/build.sh)>>\n",
+		})
+		opts := testOpts(filepath.Join(root, "src"), FormatYAML, true, false, ModeCanonical, MergeShallow)
+		opts.Chroot = root
+		_, err := Pack(context.Background(), opts)
+		if err == nil {
+			t.Fatal("expected missing-file error")
+		}
+		absPack, absErr := filepath.Abs(filepath.Join(root, "src"))
+		if absErr != nil {
+			t.Fatal(absErr)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, filepath.Join(absPack, "jobs", "scripts", "build.sh")) || !strings.Contains(msg, filepath.Join(absPack, "scripts", "build.sh")) {
+			t.Fatalf("error = %v", err)
+		}
+		if strings.Contains(msg, "from-chroot") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+}

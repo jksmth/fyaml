@@ -34,6 +34,7 @@ All includes are confined to the chroot boundary (security boundary):
 - **With `--chroot` flag**: Includes can come from outside DIR but must be within the chroot boundary
 - Paths are resolved relative to the file containing the include
   - For nested includes, paths in included files are resolved relative to the included file's location
+  - `<<include()>>` only: if that file does not exist, the same relative path is tried from the pack directory. `!include` and `!include-text` stay file-relative
 - Absolute paths are allowed but must be within the chroot boundary
 - Attempts to escape the chroot boundary (e.g., `../../etc/passwd`) are rejected
 
@@ -141,10 +142,11 @@ entities:
 
 ## CircleCI Style (`<<include()>>`)
 
-The `<<include()>>` directive syntax follows CircleCI CLI's orb pack implementation. When the scalar is only the directive, it is an alias for `!include-text`. A directive inside a larger value is replaced in place, and one value may hold several directives.
+The `<<include()>>` directive syntax follows CircleCI CLI's orb pack implementation. When the scalar is only the directive, it includes raw text, like `!include-text`. A directive inside a larger value is replaced in place, and one value may hold several directives.
 
 ```yaml
-# Both are equivalent when the scalar is only the directive:
+# When the script sits next to this file, the directive includes the same text as !include-text.
+# If that file is missing, <<include()>> also tries the pack directory.
 command: !include-text scripts/hello.sh
 command: <<include(scripts/hello.sh)>>
 
@@ -152,7 +154,19 @@ command: <<include(scripts/hello.sh)>>
 run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 ```
 
-Replacement walks the original scalar once. Text brought in from a file is copied through unchanged, so a `<<include()>>` inside that file stays as written, and `<<` sequences in the file stay as written. A missing file is an error (`could not open path for inclusion`). The same rules apply to JSON strings: a value that is exactly the directive is replaced with the file contents, and a directive inside a longer JSON string is replaced in place.
+Replacement walks the original scalar once. Text brought in from a file is copied through unchanged, so a `<<include()>>` inside that file stays as written, and `<<` sequences in the file stay as written. The same rules apply to JSON strings: a value that is exactly the directive is replaced with the file contents, and a directive inside a longer JSON string is replaced in place.
+
+Each relative path is resolved against the directory of the file that contains the directive. If that file does not exist, fyaml tries the same path relative to the pack directory, which is the directory you passed to fyaml. When both files exist, the one next to the including file is used. `fyaml -v` logs the pack-directory path when that fallback is the file that was read. If neither file exists, the error names both paths (`could not open path for inclusion (tried <file-relative> and <pack-root>)`). An absolute path is not given a second lookup. `!include` and `!include-text` do not use this fallback.
+
+That second lookup packs a CircleCI orb layout without rewriting paths:
+
+```
+src/
+  jobs/build.yml      # run: <<include(scripts/build.sh)>>
+  scripts/build.sh
+```
+
+`fyaml src --enable-includes` reads `src/scripts/build.sh`, because `src/jobs/scripts/build.sh` is not there. The path must still stay inside the chroot. A fallback that leaves the chroot is rejected.
 
 ## Combining Include Mechanisms
 

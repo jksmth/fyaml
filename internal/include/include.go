@@ -3,7 +3,8 @@
 // This package implements unified include processing with three mechanisms:
 //   - !include tag: Include parsed YAML structures
 //   - !include-text tag: Include raw text content
-//   - <<include()>> directive: Backward-compatible alias for !include-text
+//   - <<include()>> directive: Backward-compatible alias for !include-text.
+//     A relative path is resolved beside the including file, then from the pack root.
 //
 // The include feature is an extension to the FYAML specification and must be
 // explicitly enabled via the --enable-includes flag.
@@ -17,12 +18,14 @@
 package include
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
+	"github.com/jksmth/fyaml/internal/logger"
 	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
@@ -89,18 +92,35 @@ func relPathEscapesChroot(relPath string) bool {
 	return relPath == ".." || strings.HasPrefix(relPath, ".."+string(filepath.Separator))
 }
 
-// LoadFileText reads a file and returns its contents as a string.
-// Paths are resolved relative to baseDir and must be within chroot.
-func LoadFileText(path string, baseDir string, chroot string) (string, error) {
+// missingIncludeError is a path that stayed inside the chroot and was not on disk.
+// The text matches LoadFileText. Unwrap is the os.Root not-exist error so
+// <<include()>> can fall back without matching error strings.
+type missingIncludeError struct {
+	path     string
+	resolved string
+	err      error
+}
+
+func (e *missingIncludeError) Error() string {
+	return fmt.Sprintf("could not open %s for inclusion", e.path)
+}
+
+func (e *missingIncludeError) Unwrap() error { return e.err }
+
+// readInclude reads path within chroot, resolving a relative path against baseDir.
+// resolved is the absolute path opened when resolution succeeds. A missing file
+// returns missingIncludeError. !include-text keeps LoadFileText's error text.
+func readInclude(path, baseDir, chroot string) (text, resolved string, err error) {
 	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
+	resolved = filepath.Join(absChroot, relPath)
 
 	// Use os.Root to read file - automatically prevents directory traversal
 	root, err := os.OpenRoot(absChroot)
 	if err != nil {
-		return "", fmt.Errorf("could not open chroot %s: %w", chroot, err)
+		return "", "", fmt.Errorf("could not open chroot %s: %w", chroot, err)
 	}
 	defer func() {
 		_ = root.Close() // Ignore error in defer - resource cleanup
@@ -108,10 +128,78 @@ func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 
 	data, err := root.ReadFile(relPath)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return "", resolved, &missingIncludeError{path: path, resolved: resolved, err: err}
+		}
+		return "", "", fmt.Errorf("could not open %s for inclusion", path)
+	}
+	return string(data), resolved, nil
+}
+
+// LoadFileText reads a file and returns its contents as a string.
+// Paths are resolved relative to baseDir and must be within chroot.
+func LoadFileText(path string, baseDir string, chroot string) (string, error) {
+	text, _, err := readInclude(path, baseDir, chroot)
+	if err == nil {
+		return text, nil
+	}
+	var missing *missingIncludeError
+	if errors.As(err, &missing) {
 		return "", fmt.Errorf("could not open %s for inclusion", path)
 	}
+	return "", err
+}
 
-	return string(data), nil
+// loadDirectiveText reads one <<include()>> path.
+// A relative path is resolved against baseDir first. If that file does not exist
+// and packRoot is a different directory, the same relative path is resolved
+// against packRoot. The file beside the including file wins when both exist.
+// Absolute paths are not given a second lookup. A chroot failure on the first
+// path is returned as-is, and the pack-root candidate must stay inside chroot.
+// !include and !include-text do not call this.
+func loadDirectiveText(path, baseDir, packRoot, chroot string, log logger.Logger) (string, error) {
+	if log == nil {
+		log = logger.Nop()
+	}
+	if filepath.IsAbs(path) || packRoot == "" || sameCleanPath(baseDir, packRoot) {
+		return LoadFileText(path, baseDir, chroot)
+	}
+
+	text, _, err := readInclude(path, baseDir, chroot)
+	if err == nil {
+		return text, nil
+	}
+	var missing *missingIncludeError
+	if !errors.As(err, &missing) {
+		return "", err
+	}
+
+	rootText, rootResolved, rootErr := readInclude(path, packRoot, chroot)
+	if rootErr == nil {
+		log.Debugf("<<include(%s)>> using pack root path %s", path, rootResolved)
+		return rootText, nil
+	}
+	var rootMissing *missingIncludeError
+	if !errors.As(rootErr, &rootMissing) {
+		return "", rootErr
+	}
+	if missing.resolved == rootMissing.resolved {
+		return "", fmt.Errorf("could not open %s for inclusion", path)
+	}
+	return "", fmt.Errorf("could not open %s for inclusion (tried %s and %s)", path, missing.resolved, rootMissing.resolved)
+}
+
+// sameCleanPath reports whether a and b are the same directory after cleaning.
+func sameCleanPath(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	aa, errA := filepath.Abs(a)
+	bb, errB := filepath.Abs(b)
+	if errA != nil || errB != nil {
+		return filepath.Clean(a) == filepath.Clean(b)
+	}
+	return filepath.Clean(aa) == filepath.Clean(bb)
 }
 
 // LoadFileFragment reads in and parses a given file returning a YAML node.
@@ -218,8 +306,9 @@ func HandleCustomTag(n *yaml.Node, tag string, fn TagProcessor, baseDir string, 
 type includeChain struct {
 	stack    []string
 	in       map[string]struct{}
-	relBase  string        // directory cycle paths are shown relative to (the pack directory)
+	relBase  string        // pack directory: cycle paths and <<include()>> fallback are relative to it
 	loadOpts []yaml.Option // plugins applied when parsing included YAML
+	log      logger.Logger // verbose log for the <<include()>> pack-root fallback; nil is silent
 }
 
 func newIncludeChain(relBase string) *includeChain {
@@ -387,8 +476,11 @@ func ContainsIncludeDirective(s string) bool {
 // may hold several. Matches are replaced by index in a single pass, so included
 // content is copied through unchanged and is never scanned for further directives.
 //
-// Paths use the same resolution as other includes: relative to baseDir and
-// inside chroot. A missing file is an error.
+// A relative path is resolved beside baseDir, then from packRoot when that
+// file is missing. MaybeIncludeFile passes chroot as packRoot. The packer
+// passes the directory it was asked to pack. Absolute paths and chroot checks
+// are unchanged. A missing file is an error, and when both candidates are
+// missing the error names both paths.
 //
 // This function supports the <<include(file)>> directive syntax, which was
 // inspired by CircleCI's orb pack implementation.
@@ -396,6 +488,10 @@ func ContainsIncludeDirective(s string) bool {
 // Based on CircleCI CLI v1.22.0 maybeIncludeFile:
 // https://github.com/CircleCI-Public/circleci-cli/blob/v1.22.0/internal/pack/pack.go
 func MaybeIncludeFile(s string, baseDir string, chroot string) (string, error) {
+	return maybeIncludeFile(s, baseDir, chroot, chroot, nil)
+}
+
+func maybeIncludeFile(s, baseDir, chroot, packRoot string, log logger.Logger) (string, error) {
 	// loc[0:2] spans the whole directive and loc[2:4] the captured path.
 	// Replacing by index means included content cannot match a later directive.
 	locs := includeRegex.FindAllStringSubmatchIndex(s, -1)
@@ -407,7 +503,7 @@ func MaybeIncludeFile(s string, baseDir string, chroot string) (string, error) {
 	last := 0
 	for _, loc := range locs {
 		b.WriteString(s[last:loc[0]])
-		content, err := LoadFileText(s[loc[2]:loc[3]], baseDir, chroot)
+		content, err := loadDirectiveText(s[loc[2]:loc[3]], baseDir, packRoot, chroot, log)
 		if err != nil {
 			return "", err
 		}
@@ -426,6 +522,10 @@ func MaybeIncludeFile(s string, baseDir string, chroot string) (string, error) {
 //
 // Based on CircleCI CLI: https://github.com/CircleCI-Public/circleci-cli
 func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
+	return inlineIncludes(node, baseDir, chroot, chroot, nil)
+}
+
+func inlineIncludes(node *yaml.Node, baseDir, chroot, packRoot string, log logger.Logger) error {
 	if node == nil {
 		return nil
 	}
@@ -433,14 +533,14 @@ func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
 	// If we're dealing with a ScalarNode, we can replace the contents.
 	// Otherwise, we recurse into the children of the Node.
 	if node.Kind == yaml.ScalarNode && node.Value != "" {
-		v, err := MaybeIncludeFile(node.Value, baseDir, chroot)
+		v, err := maybeIncludeFile(node.Value, baseDir, chroot, packRoot, log)
 		if err != nil {
 			return err
 		}
 		node.Value = v
 	} else {
 		for _, child := range node.Content {
-			err := InlineIncludes(child, baseDir, chroot)
+			err := inlineIncludes(child, baseDir, chroot, packRoot, log)
 			if err != nil {
 				return err
 			}
@@ -455,19 +555,22 @@ func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
 // itself is reported as a cycle on the first hop. relBase is the directory cycle
 // paths are shown relative to (the pack directory). An empty relBase uses chroot.
 func ProcessIncludesInFile(node *yaml.Node, filePath, baseDir, chroot, relBase string) error {
-	return ProcessIncludesInFileWithOptions(node, filePath, baseDir, chroot, relBase)
+	return ProcessIncludesInFileWithOptions(node, filePath, baseDir, chroot, relBase, nil)
 }
 
 // ProcessIncludesInFileWithOptions is ProcessIncludesInFile with loader options
 // applied when parsing included YAML. Pass yaml.WithPlugin so aliases in those
 // fragments resolve against the caller's anchor policy. Nested includes use the
-// same options. Cycle detection and chroot checks are unchanged.
-func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, loadOpts ...yaml.Option) error {
+// same options. Cycle detection and chroot checks are unchanged. log receives
+// the verbose line when a <<include()>> path is read from the pack directory;
+// nil discards it.
+func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, log logger.Logger, loadOpts ...yaml.Option) error {
 	if relBase == "" {
 		relBase = chroot
 	}
 	chain := newIncludeChain(relBase)
 	chain.loadOpts = loadOpts
+	chain.log = log
 	if filePath != "" {
 		absFile, err := filepath.Abs(filePath)
 		if err != nil {
@@ -485,7 +588,8 @@ func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot
 // It processes includes in the correct order:
 //  1. !include tags (YAML structures)
 //  2. !include-text tags (text content)
-//  3. <<include()>> directives (backward-compatible alias for !include-text)
+//  3. <<include()>> directives (backward-compatible alias for !include-text).
+//     A relative path is resolved beside the including file, then from the pack root.
 //
 // Cyclic !include references are reported as an error. Callers that know which
 // file is being expanded should use ProcessIncludesInFile so a self-include is
@@ -509,8 +613,8 @@ func processIncludes(node *yaml.Node, baseDir, chroot string, chain *includeChai
 		return err
 	}
 
-	// 3. Process <<include()>> directives (backward compat)
-	if err := InlineIncludes(node, baseDir, chroot); err != nil {
+	// 3. Process <<include()>> directives. Relative paths fall back to the pack root.
+	if err := inlineIncludes(node, baseDir, chroot, chain.relBase, chain.log); err != nil {
 		return err
 	}
 

@@ -22,6 +22,7 @@ fyaml --verbose pack config/ -o output.yml
 **Behavior:**
 
 - When enabled, shows `[DEBUG] Processing: <filepath>` for each YAML/JSON file processed
+- When a `<<include()>>` path is read from the pack directory because it was not beside the including file, logs `[DEBUG] <<include(path)>> using pack root path <filepath>`
 - Warnings (e.g., empty directory) are always shown with `[WARN]` prefix, regardless of verbose flag
 - All output goes to stderr, so stdout remains clean for piping
 - Useful for debugging which files are being processed
@@ -484,7 +485,8 @@ When enabled, fyaml processes three include mechanisms:
 - **Chroot boundary**: All includes must resolve to paths within the chroot boundary (defaults to pack directory)
 - **Relative paths**: File paths are resolved relative to the file containing the include
   - For nested includes, paths in included files are resolved relative to the included file's location, not the original file
-- **Absolute paths**: Allowed but must be within the chroot boundary
+  - For `<<include()>>` only, a relative path that does not exist beside the including file is tried again from the pack directory (the directory passed to fyaml). Each directive in a scalar is resolved on its own. The file beside the including file wins when both exist. `-v` logs the path when the pack-directory file is used. If neither exists, the error names both paths. `!include` and `!include-text` do not fall back
+- **Absolute paths**: Allowed but must be within the chroot boundary. Absolute `<<include()>>` paths are not looked up from the pack directory
 - **Nested includes**:
   - `!include` supports nested includes — included YAML files can contain their own `!include`, `!include-text`, or `<<include()>>` directives
   - `!include-text` and `<<include()>>` are single-level only — the included text content is not processed for further includes
@@ -492,7 +494,7 @@ When enabled, fyaml processes three include mechanisms:
   - `<<include()>>` works in JSON files (standard JSON)
   - `!include` and `!include-text` tags work in JSON files (non-standard JSON, but supported by fyaml)
   - YAML files can include JSON files using `!include`
-- **`<<include()>>` replacement**: Each `<<include(path)>>` in a scalar is replaced with that file's contents. Surrounding text stays, and one value may hold several directives. Replacement uses the matches in the original scalar, so included text is copied through unchanged. A missing file is an error. The same replacement applies to a JSON string.
+- **`<<include()>>` replacement**: Each `<<include(path)>>` in a scalar is replaced with that file's contents. Surrounding text stays, and one value may hold several directives. Replacement uses the matches in the original scalar, so included text is copied through unchanged. A relative path missing beside the including file is tried from the pack directory. A missing file is an error. The same replacement applies to a JSON string.
 
 **Examples:**
 
@@ -544,6 +546,7 @@ run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 
 - `!include` on non-scalar — "must be used on a scalar value"
 - Missing file — "could not open path/to/file for inclusion"
+- Missing `<<include()>>` file beside the including file and at the pack directory — "could not open path for inclusion (tried <file-relative> and <pack-root>)"
 - Path escapes chroot boundary — "include path escapes chroot boundary"
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
 - Cyclic `!include` — include cycles are detected and reported as an error
@@ -588,7 +591,7 @@ fyaml config1 --chroot /path/to/project-root --enable-includes
 - If not set: Includes must be within the pack directory (DIR) - default behavior
 - If set: Includes can come from outside DIR but must be within the chroot boundary
 - Does NOT affect what gets packed - DIR still controls which files appear in output
-- Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag
+- Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag. `<<include()>>` fallback is the pack directory (DIR), not the chroot, and that path must still stay inside the chroot
 
 **Use Case: Shared Includes**
 

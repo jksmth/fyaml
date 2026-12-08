@@ -1,6 +1,7 @@
 package include
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jksmth/fyaml/internal/logger"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -1805,7 +1807,7 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Empty relBase uses chroot for cycle paths.
-		if err := ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, "", plugin); err != nil {
+		if err := ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, "", nil, plugin); err != nil {
 			t.Fatalf("ProcessIncludesInFileWithOptions() error = %v", err)
 		}
 		var decoded map[string]any
@@ -1862,7 +1864,7 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = callWithin(t, 2*time.Second, func() error {
-			return ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "a.yml"), tmpDir, absDir, absDir, plugin)
+			return ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "a.yml"), tmpDir, absDir, absDir, nil, plugin)
 		})
 		const want = "include cycle detected: a.yml -> b.yml -> a.yml"
 		if err == nil || err.Error() != want {
@@ -1880,15 +1882,316 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 		if err := yaml.Load(data, &node); err != nil {
 			t.Fatal(err)
 		}
-		err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "escape.yml"), tmpDir, absDir, absDir, plugin)
+		err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "escape.yml"), tmpDir, absDir, absDir, nil, plugin)
 		if err == nil || !strings.Contains(err.Error(), "escapes chroot boundary") {
 			t.Fatalf("error = %v, want escapes chroot boundary", err)
 		}
 	})
 
 	t.Run("nil node", func(t *testing.T) {
-		if err := ProcessIncludesInFileWithOptions(nil, "", tmpDir, absDir, "", plugin); err != nil {
+		if err := ProcessIncludesInFileWithOptions(nil, "", tmpDir, absDir, "", nil, plugin); err != nil {
 			t.Fatalf("nil node error = %v", err)
+		}
+	})
+}
+
+// expandIncludeFile runs include processing the way packing does: chroot is the
+// security boundary and packRoot is the directory fyaml was asked to pack.
+func expandIncludeFile(t *testing.T, file, chroot, packRoot string, log logger.Logger) (string, error) {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var node yaml.Node
+	if err := yaml.Load(data, &node); err != nil {
+		t.Fatalf("Failed to unmarshal %s: %v\n%s", file, err, data)
+	}
+	absChroot, err := filepath.Abs(chroot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	absPack, err := filepath.Abs(packRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ProcessIncludesInFileWithOptions(&node, file, filepath.Dir(file), absChroot, absPack, log); err != nil {
+		return "", err
+	}
+	out, err := yaml.Dump(&node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out), nil
+}
+
+func TestDirectiveIncludePackRootFallback(t *testing.T) {
+	t.Run("orb layout", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "steps:\n  - run: <<include(scripts/build.sh)>>\n")
+		writeIncludeFile(t, pack, "scripts/build.sh", "echo build\n")
+
+		var buf bytes.Buffer
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, logger.New(&buf, true))
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "echo build") || strings.Contains(out, "<<include") {
+			t.Fatalf("output = %s", out)
+		}
+		absPack, err := filepath.Abs(pack)
+		if err != nil {
+			t.Fatal(err)
+		}
+		log := buf.String()
+		wantPath := filepath.Join(absPack, "scripts", "build.sh")
+		if !strings.Contains(log, "<<include(scripts/build.sh)>> using pack root path "+wantPath) {
+			t.Fatalf("log = %q, want pack root path %s", log, wantPath)
+		}
+		if strings.Contains(log, filepath.Join("jobs", "scripts")) {
+			t.Fatalf("log used the file-relative path: %s", log)
+		}
+	})
+
+	t.Run("quiet fallback does not log", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "steps:\n  - run: <<include(scripts/build.sh)>>\n")
+		writeIncludeFile(t, pack, "scripts/build.sh", "echo build\n")
+		var buf bytes.Buffer
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, logger.New(&buf, false))
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "echo build") {
+			t.Fatalf("output = %s", out)
+		}
+		if buf.Len() != 0 {
+			t.Fatalf("log = %s", buf.String())
+		}
+	})
+
+	t.Run("file-relative wins when both exist", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "steps:\n  - run: <<include(scripts/build.sh)>>\n")
+		writeIncludeFile(t, pack, "jobs/scripts/build.sh", "from-file\n")
+		writeIncludeFile(t, pack, "scripts/build.sh", "from-root\n")
+		var buf bytes.Buffer
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, logger.New(&buf, true))
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "from-file") || strings.Contains(out, "from-root") {
+			t.Fatalf("output = %s", out)
+		}
+		if buf.Len() != 0 {
+			t.Fatalf("file-relative hit should not log a fallback, log = %s", buf.String())
+		}
+	})
+
+	t.Run("both missing names both paths", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "steps:\n  - run: <<include(scripts/build.sh)>>\n")
+		_, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, nil)
+		if err == nil {
+			t.Fatal("expected missing-file error")
+		}
+		absPack, absErr := filepath.Abs(pack)
+		if absErr != nil {
+			t.Fatal(absErr)
+		}
+		filePath := filepath.Join(absPack, "jobs", "scripts", "build.sh")
+		rootPath := filepath.Join(absPack, "scripts", "build.sh")
+		msg := err.Error()
+		if !strings.Contains(msg, "could not open scripts/build.sh for inclusion (tried "+filePath+" and "+rootPath+")") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("missing at pack root names one path", func(t *testing.T) {
+		pack := t.TempDir()
+		writeIncludeFile(t, pack, "build.yml", "run: <<include(scripts/build.sh)>>\n")
+		_, err := expandIncludeFile(t, filepath.Join(pack, "build.yml"), pack, pack, nil)
+		if err == nil || !strings.Contains(err.Error(), "could not open scripts/build.sh for inclusion") || strings.Contains(err.Error(), "tried") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("fallback that escapes the root is rejected", func(t *testing.T) {
+		parent := t.TempDir()
+		writeIncludeFile(t, parent, "secret.sh", "SECRET\n")
+		pack := filepath.Join(parent, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "steps:\n  - run: <<include(../secret.sh)>>\n")
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, nil)
+		if err == nil {
+			t.Fatalf("expected chroot error, got %s", out)
+		}
+		if !strings.Contains(err.Error(), "escapes chroot boundary") || strings.Contains(err.Error(), "SECRET") || strings.Contains(err.Error(), "tried") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("escaping file-relative path is not rescued", func(t *testing.T) {
+		project := t.TempDir()
+		pack := filepath.Join(project, "src")
+		if err := os.MkdirAll(pack, 0700); err != nil {
+			t.Fatal(err)
+		}
+		writeIncludeFile(t, project, "note.yml", "command: <<include(../secret.sh)>>\n")
+		writeIncludeFile(t, project, "secret.sh", "SHOULD-NOT\n")
+		out, err := expandIncludeFile(t, filepath.Join(project, "note.yml"), project, pack, nil)
+		if err == nil {
+			t.Fatalf("expected chroot error, got %s", out)
+		}
+		if !strings.Contains(err.Error(), "escapes chroot boundary") || strings.Contains(err.Error(), "SHOULD-NOT") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("absolute path does not fall back", func(t *testing.T) {
+		pack := t.TempDir()
+		absMissing := filepath.Join(pack, "really-missing.sh")
+		writeIncludeFile(t, pack, "jobs/build.yml", fmt.Sprintf("command: \"<<include(%s)>>\"\n", absMissing))
+		// A file beside the including file must not be read in place of the absolute path.
+		writeIncludeFile(t, pack, "jobs/really-missing.sh", "FROM-FILE\n")
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, nil)
+		if err == nil {
+			t.Fatalf("expected missing absolute path, got %s", out)
+		}
+		if !strings.Contains(err.Error(), "could not open "+absMissing+" for inclusion") || strings.Contains(err.Error(), "tried") || strings.Contains(err.Error(), "FROM-FILE") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("embedded directive falls back on its own", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "run: \"echo <<include(scripts/local.sh)>> && echo <<include(scripts/build.sh)>>\"\n")
+		writeIncludeFile(t, pack, "jobs/scripts/local.sh", "LOCAL")
+		writeIncludeFile(t, pack, "scripts/build.sh", "ROOT")
+		var buf bytes.Buffer
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, logger.New(&buf, true))
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "echo LOCAL && echo ROOT") {
+			t.Fatalf("output = %s", out)
+		}
+		log := buf.String()
+		if !strings.Contains(log, "<<include(scripts/build.sh)>> using pack root path ") || strings.Contains(log, "local.sh") {
+			t.Fatalf("log = %s", log)
+		}
+	})
+
+	t.Run("included file still falls back to the pack root", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "step: !include ../commands/run.yml\n")
+		writeIncludeFile(t, pack, "commands/run.yml", "command: <<include(scripts/build.sh)>>\n")
+		writeIncludeFile(t, pack, "scripts/build.sh", "echo build\n")
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, nil)
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "echo build") || strings.Contains(out, "<<include") {
+			t.Fatalf("output = %s", out)
+		}
+	})
+
+	t.Run("wider chroot does not replace the pack root", func(t *testing.T) {
+		project := t.TempDir()
+		pack := filepath.Join(project, "src")
+		writeIncludeFile(t, project, "scripts/build.sh", "from-chroot\n")
+		writeIncludeFile(t, pack, "scripts/build.sh", "from-pack\n")
+		writeIncludeFile(t, pack, "jobs/build.yml", "run: <<include(scripts/build.sh)>>\n")
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), project, pack, nil)
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "from-pack") || strings.Contains(out, "from-chroot") {
+			t.Fatalf("output = %s", out)
+		}
+	})
+
+	t.Run("file only under chroot is not a fallback", func(t *testing.T) {
+		project := t.TempDir()
+		pack := filepath.Join(project, "src")
+		writeIncludeFile(t, project, "scripts/build.sh", "from-chroot\n")
+		writeIncludeFile(t, pack, "jobs/build.yml", "run: <<include(scripts/build.sh)>>\n")
+		_, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), project, pack, nil)
+		if err == nil {
+			t.Fatal("expected missing-file error")
+		}
+		absPack, absErr := filepath.Abs(pack)
+		if absErr != nil {
+			t.Fatal(absErr)
+		}
+		absProject, absErr := filepath.Abs(project)
+		if absErr != nil {
+			t.Fatal(absErr)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, filepath.Join(absPack, "jobs", "scripts", "build.sh")) || !strings.Contains(msg, filepath.Join(absPack, "scripts", "build.sh")) {
+			t.Fatalf("error = %v", err)
+		}
+		if strings.Contains(msg, filepath.Join(absProject, "scripts", "build.sh")) || strings.Contains(msg, "from-chroot") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("!include does not fall back", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "config: !include scripts/defs.yml\n")
+		writeIncludeFile(t, pack, "jobs/scripts/defs.yml", "from: file\n")
+		writeIncludeFile(t, pack, "scripts/defs.yml", "from: root\n")
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, nil)
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "from: file") || strings.Contains(out, "from: root") {
+			t.Fatalf("output = %s", out)
+		}
+
+		writeIncludeFile(t, pack, "jobs/missing.yml", "config: !include scripts/defs.yml\n")
+		if err := os.Remove(filepath.Join(pack, "jobs", "scripts", "defs.yml")); err != nil {
+			t.Fatal(err)
+		}
+		out, err = expandIncludeFile(t, filepath.Join(pack, "jobs", "missing.yml"), pack, pack, nil)
+		if err == nil {
+			t.Fatalf("expected !include to miss the pack-root file, got %s", out)
+		}
+		if !strings.Contains(err.Error(), "could not open") || strings.Contains(err.Error(), "tried") || strings.Contains(err.Error(), "from: root") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("!include-text does not fall back", func(t *testing.T) {
+		root := t.TempDir()
+		pack := filepath.Join(root, "src")
+		writeIncludeFile(t, pack, "jobs/build.yml", "command: !include-text scripts/build.sh\n")
+		writeIncludeFile(t, pack, "jobs/scripts/build.sh", "from-file\n")
+		writeIncludeFile(t, pack, "scripts/build.sh", "from-root\n")
+		out, err := expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, nil)
+		if err != nil {
+			t.Fatalf("expandIncludeFile() error = %v", err)
+		}
+		if !strings.Contains(out, "from-file") || strings.Contains(out, "from-root") {
+			t.Fatalf("output = %s", out)
+		}
+
+		if err := os.Remove(filepath.Join(pack, "jobs", "scripts", "build.sh")); err != nil {
+			t.Fatal(err)
+		}
+		out, err = expandIncludeFile(t, filepath.Join(pack, "jobs", "build.yml"), pack, pack, nil)
+		if err == nil {
+			t.Fatalf("expected !include-text to miss the pack-root file, got %s", out)
+		}
+		if !strings.Contains(err.Error(), "could not open") || strings.Contains(err.Error(), "tried") || strings.Contains(err.Error(), "from-root") {
+			t.Fatalf("error = %v", err)
 		}
 	})
 }
