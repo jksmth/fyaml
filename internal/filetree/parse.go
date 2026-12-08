@@ -153,7 +153,13 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 			Kind:    yaml.DocumentNode,
 			Content: []*yaml.Node{docNode},
 		}
-		if err := include.ProcessIncludes(doc, baseDir, opts.Chroot); err != nil {
+		relBase := opts.Chroot
+		if opts.PackDir != "" {
+			relBase = opts.PackDir
+		}
+		// The file being packed starts the include chain, so a self-include
+		// is caught on the first hop instead of recursing.
+		if err := include.ProcessIncludesInFile(doc, n.FullPath, baseDir, opts.Chroot, relBase); err != nil {
 			return nil, fmt.Errorf("failed to process includes in document %d of %s: %w", i+1, n.FullPath, err)
 		}
 		if len(doc.Content) == 0 {

@@ -512,6 +512,7 @@ command: <<include(scripts/hello.sh)>>
 - Missing file — "could not open path/to/file for inclusion"
 - Path escapes chroot boundary — "include path escapes chroot boundary"
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
+- Cyclic `!include` — include cycles are detected and reported as an error
 
 **Note:** Without this flag, include directives and tags are passed through unchanged. This preserves backward compatibility and keeps the default behavior spec-compliant.
 

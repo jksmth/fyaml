@@ -34,6 +34,7 @@ type Options struct {
 	// Include processing
 	EnableIncludes bool   // Process <<include(file)>> directives
 	Chroot         string // Absolute path to chroot boundary (confinement boundary)
+	PackDir        string // Absolute pack directory; include-cycle paths are relative to it (empty: use Chroot)
 
 	// YAML processing
 	ConvertBooleans bool            // Convert unquoted YAML 1.1 booleans to true/false
@@ -82,14 +83,14 @@ func (o *Options) EffectiveIndent() int {
 // V1 defaults maintain backward compatibility with go-yaml v3 / v4.0.0-rc.3 output.
 func (o *Options) DumperOptions() []yaml.Option {
 	opts := []yaml.Option{yaml.WithIndent(o.EffectiveIndent())}
-	
+
 	// CompactSeqIndent: default false (non-compact, v3 style) for v1 backward compatibility
 	compactSeq := false
 	if o != nil && o.CompactSeqIndent != nil {
 		compactSeq = *o.CompactSeqIndent
 	}
 	opts = append(opts, yaml.WithCompactSeqIndent(compactSeq))
-	
+
 	// QuotePreference: default "legacy" for v1 backward compatibility
 	quoteStyle := yaml.QuoteLegacy
 	if o != nil {
@@ -103,7 +104,7 @@ func (o *Options) DumperOptions() []yaml.Option {
 		}
 	}
 	opts = append(opts, yaml.WithQuotePreference(quoteStyle))
-	
+
 	return opts
 }
 

@@ -36,6 +36,8 @@ Process include directives to include content from other files. Supports three m
 
 **Note:** This extension is not part of the FYAML specification. Without the flag, include directives are passed through unchanged, preserving spec-compliant behavior.
 
+Cyclic `!include` references are detected and reported as an error.
+
 See [docs/usage.md#file-includes](docs/usage.md#file-includes) for complete usage documentation.
 
 ---
