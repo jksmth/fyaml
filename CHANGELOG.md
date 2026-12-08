@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.12](https://github.com/jksmth/fyaml/compare/v1.17.11...v1.17.12) (2026-12-08)
+
+
+### Bug Fixes
+
+* **booleans:** don't convert mapping keys with --convert-booleans ([#171](https://github.com/jksmth/fyaml/issues/171)) ([b5c0eef](https://github.com/jksmth/fyaml/commit/b5c0eef23dd8731693ca808db507d134804eb643))
+
 ## [1.17.11](https://github.com/jksmth/fyaml/compare/v1.17.10...v1.17.11) (2026-12-08)
 
 
