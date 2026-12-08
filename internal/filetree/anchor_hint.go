@@ -3,6 +3,7 @@ package filetree
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"sync"
 
 	"github.com/jksmth/fyaml/internal/logger"
@@ -144,12 +145,8 @@ func (c *permissiveCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 // Tests replace it to cover a loader that fails to start.
 // log may be nil. The index is a second parse of files the pack also reads,
 // so the caller passes a no-op logger and the pack parse reports directives.
-var newAnchorIndexLoader = func(buf []byte, name string, log logger.Logger) (*yaml.Loader, error) {
-	prepared, err := yamldirective.Prepare(buf, name, log)
-	if err != nil {
-		return nil, err
-	}
-	return yaml.NewLoader(bytes.NewReader(prepared), yaml.WithPlugin(permissiveAnchors{}))
+var newAnchorIndexLoader = func(buf []byte, _ string, _ logger.Logger) (*yaml.Loader, error) {
+	return yaml.NewLoader(bytes.NewReader(buf), yaml.WithPlugin(permissiveAnchors{}))
 }
 
 // indexAnchorNames parses every YAML file once and records anchor names in
@@ -167,16 +164,30 @@ func indexAnchorNames(root *Node, opts *Options) map[string][]string {
 		}
 		rel := f.packRelPath(opts)
 		// Nop: decodeYAMLDocuments already reports directives for this file.
-		loader, err := newAnchorIndexLoader(buf, rel, logger.Nop())
-		if err != nil {
-			continue
-		}
-		for {
-			var doc yaml.Node
-			if err := loader.Load(&doc); err != nil {
-				break
+		// A rejected %YAML line is blanked and the file is parsed again so
+		// anchors in a 1.2 document are still indexed.
+		var docs []yaml.Node
+		// A later syntax error stops the scan. Anchors from documents already
+		// read stay in the index, matching the previous one-pass loader.
+		_ = yamldirective.Accept(buf, rel, logger.Nop(), func(data []byte) error {
+			docs = docs[:0]
+			loader, err := newAnchorIndexLoader(data, rel, logger.Nop())
+			if err != nil {
+				return err
 			}
-			walkAnchors(&doc, func(name string) {
+			for {
+				var doc yaml.Node
+				if err := loader.Load(&doc); err != nil {
+					if err == io.EOF {
+						return nil
+					}
+					return err
+				}
+				docs = append(docs, doc)
+			}
+		})
+		for i := range docs {
+			walkAnchors(&docs[i], func(name string) {
 				idx[name] = append(idx[name], rel)
 			})
 		}

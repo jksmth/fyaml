@@ -69,13 +69,6 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	// go-yaml rejects every %YAML version except 1.1. Rewrite the prelude
-	// before the loader sees the bytes. Line breaks stay put, so a later
-	// syntax error still names the source line.
-	buf, err = yamldirective.Prepare(buf, n.FullPath, opts.log())
-	if err != nil {
-		return nil, err
-	}
 
 	// With anchors enabled, one plugin resolves aliases against earlier anchors
 	// in this document, earlier documents in this file, then the tree registry.
@@ -88,32 +81,40 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
 
-	loader, err := yaml.NewLoader(bytes.NewReader(buf), loaderOpts...)
+	// Parse exactly as before. A %YAML version go-yaml rejects is blanked and
+	// the parse is retried; every other file is parsed once.
+	var documents []*yaml.Node
+	err = yamldirective.Accept(buf, n.FullPath, opts.log(), func(data []byte) error {
+		documents = documents[:0]
+		loader, err := yaml.NewLoader(bytes.NewReader(data), loaderOpts...)
+		if err != nil {
+			return err
+		}
+		for {
+			var doc yaml.Node
+			if err := loader.Load(&doc); err != nil {
+				if err == io.EOF {
+					return nil
+				}
+				return err
+			}
+			// Skip documents with no content. A null scalar (an explicit empty
+			// document, for example) still has content and is rejected later as a non-map.
+			if len(doc.Content) == 0 {
+				continue
+			}
+			// Keep all user documents (supports multi-document files).
+			// mergeDocuments validates that all documents are mappings.
+			documents = append(documents, doc.Content[0])
+		}
+	})
 	if err != nil {
+		var ver *yamldirective.VersionError
+		if errors.As(err, &ver) {
+			return nil, err
+		}
 		return nil, formatYAMLError(err, n.FullPath)
 	}
-	var documents []*yaml.Node
-
-	for {
-		var doc yaml.Node
-		if err := loader.Load(&doc); err != nil {
-			if err == io.EOF {
-				break
-			}
-			return nil, formatYAMLError(err, n.FullPath)
-		}
-
-		// Skip documents with no content. A null scalar (an explicit empty
-		// document, for example) still has content and is rejected later as a non-map.
-		if len(doc.Content) == 0 {
-			continue
-		}
-
-		// Keep all user documents (supports multi-document files).
-		// mergeDocuments validates that all documents are mappings.
-		documents = append(documents, doc.Content[0])
-	}
-
 	return documents, nil
 }
 

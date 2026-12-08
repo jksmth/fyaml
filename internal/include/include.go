@@ -17,6 +17,7 @@
 package include
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -150,29 +151,35 @@ func loadFileFragmentLogged(path string, baseDir string, chroot string, loadOpts
 	return decodeIncludedYAML(data, path, loadOpts, log)
 }
 
-// decodeIncludedYAML rewrites a %YAML prelude, then parses with yaml.Load when
-// loadOpts is set and yaml.Unmarshal otherwise.
+// decodeIncludedYAML parses with yaml.Load when loadOpts is set and
+// yaml.Unmarshal otherwise. A rejected %YAML directive is blanked and the
+// parse is retried.
 func decodeIncludedYAML(data []byte, path string, loadOpts []yaml.Option, log logger.Logger) (*yaml.Node, error) {
-	prepared, err := yamldirective.Prepare(data, path, log)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(loadOpts) > 0 {
-		var doc yaml.Node
-		if err := yaml.Load(prepared, &doc, loadOpts...); err != nil {
-			return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
+	var node *yaml.Node
+	err := yamldirective.Accept(data, path, log, func(b []byte) error {
+		if len(loadOpts) > 0 {
+			var doc yaml.Node
+			if err := yaml.Load(b, &doc, loadOpts...); err != nil {
+				return err
+			}
+			node = documentContent(&doc)
+			return nil
 		}
-		return documentContent(&doc), nil
-	}
-
-	var f Fragment
-	err = yaml.Unmarshal(prepared, &f)
+		var f Fragment
+		if err := yaml.Unmarshal(b, &f); err != nil {
+			return err
+		}
+		node = f.Content
+		return nil
+	})
 	if err != nil {
+		var ver *yamldirective.VersionError
+		if errors.As(err, &ver) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
-
-	return f.Content, nil
+	return node, nil
 }
 
 // documentContent returns the body of a parsed YAML document.

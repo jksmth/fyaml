@@ -983,13 +983,13 @@ fyaml config/ --format json
 
 ## YAML version directives
 
-A `%YAML` directive on its own line in a document prelude (before `---`; comments, blank lines, and `%TAG` lines may share that prelude) is handled before the file is parsed. Each document after `...` has its own prelude. Text inside a scalar, a block scalar, or a comment is left as written.
+A file is parsed as usual. When the parser rejects a `%YAML` directive, that source line is handled as follows. Each document after `...` may have its own directive. Text inside a scalar, a block scalar, or a comment is left as written.
 
 - `%YAML 1.1` is left as written.
 - `%YAML 1.2` is accepted. Parsing already follows YAML 1.2. With `-v`, a debug line on stderr names the file. The directive line becomes a blank line, so a later syntax error still reports the source line.
 - `%YAML 1.N` with a minor version above 2 (for example `%YAML 1.3`) is parsed as YAML 1.2. A warning is written to stderr and the exit code is unchanged: `[WARN] <file> declares %YAML 1.3; fyaml parses it as YAML 1.2`.
 - A major version other than 1 (for example `%YAML 2.0`) is an error. The message names the file and the version.
-- A second `%YAML` directive in the same prelude is still an error.
+- A duplicate `%YAML 1.1` is still an error.
 
 ## Error Messages
 
