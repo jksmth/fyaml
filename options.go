@@ -158,3 +158,66 @@ type CheckOptions struct {
 	// Future options can be added here without breaking changes.
 	// For example: IgnoreWhitespace bool
 }
+
+// UnpackOptions configures how a single YAML document is unpacked into an FYAML directory tree.
+type UnpackOptions struct {
+	// File is the input YAML file path (required).
+	File string
+
+	// Dir is the destination directory path (required).
+	Dir string
+
+	// Split specifies dotted paths to split (e.g. "jobs", "jobs.*", "services.*.environment").
+	// When empty, each top-level map is split one level.
+	Split []string
+
+	// DryRun plans and self-checks the unpack without writing to Dir.
+	DryRun bool
+
+	// Force allows writing into a non-empty destination directory.
+	Force bool
+
+	// NoOrderPrefix disables numeric ordering prefixes for v2 list splitting.
+	NoOrderPrefix bool
+
+	// Indent is the number of spaces for YAML indentation. Defaults to 2 if zero.
+	Indent int
+
+	// CompactSeqIndent controls sequence indentation in YAML output.
+	CompactSeqIndent *bool
+
+	// QuotePreference controls string quoting in YAML output.
+	QuotePreference string
+
+	// Logger is an optional logger for verbose output. If nil, no logging is performed.
+	Logger Logger
+}
+
+// UnpackKept describes a node that remained in its parent @ file during unpack.
+type UnpackKept struct {
+	// Path is the dotted path of the kept entry.
+	Path string
+	// Reason explains why the entry was kept in place.
+	Reason string
+}
+
+// UnpackResult describes the outcome and summary of an Unpack operation.
+type UnpackResult struct {
+	// Files lists the relative paths (using forward slashes) of files written or planned.
+	Files []string
+
+	// SplitPaths lists the dotted paths that were split out into child files/directories.
+	SplitPaths []string
+
+	// Kept lists entries kept in parent @ files and why.
+	Kept []UnpackKept
+
+	// Reordered lists paths whose child keys will be packed alphabetically in a different order.
+	Reordered []string
+
+	// NeedsEnableAnchors is true when cross-file aliases require --enable-anchors to pack.
+	NeedsEnableAnchors bool
+
+	// Summary is a human-readable summary of the unpack plan/result.
+	Summary string
+}
