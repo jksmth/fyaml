@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -1122,5 +1123,163 @@ script:
 	}
 	if strings.Contains(outStr, "!include-text") {
 		t.Errorf("Include tag not processed. Output:\n%s", outStr)
+	}
+}
+
+// callWithin fails the test if fn does not return before d, so a cycle
+// regression fails instead of hanging.
+func callWithin(t *testing.T, d time.Duration, fn func() error) error {
+	t.Helper()
+	errCh := make(chan error, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				errCh <- fmt.Errorf("panic: %v", r)
+			}
+		}()
+		errCh <- fn()
+	}()
+	select {
+	case err := <-errCh:
+		return err
+	case <-time.After(d):
+		t.Fatalf("include processing timed out after %s", d)
+		return nil
+	}
+}
+
+func TestIncludeCycleDetection(t *testing.T) {
+	// Loops are reported with the chain relative to the pack directory.
+	// A file included twice without a loop still expands.
+	tests := []struct {
+		name      string
+		files     map[string]string
+		start     string
+		wantErr   string
+		wantText  string
+		wantCount int
+	}{
+		{
+			name: "self",
+			files: map[string]string{
+				"self.yml": "a: !include self.yml\n",
+			},
+			start:   "self.yml",
+			wantErr: "include cycle detected: self.yml -> self.yml",
+		},
+		{
+			name: "dot-self",
+			files: map[string]string{
+				"self.yml": "a: !include ./self.yml\n",
+			},
+			start:   "self.yml",
+			wantErr: "include cycle detected: self.yml -> self.yml",
+		},
+		{
+			name: "parent-self",
+			files: map[string]string{
+				"self.yml": "a: !include sub/../self.yml\n",
+			},
+			start:   "self.yml",
+			wantErr: "include cycle detected: self.yml -> self.yml",
+		},
+		{
+			name: "mutual",
+			files: map[string]string{
+				"a.yml": "a: !include b.yml\n",
+				"b.yml": "b: !include a.yml\n",
+			},
+			start:   "a.yml",
+			wantErr: "include cycle detected: a.yml -> b.yml -> a.yml",
+		},
+		{
+			name: "three-file",
+			files: map[string]string{
+				"a.yml":     "x: !include sub/b.yml\n",
+				"sub/b.yml": "y: !include c.yml\n",
+				"sub/c.yml": "z: !include ../a.yml\n",
+			},
+			start:   "a.yml",
+			wantErr: "include cycle detected: a.yml -> sub/b.yml -> sub/c.yml -> a.yml",
+		},
+		{
+			name: "diamond",
+			files: map[string]string{
+				"a.yml": "b: !include b.yml\nc: !include c.yml\n",
+				"b.yml": "d: !include d.yml\n",
+				"c.yml": "d: !include d.yml\n",
+				"d.yml": "value: shared\n",
+			},
+			start:     "a.yml",
+			wantText:  "value: shared",
+			wantCount: 2,
+		},
+		{
+			name: "repeated",
+			files: map[string]string{
+				"a.yml":      "one: !include shared.yml\ntwo: !include shared.yml\n",
+				"shared.yml": "value: once\n",
+			},
+			start:     "a.yml",
+			wantText:  "value: once",
+			wantCount: 2,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tmpDir := t.TempDir()
+			for rel, content := range tt.files {
+				path := filepath.Join(tmpDir, filepath.FromSlash(rel))
+				if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+					t.Fatalf("Failed to create directory: %v", err)
+				}
+				if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+					t.Fatalf("Failed to write %s: %v", rel, err)
+				}
+			}
+
+			startPath := filepath.Join(tmpDir, filepath.FromSlash(tt.start))
+			data, err := os.ReadFile(startPath)
+			if err != nil {
+				t.Fatalf("Failed to read %s: %v", tt.start, err)
+			}
+			var node yaml.Node
+			if err := yaml.Load(data, &node); err != nil {
+				t.Fatalf("Failed to unmarshal YAML: %v", err)
+			}
+			absDir, err := filepath.Abs(tmpDir)
+			if err != nil {
+				t.Fatalf("Failed to get absolute path: %v", err)
+			}
+
+			err = callWithin(t, 2*time.Second, func() error {
+				return ProcessIncludesInFile(&node, startPath, filepath.Dir(startPath), absDir, absDir)
+			})
+			if tt.wantErr != "" {
+				if err == nil {
+					t.Fatal("expected include cycle error, got nil")
+				}
+				if err.Error() != tt.wantErr {
+					t.Fatalf("error = %q, want %q", err.Error(), tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("expected success, got %v", err)
+			}
+
+			out, err := yaml.Dump(&node)
+			if err != nil {
+				t.Fatalf("Failed to marshal YAML: %v", err)
+			}
+			outStr := string(out)
+			if strings.Contains(outStr, "!include") {
+				t.Fatalf("includes were not expanded:\n%s", outStr)
+			}
+			if got := strings.Count(outStr, tt.wantText); got < tt.wantCount {
+				t.Fatalf("output has %d occurrences of %q, want at least %d:\n%s", got, tt.wantText, tt.wantCount, outStr)
+			}
+		})
 	}
 }

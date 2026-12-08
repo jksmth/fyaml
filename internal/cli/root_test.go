@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jksmth/fyaml"
 	"github.com/jksmth/fyaml/internal/logger"
@@ -232,6 +233,80 @@ func TestRootCmd_InvalidIndent(t *testing.T) {
 				t.Errorf("error should mention 'must be at least 1', got: %v", err)
 			}
 		})
+	}
+}
+
+func TestRootCmd_IncludeCycle(t *testing.T) {
+	// The CLI must exit with an error that names the cycle, not hang.
+	origDir := dir
+	origOutput := output
+	origCheck := check
+	origFormat := format
+	origEnableIncludes := enableIncludes
+	origConvertBooleans := convertBooleans
+	origEnableAnchors := enableAnchors
+	origIndent := indent
+	origMode := mode
+	origMerge := mergeStrategy
+	origChroot := chroot
+	origCompact := compactSequences
+	origQuote := quote
+	origSilenceUsage := rootCmd.SilenceUsage
+	origSilenceErrors := rootCmd.SilenceErrors
+	t.Cleanup(func() {
+		dir = origDir
+		output = origOutput
+		check = origCheck
+		format = origFormat
+		enableIncludes = origEnableIncludes
+		convertBooleans = origConvertBooleans
+		enableAnchors = origEnableAnchors
+		indent = origIndent
+		mode = origMode
+		mergeStrategy = origMerge
+		chroot = origChroot
+		compactSequences = origCompact
+		quote = origQuote
+		rootCmd.SilenceUsage = origSilenceUsage
+		rootCmd.SilenceErrors = origSilenceErrors
+		rootCmd.SetArgs(nil)
+		enabled := "false"
+		if origEnableIncludes {
+			enabled = "true"
+		}
+		_ = rootCmd.PersistentFlags().Set("enable-includes", enabled)
+	})
+
+	tmpDir := createTestDir(t, map[string]string{
+		"self.yml": "a: !include self.yml\n",
+	}, nil)
+
+	dir = ""
+	output = ""
+	check = false
+	format = "yaml"
+	enableIncludes = false
+	convertBooleans = false
+	enableAnchors = false
+	indent = 2
+	mode = "canonical"
+	mergeStrategy = "shallow"
+	chroot = ""
+	compactSequences = false
+	quote = ""
+	rootCmd.SilenceUsage = true
+	rootCmd.SilenceErrors = true
+	rootCmd.SetArgs([]string{tmpDir, "--enable-includes"})
+
+	err := callWithin(t, 2*time.Second, func() error {
+		return rootCmd.Execute()
+	})
+	if err == nil {
+		t.Fatal("expected non-nil error for a cyclic include")
+	}
+	const want = "include cycle detected: self.yml -> self.yml"
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %q, want it to contain %q", err.Error(), want)
 	}
 }
 

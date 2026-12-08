@@ -129,16 +129,17 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 
 	// Create processing options
 	procOpts := &filetree.Options{
-		EnableIncludes:    opts.EnableIncludes,
-		Chroot:            chroot,
-		ConvertBooleans:   opts.ConvertBooleans,
-		Mode:              mode,
-		MergeStrategy:     mergeStrategy,
-		EnableAnchors:     opts.EnableAnchors,
-		Indent:            opts.Indent,
-		CompactSeqIndent:  opts.CompactSeqIndent,
-		QuotePreference:   opts.QuotePreference,
-		Logger:            log,
+		EnableIncludes:   opts.EnableIncludes,
+		Chroot:           chroot,
+		PackDir:          absDir,
+		ConvertBooleans:  opts.ConvertBooleans,
+		Mode:             mode,
+		MergeStrategy:    mergeStrategy,
+		EnableAnchors:    opts.EnableAnchors,
+		Indent:           opts.Indent,
+		CompactSeqIndent: opts.CompactSeqIndent,
+		QuotePreference:  opts.QuotePreference,
+		Logger:           log,
 	}
 
 	// Check for context cancellation before marshaling

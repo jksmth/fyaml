@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jksmth/fyaml"
 	"github.com/jksmth/fyaml/internal/logger"
@@ -716,6 +717,160 @@ func TestPack_EnableIncludes_RelativePathWithParent(t *testing.T) {
 	if !strings.Contains(resultStr, "echo 'relative path with ..'") {
 		t.Errorf("pack() should contain included content from relative path. Got:\n%s", resultStr)
 	}
+}
+
+// callWithin fails the test if fn does not return before d, so a cycle
+// regression fails instead of hanging.
+func callWithin(t *testing.T, d time.Duration, fn func() error) error {
+	t.Helper()
+	errCh := make(chan error, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				errCh <- fmt.Errorf("panic: %v", r)
+			}
+		}()
+		errCh <- fn()
+	}()
+	select {
+	case err := <-errCh:
+		return err
+	case <-time.After(d):
+		t.Fatalf("include processing timed out after %s", d)
+		return nil
+	}
+}
+
+func TestPack_IncludeCycles(t *testing.T) {
+	// Pack must fail on an !include loop and still expand a file that is
+	// included more than once when there is no loop.
+	tests := []struct {
+		name      string
+		files     map[string]string
+		packDir   string
+		chroot    bool
+		wantErr   string
+		wantText  string
+		wantCount int
+	}{
+		{
+			name: "self",
+			files: map[string]string{
+				"self.yml": "a: !include self.yml\n",
+			},
+			wantErr: "include cycle detected: self.yml -> self.yml",
+		},
+		{
+			name: "dot-self",
+			files: map[string]string{
+				"self.yml": "a: !include ./self.yml\n",
+			},
+			wantErr: "include cycle detected: self.yml -> self.yml",
+		},
+		{
+			name: "parent-self",
+			files: map[string]string{
+				"self.yml": "a: !include sub/../self.yml\n",
+			},
+			wantErr: "include cycle detected: self.yml -> self.yml",
+		},
+		{
+			name: "mutual",
+			files: map[string]string{
+				"a.yml": "a: !include b.yml\n",
+				"b.yml": "b: !include a.yml\n",
+			},
+			wantErr: "include cycle detected: a.yml -> b.yml -> a.yml",
+		},
+		{
+			name: "three-file",
+			files: map[string]string{
+				"a.yml":     "x: !include sub/b.yml\n",
+				"sub/b.yml": "y: !include c.yml\n",
+				"sub/c.yml": "z: !include ../a.yml\n",
+			},
+			wantErr: "include cycle detected: a.yml -> sub/b.yml -> sub/c.yml -> a.yml",
+		},
+		{
+			name: "outside-pack-dir",
+			files: map[string]string{
+				"config/a.yml": "b: !include ../shared/b.yml\n",
+				"shared/b.yml": "a: !include ../config/a.yml\n",
+			},
+			packDir: "config",
+			chroot:  true,
+			wantErr: "include cycle detected: a.yml -> ../shared/b.yml -> a.yml",
+		},
+		{
+			name: "diamond",
+			files: map[string]string{
+				"a.yml": "b: !include b.yml\nc: !include c.yml\n",
+				"b.yml": "d: !include d.yml\n",
+				"c.yml": "d: !include d.yml\n",
+				"d.yml": "value: shared\n",
+			},
+			wantText:  "value: shared",
+			wantCount: 2,
+		},
+		{
+			name: "repeated",
+			files: map[string]string{
+				"a.yml":      "one: !include shared.yml\ntwo: !include shared.yml\n",
+				"shared.yml": "value: once\n",
+			},
+			wantText:  "value: once",
+			wantCount: 2,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := createTestDir(t, tt.files, nil)
+			packDir := root
+			if tt.packDir != "" {
+				packDir = filepath.Join(root, tt.packDir)
+			}
+			opts := testOpts(packDir, "yaml", true, false)
+			if tt.chroot {
+				opts.Chroot = root
+			}
+
+			var result []byte
+			err := callWithin(t, 2*time.Second, func() error {
+				var packErr error
+				result, packErr = fyaml.Pack(context.Background(), opts)
+				return packErr
+			})
+			if tt.wantErr != "" {
+				assertErrorContains(t, err, tt.wantErr)
+				return
+			}
+			assertNoError(t, err)
+			outStr := string(result)
+			if strings.Contains(outStr, "!include") {
+				t.Fatalf("includes were not expanded:\n%s", outStr)
+			}
+			if got := strings.Count(outStr, tt.wantText); got < tt.wantCount {
+				t.Fatalf("output has %d occurrences of %q, want at least %d:\n%s", got, tt.wantText, tt.wantCount, outStr)
+			}
+		})
+	}
+}
+
+func TestPack_IncludeCycle_AnchorsEnabled(t *testing.T) {
+	// Anchor collection also expands includes. A cycle there must fail
+	// rather than retry forever.
+	tmpDir := createTestDir(t, map[string]string{
+		"self.yml": "a: !include self.yml\n",
+	}, nil)
+	opts := testOpts(tmpDir, "yaml", true, false)
+	opts.EnableAnchors = true
+
+	err := callWithin(t, 2*time.Second, func() error {
+		_, packErr := fyaml.Pack(context.Background(), opts)
+		return packErr
+	})
+	assertErrorContains(t, err, "include cycle detected: self.yml -> self.yml")
 }
 
 func TestPack_EnableIncludes_InvalidYAMLWithIncludes(t *testing.T) {
@@ -1467,7 +1622,7 @@ func TestPack_Chroot_IncludeFromOutsideChrootFails(t *testing.T) {
 func TestPack_Chroot_DefaultsToDir(t *testing.T) {
 	// Test that Chroot defaults to Dir when not set (backward compatibility)
 	tmpDir := createTestDir(t, map[string]string{
-		"app.yaml": "app: !include includes/common.yaml\nlocal: data",
+		"app.yaml":             "app: !include includes/common.yaml\nlocal: data",
 		"includes/common.yaml": "shared: value",
 	}, nil)
 

@@ -68,6 +68,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		EnableAnchors:    true,
 		EnableIncludes:   opts.EnableIncludes,
 		Chroot:           opts.Chroot,
+		PackDir:          opts.PackDir,
 		anchorRegistry:   registry,
 		Indent:           opts.Indent,
 		CompactSeqIndent: opts.CompactSeqIndent,
