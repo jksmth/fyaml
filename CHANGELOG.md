@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/jksmth/fyaml/compare/v1.17.12...v1.18.0) (2026-12-08)
+
+
+### Features
+
+* add --line-width flag ([#177](https://github.com/jksmth/fyaml/issues/177)) ([1be7325](https://github.com/jksmth/fyaml/commit/1be732588d3e3c9fb8bdc23721bc566643a45f4d))
+
 ## [1.17.12](https://github.com/jksmth/fyaml/compare/v1.17.11...v1.17.12) (2026-12-08)
 
 
