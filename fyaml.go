@@ -199,16 +199,20 @@ func handleEmptyOutput(dir string, format Format, log Logger) ([]byte, error) {
 func marshalToFormat(data interface{}, format Format, styleOpts *filetree.Options) ([]byte, error) {
 	switch format {
 	case FormatJSON:
-		// JSON doesn't support comments - if we got a yaml.Node, decode it first
+		// JSON doesn't support comments or binary tags. Preserve mode still
+		// holds a yaml.Node here; decode it without turning !!binary into raw
+		// bytes (encoding/json would replace non-UTF-8 with U+FFFD).
 		jsonData := data
 		if node, ok := data.(*yaml.Node); ok {
 			// Handle nil node (can happen in preserve mode with empty trees)
 			if node == nil {
 				jsonData = nil
 			} else {
-				if err := node.Load(&jsonData); err != nil {
+				decoded, err := filetree.DecodePreservingBinary(node)
+				if err != nil {
 					return nil, fmt.Errorf("failed to decode node for JSON: %w", err)
 				}
+				jsonData = decoded
 			}
 		}
 		// JSON only supports string keys, so normalize any non-string keys
@@ -299,6 +303,9 @@ func Check(generated []byte, expected []byte, opts CheckOptions) error {
 // This is required for JSON output because JSON only supports string keys.
 // YAML allows non-string keys (numbers, booleans, etc.), so this function
 // converts them using fmt.Sprintf("%v", key).
+//
+// !!binary values are left as-is. Their String method supplies the base64
+// text when one is used as a key, and MarshalJSON writes that text for values.
 //
 // Example: map[interface{}]interface{}{123: "value"} becomes map[string]interface{}{"123": "value"}
 func normalizeKeys(v interface{}) interface{} {

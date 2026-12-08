@@ -1,0 +1,14 @@
+123: !!binary gIGC
+count: 2
+enabled: true
+items:
+  - !!binary aGVsbG8=
+  - !!binary gIGC
+long: !!binary gIGC
+nested:
+  blob: !!binary gIGC
+raw: !!binary gIGC
+text: !!binary aGVsbG8=
+wrapped: !!binary |-
+  aGVs
+  bG8=

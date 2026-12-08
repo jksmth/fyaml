@@ -83,6 +83,7 @@ verify-testdata-canonical: build ## verify canonical mode testdata matches expec
 	@./fyaml testdata/anchors/input --mode canonical -o testdata/anchors/expected-canonical.yml --check && echo "✓ testdata/anchors (canonical)" || (echo "✗ testdata/anchors (canonical) failed" && exit 2)
 	@./fyaml testdata/includes/input --enable-includes --mode canonical -o testdata/includes/expected-canonical.yml --check && echo "✓ testdata/includes (canonical)" || (echo "✗ testdata/includes (canonical) failed" && exit 2)
 	@./fyaml testdata/at-directories/input --mode canonical -o testdata/at-directories/expected-canonical.yml --check && echo "✓ testdata/at-directories (canonical)" || (echo "✗ testdata/at-directories (canonical) failed" && exit 2)
+	@./fyaml testdata/binary/input --mode canonical -o testdata/binary/expected-canonical.yml --check && echo "✓ testdata/binary (canonical)" || (echo "✗ testdata/binary (canonical) failed" && exit 2)
 
 verify-testdata-preserve: build ## verify preserve mode testdata matches expected output
 	@echo "Verifying preserve mode testdata..."
@@ -94,6 +95,7 @@ verify-testdata-preserve: build ## verify preserve mode testdata matches expecte
 	@./fyaml testdata/anchors/input --mode preserve -o testdata/anchors/expected-preserve.yml --check && echo "✓ testdata/anchors (preserve)" || (echo "✗ testdata/anchors (preserve) failed" && exit 2)
 	@./fyaml testdata/includes/input --enable-includes --mode preserve -o testdata/includes/expected-preserve.yml --check && echo "✓ testdata/includes (preserve)" || (echo "✗ testdata/includes (preserve) failed" && exit 2)
 	@./fyaml testdata/at-directories/input --mode preserve -o testdata/at-directories/expected-preserve.yml --check && echo "✓ testdata/at-directories (preserve)" || (echo "✗ testdata/at-directories (preserve) failed" && exit 2)
+	@./fyaml testdata/binary/input --mode preserve -o testdata/binary/expected-preserve.yml --check && echo "✓ testdata/binary (preserve)" || (echo "✗ testdata/binary (preserve) failed" && exit 2)
 
 format: ## format Markdown, YAML, JSON, and Dockerfiles with dprint
 	@if command -v dprint >/dev/null 2>&1; then \

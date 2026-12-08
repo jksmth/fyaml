@@ -1,0 +1,15 @@
+# binary payloads stay tagged
+raw: !!binary gIGC # non-UTF-8 bytes
+text: !!binary aGVsbG8= # UTF-8 payload, tag must stay
+nested:
+  blob: !!binary gIGC
+items:
+  - !!binary aGVsbG8=
+  - !!binary gIGC
+long: !<tag:yaml.org,2002:binary> gIGC
+wrapped: !!binary |-
+  aGVs
+  bG8=
+123: !!binary gIGC
+count: 2
+enabled: true
