@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.10](https://github.com/jksmth/fyaml/compare/v1.17.9...v1.17.10) (2026-12-08)
+
+
+### Bug Fixes
+
+* correct docs and CLI help mismatches ([#162](https://github.com/jksmth/fyaml/issues/162)) ([d25edf5](https://github.com/jksmth/fyaml/commit/d25edf5f4da1bc20569d3276b721b6cf09550f31))
+* **include:** expand embedded and multiple &lt;&lt;include()&gt;&gt; directives ([#166](https://github.com/jksmth/fyaml/issues/166)) ([fc24e46](https://github.com/jksmth/fyaml/commit/fc24e46cfdc4b989728635c2139c245e994cf8f8)), closes [#123](https://github.com/jksmth/fyaml/issues/123)
+
 ## [1.17.9](https://github.com/jksmth/fyaml/compare/v1.17.8...v1.17.9) (2026-12-08)
 
 
