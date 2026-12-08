@@ -363,8 +363,8 @@ func ProcessIncludeTextTag(n *yaml.Node, baseDir string, chroot string) error {
 }
 
 // WholeIncludeDirective reports whether s is exactly one <<include(path)>>
-// directive, the form InlineIncludes replaces. A directive token inside a
-// longer string is not a whole directive, and neither is more than one.
+// directive. A directive token inside a longer string is not a whole
+// directive, and neither is more than one.
 func WholeIncludeDirective(s string) bool {
 	if s == "" {
 		return false
@@ -373,37 +373,49 @@ func WholeIncludeDirective(s string) bool {
 	return len(matches) == 1 && matches[0][0] == s
 }
 
-// MaybeIncludeFile checks if the string s is an include directive and returns
-// the file contents if so. Returns the original string if not an include.
+// ContainsIncludeDirective reports whether s contains one or more
+// <<include(path)>> directives. A directive surrounded by other text counts,
+// and so does more than one. MaybeIncludeFile expands each of them.
+func ContainsIncludeDirective(s string) bool {
+	return includeRegex.MatchString(s)
+}
+
+// MaybeIncludeFile replaces every <<include(path)>> directive in s with the
+// contents of the referenced file. s is returned unchanged when it contains none.
 //
-// The entire string must be an include statement - partial includes are not allowed.
-// Only one include per value is permitted.
+// A directive may be the whole scalar or part of a larger value, and one value
+// may hold several. Matches are replaced by index in a single pass, so included
+// content is copied through unchanged and is never scanned for further directives.
+//
+// Paths use the same resolution as other includes: relative to baseDir and
+// inside chroot. A missing file is an error.
 //
 // This function supports the <<include(file)>> directive syntax, which was
 // inspired by CircleCI's orb pack implementation.
 //
-// Based on CircleCI CLI: https://github.com/CircleCI-Public/circleci-cli
+// Based on CircleCI CLI v1.22.0 maybeIncludeFile:
+// https://github.com/CircleCI-Public/circleci-cli/blob/v1.22.0/internal/pack/pack.go
 func MaybeIncludeFile(s string, baseDir string, chroot string) (string, error) {
-	// Only find up to 2 matches, because we throw an error if we find >1
-	includeMatches := includeRegex.FindAllStringSubmatch(s, 2)
-	if len(includeMatches) > 1 {
-		return "", fmt.Errorf("multiple include statements: '%s'", s)
+	// loc[0:2] spans the whole directive and loc[2:4] the captured path.
+	// Replacing by index means included content cannot match a later directive.
+	locs := includeRegex.FindAllStringSubmatchIndex(s, -1)
+	if len(locs) == 0 {
+		return s, nil
 	}
 
-	if len(includeMatches) == 1 {
-		match := includeMatches[0]
-		fullMatch, subMatch := match[0], match[1]
-
-		// Throw an error if the entire string wasn't matched
-		if fullMatch != s {
-			return "", fmt.Errorf("entire string must be include statement: '%s'", s)
+	var b strings.Builder
+	last := 0
+	for _, loc := range locs {
+		b.WriteString(s[last:loc[0]])
+		content, err := LoadFileText(s[loc[2]:loc[3]], baseDir, chroot)
+		if err != nil {
+			return "", err
 		}
-
-		// Use shared LoadFileText for actual file loading
-		return LoadFileText(subMatch, baseDir, chroot)
+		b.WriteString(content)
+		last = loc[1]
 	}
-
-	return s, nil
+	b.WriteString(s[last:])
+	return b.String(), nil
 }
 
 // InlineIncludes recursively walks a yaml.Node tree, replacing <<include(file)>>

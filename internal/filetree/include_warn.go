@@ -12,8 +12,8 @@ import (
 // the same and the command still exits 0.
 //
 // A warning is one occurrence: an !include or !include-text tag, or a scalar
-// whose entire value is a <<include(path)>> directive. A directive token
-// inside a longer string is left alone.
+// that contains one or more <<include(path)>> directives. That is every scalar
+// MaybeIncludeFile would rewrite when the flag is on.
 func warnDisabledIncludes(n *yaml.Node, file string, opts *Options) {
 	if n == nil || opts == nil {
 		return
@@ -22,7 +22,7 @@ func warnDisabledIncludes(n *yaml.Node, file string, opts *Options) {
 	case "!include", "!include-text":
 		opts.log().Warnf("%s at %s requires --enable-includes to process it", n.Tag, includeAt(file, n))
 	default:
-		if n.Kind == yaml.ScalarNode && include.WholeIncludeDirective(n.Value) {
+		if n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value) {
 			opts.log().Warnf("<<include()>> at %s requires --enable-includes to process it", includeAt(file, n))
 		}
 	}

@@ -48,8 +48,8 @@ type PackOptions struct {
 
 	// EnableIncludes processes !include, !include-text, and <<include()>> directives.
 	// When false, those forms stay in the document. A warning is logged for each
-	// !include tag, !include-text tag, and scalar whose entire value is one
-	// <<include()>> directive. A nil Logger drops the warning.
+	// !include tag, !include-text tag, and scalar that contains one or more
+	// <<include()>> directives. A nil Logger drops the warning.
 	EnableIncludes bool
 
 	// ConvertBooleans converts unquoted YAML 1.1 booleans (on/off, yes/no) to YAML 1.2 (true/false).

@@ -492,6 +492,7 @@ When enabled, fyaml processes three include mechanisms:
   - `<<include()>>` works in JSON files (standard JSON)
   - `!include` and `!include-text` tags work in JSON files (non-standard JSON, but supported by fyaml)
   - YAML files can include JSON files using `!include`
+- **`<<include()>>` replacement**: Each `<<include(path)>>` in a scalar is replaced with that file's contents. Surrounding text stays, and one value may hold several directives. Replacement uses the matches in the original scalar, so included text is copied through unchanged. A missing file is an error. The same replacement applies to a JSON string.
 
 **Examples:**
 
@@ -531,21 +532,23 @@ entity:
 **Example: CircleCI Style**
 
 ```yaml
-# Equivalent to !include-text
+# When the scalar is only the directive, this matches !include-text.
 command: <<include(scripts/hello.sh)>>
+
+# Each directive in a larger value is replaced in place.
+# One value may hold several.
+run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 ```
 
 **Error Cases:**
 
 - `!include` on non-scalar — "must be used on a scalar value"
-- `echo <<include(f)>>` — "entire string must be include statement"
-- `<<include(a)>> <<include(b)>>` — "multiple include statements"
 - Missing file — "could not open path/to/file for inclusion"
 - Path escapes chroot boundary — "include path escapes chroot boundary"
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
 - Cyclic `!include` — include cycles are detected and reported as an error
 
-**Note:** Without this flag, `!include`, `!include-text`, and a scalar whose entire value is a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--enable-includes` is required to process it. A `<<include()>>` token inside a longer string stays as written and produces no warning.
+**Note:** Without this flag, `!include`, `!include-text`, and any scalar that contains a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--enable-includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
 
 **See also:** [Usage Guide - File Includes](usage/file-includes.md) for complete usage documentation and examples.
 

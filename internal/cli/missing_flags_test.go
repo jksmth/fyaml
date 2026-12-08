@@ -80,14 +80,14 @@ func TestMissingEnableIncludes_Repro(t *testing.T) {
 			body:    "x: echo <<include(nope.txt)>>\n",
 			mode:    "preserve",
 			wantOut: "x: echo <<include(nope.txt)>>\n",
-			warn:    "",
+			warn:    "<<include()>> at m.yml:",
 		},
 		{
 			name:    "embedded canonical",
 			body:    "x: echo <<include(nope.txt)>>\n",
 			mode:    "canonical",
 			wantOut: "x: echo <<include(nope.txt)>>\n",
-			warn:    "",
+			warn:    "<<include()>> at m.yml:",
 		},
 	}
 
