@@ -51,7 +51,7 @@ func TestSymlink_SkipNonRegular(t *testing.T) {
 		t.Errorf("device symlink read = %q", buf)
 	}
 	// prepareYAMLBuffer treats a skipped non-regular target as an empty file.
-	prepared, _, err := node.prepareYAMLBuffer(&Options{PackDir: dir})
+	prepared, err := node.prepareYAMLBuffer(&Options{PackDir: dir})
 	assertNoError(t, err)
 	if prepared != nil {
 		t.Errorf("prepareYAMLBuffer = %q, want nil", prepared)

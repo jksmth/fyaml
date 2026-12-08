@@ -413,8 +413,9 @@ uses: *anchor1
 	}
 }
 
-// TestCrossFileAnchors_EmptyDocumentHandling tests that empty documents don't
-// interfere with skipping the prepended anchor definitions document.
+// TestCrossFileAnchors_EmptyDocumentHandling tests that a user file which
+// starts with --- still contributes its content when cross-file anchors
+// are enabled. The leading document marker must not drop the document.
 func TestCrossFileAnchors_EmptyDocumentHandling(t *testing.T) {
 	tmpDir := createTestDir(t, map[string]string{
 		"anchor.yml": `template: &common_template
@@ -422,7 +423,7 @@ func TestCrossFileAnchors_EmptyDocumentHandling(t *testing.T) {
   retries: 3
 `,
 		"test.yml": `---
-# Empty first document (will be skipped)
+# Document starts with an explicit marker
 entity:
   id: example1
   config: *common_template
@@ -467,8 +468,8 @@ entity:
 	}
 }
 
-// TestCrossFileAnchors_UserYAMLStartsWithSeparator tests that user YAML starting with ---
-// doesn't create double separators when prepending anchors.
+// TestCrossFileAnchors_UserYAMLStartsWithSeparator tests a multi-document
+// file that starts with ---. Both documents are kept and cross-file aliases resolve.
 func TestCrossFileAnchors_UserYAMLStartsWithSeparator(t *testing.T) {
 	tmpDir := createTestDir(t, map[string]string{
 		"anchor.yml": `template: &common_template

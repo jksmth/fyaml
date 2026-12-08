@@ -95,8 +95,6 @@ func (n *Node) marshalLeafMap(opts *Options) (interface{}, error) {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
 
-	// No need to filter anchor keys - they're in a separate document that we skip
-
 	return content, nil
 }
 

@@ -42,6 +42,7 @@ type Options struct {
 	MergeStrategy   MergeStrategy   // Merge strategy: shallow (default) or deep
 	EnableAnchors   bool            // Enable cross-file anchor resolution
 	anchorRegistry  *anchorRegistry // Internal: populated during processing when cross-file anchors enabled
+	anchorPlugin    *fyamlAnchors   // Internal: Alias-Data plugin, created once per Options
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.
@@ -63,15 +64,6 @@ func (o *Options) log() logger.Logger {
 		return logger.Nop()
 	}
 	return o.Logger
-}
-
-// hasAnchors returns true if anchors are enabled and the registry has anchors.
-// This ensures we only prepend/skip documents when there are actually anchors to process.
-func (o *Options) hasAnchors() bool {
-	if o == nil || !o.EnableAnchors {
-		return false
-	}
-	return o.anchorRegistry != nil && len(o.anchorRegistry.anchors) > 0
 }
 
 // EffectiveIndent returns the indent value, defaulting to 2 if not set or invalid.
