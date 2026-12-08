@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.11](https://github.com/jksmth/fyaml/compare/v1.17.10...v1.17.11) (2026-12-08)
+
+
+### Bug Fixes
+
+* **output:** stop wrapping long plain scalars ([#172](https://github.com/jksmth/fyaml/issues/172)) ([541dabe](https://github.com/jksmth/fyaml/commit/541dabe907203aa8bda7d62276dafbbb8d371fdb))
+
 ## [1.17.10](https://github.com/jksmth/fyaml/compare/v1.17.9...v1.17.10) (2026-12-08)
 
 
