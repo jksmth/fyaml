@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.2](https://github.com/jksmth/fyaml/compare/v1.17.1...v1.17.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **include:** detect cyclic !include and report the chain ([#144](https://github.com/jksmth/fyaml/issues/144)) ([8d1da10](https://github.com/jksmth/fyaml/commit/8d1da10dbb1b2d64e842e81c235771a318d5db62)), closes [#122](https://github.com/jksmth/fyaml/issues/122)
+
 ## [1.17.1](https://github.com/jksmth/fyaml/compare/v1.17.0...v1.17.1) (2026-12-07)
 
 
