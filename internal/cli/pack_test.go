@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"go.yaml.in/yaml/v4"
+
 	"github.com/jksmth/fyaml"
 	"github.com/jksmth/fyaml/internal/logger"
 )
@@ -1289,6 +1291,146 @@ func TestPack_LongPlainScalarNotWrapped(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestPack_LineWidth(t *testing.T) {
+	restorePackFlags(t)
+
+	flag := rootCmd.PersistentFlags().Lookup("line-width")
+	if flag == nil {
+		t.Fatal("line-width flag should exist")
+	}
+	if flag.DefValue != "0" {
+		t.Fatalf("line-width default = %q, want 0", flag.DefValue)
+	}
+	for _, want := range []string{"0", "negative"} {
+		if !strings.Contains(flag.Usage, want) {
+			t.Errorf("line-width help %q missing %q", flag.Usage, want)
+		}
+	}
+
+	dir := createTestDir(t, map[string]string{
+		"note.yml": "outer:\n  message: " + longPlainScalar + "\n",
+	}, nil)
+
+	defaultOut, stderr, err := execRoot(t, []string{dir})
+	if err != nil {
+		t.Fatalf("default pack: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(defaultOut, "  message: "+longPlainScalar+"\n") {
+		t.Fatalf("default output wrapped the scalar\n%s", defaultOut)
+	}
+
+	for _, width := range []string{"0", "-1"} {
+		t.Run("cli "+width, func(t *testing.T) {
+			stdout, stderr, err := execRoot(t, []string{dir, "--line-width", width})
+			if err != nil {
+				t.Fatalf("pack: %v\nstderr: %s", err, stderr)
+			}
+			if stdout != defaultOut {
+				t.Fatalf("--line-width %s changed output\n%s", width, stdout)
+			}
+		})
+	}
+
+	t.Run("cli 40 wraps", func(t *testing.T) {
+		stdout, stderr, err := execRoot(t, []string{dir, "--line-width", "40"})
+		if err != nil {
+			t.Fatalf("pack: %v\nstderr: %s", err, stderr)
+		}
+		assertPlainScalarWrapped(t, stdout, 40)
+	})
+
+	t.Run("pack subcommand wraps", func(t *testing.T) {
+		stdout, stderr, err := execRoot(t, []string{"pack", dir, "--line-width", "40"})
+		if err != nil {
+			t.Fatalf("pack: %v\nstderr: %s", err, stderr)
+		}
+		assertPlainScalarWrapped(t, stdout, 40)
+	})
+
+	t.Run("json ignores flag", func(t *testing.T) {
+		without, stderr, err := execRoot(t, []string{dir, "--format", "json"})
+		if err != nil {
+			t.Fatalf("pack: %v\nstderr: %s", err, stderr)
+		}
+		with, stderr, err := execRoot(t, []string{dir, "--format", "json", "--line-width", "40"})
+		if err != nil {
+			t.Fatalf("pack: %v\nstderr: %s", err, stderr)
+		}
+		if with != without {
+			t.Fatalf("JSON changed with --line-width\nwithout:\n%s\nwith:\n%s", without, with)
+		}
+		wantLine := `    "message": "` + longPlainScalar + `"`
+		if !strings.Contains(with, wantLine) {
+			t.Fatalf("JSON message was wrapped\n%s", with)
+		}
+	})
+
+	t.Run("api", func(t *testing.T) {
+		packWidth := func(width int, format, mode string) string {
+			t.Helper()
+			opts := testOpts(dir, format, false, false, mode)
+			opts.LineWidth = width
+			got, err := fyaml.Pack(context.Background(), opts)
+			if err != nil {
+				t.Fatalf("Pack(lineWidth=%d, %s, %s): %v", width, format, mode, err)
+			}
+			return string(got)
+		}
+
+		if got := packWidth(0, "yaml", "canonical"); got != defaultOut {
+			t.Fatalf("API LineWidth 0 differs from CLI default\n%s", got)
+		}
+		if got := packWidth(-5, "yaml", "canonical"); got != defaultOut {
+			t.Fatalf("API LineWidth -5 wrapped the scalar\n%s", got)
+		}
+		assertPlainScalarWrapped(t, packWidth(40, "yaml", "canonical"), 40)
+		assertPlainScalarWrapped(t, packWidth(40, "yaml", "preserve"), 40)
+
+		jsonDefault := packWidth(0, "json", "canonical")
+		jsonWide := packWidth(40, "json", "canonical")
+		if jsonDefault != jsonWide {
+			t.Fatalf("API JSON changed with LineWidth\ndefault:\n%s\nwide:\n%s", jsonDefault, jsonWide)
+		}
+		if !strings.Contains(jsonWide, `"message": "`+longPlainScalar+`"`) {
+			t.Fatalf("API JSON message was wrapped\n%s", jsonWide)
+		}
+	})
+}
+
+func assertPlainScalarWrapped(t *testing.T, doc string, width int) {
+	t.Helper()
+	if strings.Contains(doc, longPlainScalar) {
+		t.Fatalf("plain scalar was not wrapped at %d columns\n%s", width, doc)
+	}
+	var out struct {
+		Outer struct {
+			Message string `yaml:"message"`
+		} `yaml:"outer"`
+	}
+	if err := yaml.Unmarshal([]byte(doc), &out); err != nil {
+		t.Fatalf("unmarshal wrapped YAML: %v\n%s", err, doc)
+	}
+	if out.Outer.Message != longPlainScalar {
+		t.Fatalf("wrapped scalar value = %q", out.Outer.Message)
+	}
+	// The emitter breaks at the next space after the column limit, so a line
+	// can run past width by one word.
+	longestWord := 0
+	for _, word := range strings.Fields(longPlainScalar) {
+		if len(word) > longestWord {
+			longestWord = len(word)
+		}
+	}
+	for _, line := range strings.Split(doc, "\n") {
+		if line == "" {
+			continue
+		}
+		if len(line) > width+longestWord {
+			t.Fatalf("line exceeds width %d by more than one word: %q", width, line)
+		}
+	}
 }
 
 func TestPack_Indent_JSON(t *testing.T) {

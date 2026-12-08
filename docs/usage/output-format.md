@@ -15,6 +15,20 @@ YAML output uses standard YAML formatting with 2-space indentation by default. Y
 fyaml --indent 4
 ```
 
+Long plain scalars stay on one line by default. `--line-width N` wraps them at N columns when N is greater than 0:
+
+```bash
+# Wrap at 80 columns
+fyaml --line-width 80
+```
+
+`0` (the default) and any negative value leave scalars unwrapped:
+
+```bash
+fyaml --line-width 0
+fyaml --line-width -1
+```
+
 ## JSON
 
 Output JSON using the `--format` flag:
@@ -29,6 +43,8 @@ JSON output is formatted with 2-space indentation by default. You can customize 
 # Use 4-space indent for JSON
 fyaml --format json --indent 4
 ```
+
+`--line-width` does not affect JSON. `encoding/json` writes each string on one line. Passing the flag with `--format json` is accepted and ignored, the same way `--quote` and `--compact-sequences` apply only to YAML.
 
 ## Binary Data
 

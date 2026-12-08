@@ -72,6 +72,7 @@ fyaml [global flags] [DIR] [flags]
 - `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
 - `--indent int` - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: `2`)
+- `--line-width int` - Wrap long plain YAML scalars at N columns. `0` (default) or a negative value disables wrapping. Ignored for JSON
 - `--compact-sequences` - Use compact sequence style (`-`) instead of full block (`-`). Default: false (full block, v3 compatible)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
@@ -715,6 +716,47 @@ fyaml --format json --indent 4
 **Note:** The default indent of 2 spaces is the widely accepted convention for YAML and JSON. You can override this if your project uses a different indentation style.
 
 **See also:** [Usage Guide - Output Format](usage/output-format.md) for more details on YAML and JSON formatting.
+
+### `--line-width`
+
+Wrap long plain scalars in YAML output.
+
+**Usage:**
+
+```bash
+fyaml --line-width 80
+fyaml --line-width 0
+```
+
+**Default:** `0` (no wrapping)
+
+The same default is `PackOptions.LineWidth` in the Go API. `0` is the zero value, so existing callers keep unwrapped output.
+
+**Behavior:**
+
+- Applies to YAML output only
+- `N > 0` wraps long plain scalars at N columns via go-yaml `WithLineWidth(N)`. A single word longer than N stays intact. go-yaml replaces a positive width that is at most twice the indent with 80 columns
+- `0` and any negative value do not wrap. Output matches the default (no flag)
+- JSON output is unchanged when this flag is set. JSON is produced by `encoding/json`, which does not wrap strings. The flag is accepted and ignored, the same way `--quote` and `--compact-sequences` apply only to YAML. `--indent` still applies to both formats
+
+**Examples:**
+
+```bash
+# Default: long plain scalars stay on one line
+fyaml
+
+# Wrap at 80 columns
+fyaml --line-width 80
+
+# Explicitly disable wrapping (same as the default)
+fyaml --line-width 0
+fyaml --line-width -1
+
+# JSON ignores line width
+fyaml --format json --line-width 40
+```
+
+**See also:** [Usage Guide - Output Format](usage/output-format.md) and [API Reference](api.md).
 
 ### `--merge`
 
