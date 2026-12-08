@@ -71,7 +71,7 @@ fyaml [global flags] [DIR] [flags]
 - `--enable-includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (extension)
 - `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
-- `--indent int` - Number of spaces for indentation. Valid range: 2-9 (default: `2`)
+- `--indent int` - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: `2`)
 - `--compact-sequences` - Use compact sequence style (`-`) instead of full block (`-`). Default: false (full block, v3 compatible)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
@@ -687,7 +687,7 @@ fyaml config/ --indent 4
 **Behavior:**
 
 - Applies to both YAML and JSON output formats
-- Must be a positive integer (values < 1 produce an error: "must be positive")
+- Must be a positive integer (values < 1 produce an error: "must be at least 1")
 - **YAML:** go-yaml v4 requires 2-9 spaces. Values outside that range (e.g. 1 or 10) produce an error from the library.
 - **JSON:** any positive integer is accepted
 - YAML output uses the specified indent spacing (when within 2-9)
@@ -859,7 +859,7 @@ fyaml --mode canonical
 fyaml --mode preserve
 fyaml -m preserve
 
-# Preserve mode with JSON output (key order preserved, comments lost)
+# Preserve mode with JSON output (keys sorted alphabetically, comments lost)
 fyaml --mode preserve --format json -o output.json
 
 # Combine with other flags

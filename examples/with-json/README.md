@@ -152,7 +152,7 @@ entity:
 
 - **Mixed input**: fyaml accepts both `.yml`, `.yaml`, and `.json` files as input
 - **JSON output**: Use `--format json` to output JSON instead of YAML
-- **Preserve mode**: In preserve mode, key order is maintained in JSON output
+- **Preserve mode**: JSON output always sorts keys alphabetically regardless of mode
 - **Comments**: JSON doesn't support comments, so comments are lost regardless of mode
 - **Deterministic**: Both YAML and JSON output are deterministic
 

@@ -28,13 +28,13 @@ hello
 - item2
 ```
 
-If you attempt to pack a file containing a top-level scalar or array, fyaml will return an error with the exact format:
+If you attempt to pack a file containing a top-level scalar or array, fyaml will return an error. A file whose top level is a list prints:
 
 ```
-expected a map, got a <type> which is not supported at this time for "<filepath>"
+Error: pack error: failed to marshal tree: expected map for document 1, got 2 in <filepath>
 ```
 
-Where `<type>` is the Go type (e.g., `string`, `[]interface{}`) and `<filepath>` is the full path to the problematic file.
+`<filepath>` is the full path to the file. A top-level scalar uses the same message with `got 8`.
 
 ## YAML Anchors and Aliases
 

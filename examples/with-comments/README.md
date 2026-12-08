@@ -155,5 +155,5 @@ When multiple files contribute to the same output key, comments are merged intel
 - Comments are only preserved when using the `--mode preserve` flag
 - Multiple inline comments are automatically converted to block form for readability
 - Comments are merged deterministically based on file processing order (alphabetical)
-- JSON output does not support comments (key order is preserved in preserve mode, but comments are lost)
+- JSON output does not support comments. JSON output always sorts keys alphabetically regardless of mode
 - Orphan comments (comments in files with no actual data) are dropped by default
