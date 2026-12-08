@@ -255,9 +255,12 @@ If your YAML files use `on`/`off` or `yes`/`no` for boolean values, they'll be t
 
 **Behavior:**
 
-- Unquoted values (`on`, `off`, `yes`, `no`, `y`, `n`, etc.) are converted to `true`/`false`
+- Unquoted mapping values and sequence items (`on`, `off`, `yes`, `no`, and their case variants) are converted to `true`/`false`
+- Mapping keys are left unchanged, so a key such as `on` stays `on` and keys `yes` and `on` in the same map do not collide
+- `y`, `Y`, `n`, and `N` are left as strings
 - Quoted strings (`"on"`, `'yes'`) are preserved as strings
 - Non-boolean strings are unchanged
+- Without this flag, nothing is converted
 
 **Conversions:**
 
@@ -267,8 +270,8 @@ If your YAML files use `on`/`off` or `yes`/`no` for boolean values, they'll be t
 | `off`, `Off`, `OFF` | `false` |
 | `yes`, `Yes`, `YES` | `true`  |
 | `no`, `No`, `NO`    | `false` |
-| `y`, `Y`            | `true`  |
-| `n`, `N`            | `false` |
+
+These rows apply to values only. `y`/`Y`/`n`/`N` are not converted. Mapping keys are not converted, including keys spelled `on`, `off`, `yes`, or `no`.
 
 **Examples:**
 

@@ -140,7 +140,7 @@ entity:
 
 **What Gets Converted:**
 
-The flag converts unquoted values to booleans:
+The flag converts unquoted mapping values and sequence items to booleans. Mapping keys are left as written, so `on:` stays `on:` and keys such as `yes` and `on` in the same map do not collide. `y`, `Y`, `n`, and `N` stay strings. Case variants of `yes`/`no`/`on`/`off` (`Yes`, `ON`, `Off`, and so on) are converted the same way as the lowercase forms.
 
 | Input          | Output (with `--convert-booleans`) |
 | -------------- | ---------------------------------- |
@@ -148,8 +148,9 @@ The flag converts unquoted values to booleans:
 | `enabled: off` | `enabled: false`                   |
 | `enabled: yes` | `enabled: true`                    |
 | `enabled: no`  | `enabled: false`                   |
-| `enabled: y`   | `enabled: true`                    |
-| `enabled: n`   | `enabled: false`                   |
+| `enabled: y`   | `enabled: y` (string)              |
+| `enabled: n`   | `enabled: n` (string)              |
+| `on: push`     | `on: push` (key unchanged)         |
 
 **Important:** Quoted values are preserved as strings. If you want a value to remain a string, quote it:
 
@@ -170,4 +171,4 @@ entity:
     active: true
 ```
 
-**Technical Note:** fyaml outputs YAML 1.2 format, which only recognizes `true`/`false` as booleans. Values like `on`/`off` and `yes`/`no` were valid booleans in YAML 1.1 but are treated as strings in YAML 1.2. The `--convert-booleans` flag converts these legacy values to their YAML 1.2 equivalents.
+**Technical Note:** fyaml outputs YAML 1.2 format, which only recognizes `true`/`false` as booleans. Values like `on`/`off` and `yes`/`no` were valid booleans in YAML 1.1 but are treated as strings in YAML 1.2. The `--convert-booleans` flag converts those unquoted values (not mapping keys, and not `y`/`Y`/`n`/`N`) to their YAML 1.2 equivalents. Without the flag, nothing is converted.

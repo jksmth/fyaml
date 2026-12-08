@@ -1029,8 +1029,7 @@ func TestPack_ConvertBooleans_WithIncludes(t *testing.T) {
 }
 
 func TestPack_ConvertBooleans_AllVariants(t *testing.T) {
-	// Test all boolean variants (y, Y, yes, Yes, YES, on, On, ON, n, N, no, No, NO, off, Off, OFF)
-	// Use unique keys for each variant to avoid duplicate key errors after conversion
+	// yes/no/on/off (any case) become booleans. y/Y/n/N stay strings.
 	yamlContent := `true_values:
   val_y: y
   val_Y: Y
@@ -1059,19 +1058,30 @@ false_values:
 	}
 	resultStr := string(result)
 
-	// All true variants should become true
-	trueVariants := []string{"val_y: true", "val_Y: true", "val_yes: true", "val_Yes: true", "val_YES: true", "val_on: true", "val_On: true", "val_ON: true"}
+	// yes/on variants should become true; y/Y stay strings
+	trueVariants := []string{"val_yes: true", "val_Yes: true", "val_YES: true", "val_on: true", "val_On: true", "val_ON: true"}
 	for _, variant := range trueVariants {
 		if !strings.Contains(resultStr, variant) {
 			t.Errorf("pack() should convert %q to true. Got:\n%s", variant, resultStr)
 		}
 	}
 
-	// All false variants should become false
-	falseVariants := []string{"val_n: false", "val_N: false", "val_no: false", "val_No: false", "val_NO: false", "val_off: false", "val_Off: false", "val_OFF: false"}
+	// no/off variants should become false; n/N stay strings
+	falseVariants := []string{"val_no: false", "val_No: false", "val_NO: false", "val_off: false", "val_Off: false", "val_OFF: false"}
 	for _, variant := range falseVariants {
 		if !strings.Contains(resultStr, variant) {
 			t.Errorf("pack() should convert %q to false. Got:\n%s", variant, resultStr)
+		}
+	}
+
+	for _, variant := range []string{"val_y: true", "val_Y: true", "val_n: false", "val_N: false"} {
+		if strings.Contains(resultStr, variant) {
+			t.Errorf("pack() should leave %q unconverted. Got:\n%s", variant, resultStr)
+		}
+	}
+	for _, key := range []string{"val_y:", "val_Y:", "val_n:", "val_N:"} {
+		if !strings.Contains(resultStr, key) {
+			t.Errorf("pack() should keep %s as a string. Got:\n%s", key, resultStr)
 		}
 	}
 }

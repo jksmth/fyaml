@@ -61,7 +61,7 @@ See [docs/usage.md#yaml-anchors-and-aliases](docs/usage.md#yaml-anchors-and-alia
 **Status:** Extension
 **Opt-in:** Via `--convert-booleans` flag
 
-Convert YAML 1.1-style boolean values (`on`, `off`, `yes`, `no`, `y`, `n`) to YAML 1.2 booleans (`true`, `false`). Quoted values like `"on"` remain as strings.
+Convert unquoted YAML 1.1-style boolean values (`on`, `off`, `yes`, `no`, and their case variants) to YAML 1.2 booleans (`true`, `false`). Mapping keys are not converted. `y`/`Y`/`n`/`N` stay strings. Quoted values like `"on"` remain as strings.
 
 **Note:** This extension is not part of the FYAML specification. fyaml outputs YAML 1.2 format where only `true` and `false` are booleans. The flag converts legacy YAML 1.1 boolean values to their YAML 1.2 equivalents.
 
