@@ -30,6 +30,22 @@ JSON output is formatted with 2-space indentation by default. You can customize 
 fyaml --format json --indent 4
 ```
 
+## Binary Data
+
+`!!binary` values stay tagged binary in both canonical and preserve YAML. The tag and the original base64 text are kept, including when the decoded bytes are valid UTF-8. The tag may also be written as `tag:yaml.org,2002:binary`.
+
+JSON has no binary type. Both modes write the base64 text as a JSON string. Line breaks and other whitespace in a block scalar (`!!binary |`) are removed so the string is valid base64.
+
+```yaml
+blob: !!binary aGVsbG8=
+```
+
+```json
+{
+  "blob": "aGVsbG8="
+}
+```
+
 ## Non-String Map Keys
 
 YAML allows map keys to be non-string types (numbers, booleans, etc.). **fyaml preserves these key types for YAML output** but normalizes them to strings for JSON output (JSON format requirement).
