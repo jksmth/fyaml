@@ -1220,6 +1220,77 @@ func TestPack_Indent_YAML(t *testing.T) {
 	}
 }
 
+// longPlainScalar is 20 words and longer than 120 characters, so go-yaml v4's
+// default 80-column width would fold it. It stays one plain scalar either way.
+const longPlainScalar = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
+
+func TestPack_LongPlainScalarNotWrapped(t *testing.T) {
+	restorePackFlags(t)
+
+	words := strings.Fields(longPlainScalar)
+	if len(words) < 20 || len(longPlainScalar) <= 120 {
+		t.Fatalf("fixture must be at least 20 words and longer than 120 characters, got %d words and %d characters", len(words), len(longPlainScalar))
+	}
+
+	// A root file is merged at the document root, so nest the scalar. Its
+	// indent then follows the default (2) and --indent 4.
+	dir := createTestDir(t, map[string]string{
+		"note.yml": "outer:\n  message: " + longPlainScalar + "\n",
+	}, nil)
+
+	t.Run("yaml", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			args   []string
+			indent int
+		}{
+			{name: "default indent", indent: 2},
+			{name: "--indent 4", args: []string{"--indent", "4"}, indent: 4},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				stdout, stderr, err := execRoot(t, append([]string{dir}, tc.args...))
+				if err != nil {
+					t.Fatalf("pack: %v\nstderr: %s", err, stderr)
+				}
+				wantLine := strings.Repeat(" ", tc.indent) + "message: " + longPlainScalar
+				if !strings.Contains(stdout, wantLine+"\n") || strings.Count(stdout, longPlainScalar) != 1 {
+					t.Fatalf("long plain scalar was wrapped\nstdout:\n%s", stdout)
+				}
+			})
+		}
+	})
+
+	// JSON uses encoding/json. YAML line width must not change it.
+	t.Run("json", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			args   []string
+			indent int
+		}{
+			{name: "default indent", args: []string{"--format", "json"}, indent: 2},
+			{name: "--indent 4", args: []string{"--format", "json", "--indent", "4"}, indent: 4},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				stdout, stderr, err := execRoot(t, append([]string{dir}, tc.args...))
+				if err != nil {
+					t.Fatalf("pack: %v\nstderr: %s", err, stderr)
+				}
+				wantLine := strings.Repeat(" ", tc.indent*2) + `"message": "` + longPlainScalar + `"`
+				if !strings.Contains(stdout, wantLine) {
+					t.Fatalf("JSON long scalar changed\nstdout:\n%s", stdout)
+				}
+				for _, line := range strings.Split(stdout, "\n") {
+					if strings.Contains(line, `"message"`) && !strings.Contains(line, longPlainScalar) {
+						t.Fatalf("JSON message line does not hold the full scalar: %q\nstdout:\n%s", line, stdout)
+					}
+				}
+			})
+		}
+	})
+}
+
 func TestPack_Indent_JSON(t *testing.T) {
 	// Test indent values for JSON (default and custom)
 	tests := []struct {

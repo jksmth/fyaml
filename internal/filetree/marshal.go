@@ -77,10 +77,14 @@ func (o *Options) EffectiveIndent() int {
 }
 
 // DumperOptions returns yaml.Option slice for creating a Dumper with these settings.
-// Safe to call on nil receiver (returns v1 defaults: indent 2, non-compact sequences, legacy quoting).
+// Safe to call on nil receiver (returns v1 defaults: indent 2, non-compact sequences, legacy quoting, no line wrapping).
 // V1 defaults maintain backward compatibility with go-yaml v3 / v4.0.0-rc.3 output.
 func (o *Options) DumperOptions() []yaml.Option {
 	opts := []yaml.Option{yaml.WithIndent(o.EffectiveIndent())}
+	// go-yaml v4's dumper wraps at 80 columns by default. v3 and v4.0.0-rc.3
+	// left plain scalars on one line (emitter best_width -1). Unlimited width
+	// restores that. A --line-width flag is a separate change (#139).
+	opts = append(opts, yaml.WithLineWidth(-1))
 
 	// CompactSeqIndent: default false (non-compact, v3 style) for v1 backward compatibility
 	compactSeq := false
