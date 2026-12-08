@@ -150,6 +150,113 @@ config:
 	}
 }
 
+func TestParseYAMLFile_ConvertBooleans_KeysAndYN(t *testing.T) {
+	const src = `on:
+  push: {}
+yes: kept
+enabled: on
+disabled: off
+active: yes
+inactive: no
+letter_y: y
+letter_n: n
+`
+	tests := []struct {
+		name    string
+		convert bool
+	}{
+		{name: "without flag", convert: false},
+		{name: "with flag", convert: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tmpDir := createTestDir(t, map[string]string{"config.yml": src}, nil)
+			absDir, err := filepath.Abs(tmpDir)
+			assertNoError(t, err)
+
+			tree, err := NewTree(tmpDir)
+			assertNoError(t, err)
+			configNode := findNodeByName(t, tree, "config.yml")
+			if configNode == nil {
+				t.Fatal("Could not find config.yml node")
+			}
+
+			result, err := configNode.parseYAMLFile(&Options{
+				Chroot:          absDir,
+				ConvertBooleans: tt.convert,
+			})
+			assertNoError(t, err)
+			if result == nil || result.Kind != yaml.MappingNode {
+				t.Fatalf("expected mapping, got %#v", result)
+			}
+
+			keys := map[string]*yaml.Node{}
+			for i := 0; i+1 < len(result.Content); i += 2 {
+				key := result.Content[i]
+				if key.ShortTag() == "!!bool" {
+					t.Errorf("mapping key %q was converted to a boolean", key.Value)
+				}
+				keys[key.Value] = result.Content[i+1]
+			}
+			for _, want := range []string{"on", "yes", "enabled", "disabled", "active", "inactive", "letter_y", "letter_n"} {
+				if _, ok := keys[want]; !ok {
+					t.Errorf("missing key %q", want)
+				}
+			}
+
+			onVal := keys["on"]
+			if onVal == nil || onVal.Kind != yaml.MappingNode {
+				t.Fatalf("key on should stay a mapping, got %#v", onVal)
+			}
+			if keys["yes"] == nil || keys["yes"].Value != "kept" {
+				t.Fatalf("key yes = %#v, want scalar %q", keys["yes"], "kept")
+			}
+
+			// Both keys survive together: converting them would collapse yes and on onto true.
+			var decoded map[string]interface{}
+			if err := result.Load(&decoded); err != nil {
+				t.Fatalf("keys yes and on should not collide: %v", err)
+			}
+			if _, ok := decoded["on"]; !ok {
+				t.Error("decoded map missing key on")
+			}
+			if _, ok := decoded["yes"]; !ok {
+				t.Error("decoded map missing key yes")
+			}
+
+			assertScalar := func(name, value string, wantBool bool) {
+				t.Helper()
+				n := keys[name]
+				if n == nil {
+					t.Fatalf("missing %s", name)
+				}
+				if n.Value != value {
+					t.Errorf("%s = %q, want %q", name, n.Value, value)
+				}
+				if gotBool := n.ShortTag() == "!!bool"; gotBool != wantBool {
+					t.Errorf("%s bool = %v, want %v (tag %s)", name, gotBool, wantBool, n.Tag)
+				}
+			}
+			if tt.convert {
+				assertScalar("enabled", "true", true)
+				assertScalar("disabled", "false", true)
+				assertScalar("active", "true", true)
+				assertScalar("inactive", "false", true)
+				assertScalar("letter_y", "true", true)
+				assertScalar("letter_n", "false", true)
+			} else {
+				assertScalar("enabled", "on", false)
+				assertScalar("disabled", "off", false)
+				assertScalar("active", "yes", false)
+				assertScalar("inactive", "no", false)
+				assertScalar("letter_y", "y", false)
+				assertScalar("letter_n", "n", false)
+			}
+		})
+	}
+}
+
 // --- Multi-document YAML file tests ---
 
 func TestParseYAMLFile_MultiDocument_Canonical(t *testing.T) {

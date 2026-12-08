@@ -193,31 +193,38 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 // strings to canonical boolean values. Quoted strings are left unchanged.
 // Per YAML 1.1 spec: https://yaml.org/type/bool.html
 func normalizeYAML11Booleans(n *yaml.Node) {
+	normalizeYAML11BooleanNode(n, false)
+}
+
+func normalizeYAML11BooleanNode(n *yaml.Node, isKey bool) {
 	if n == nil {
 		return
 	}
 
-	// Only normalize unquoted scalar nodes that aren't already booleans
-	if n.Kind == yaml.ScalarNode && n.Style == 0 {
-		// Skip if already tagged as boolean (YAML 1.2 true/false)
-		if n.ShortTag() == "!!bool" {
-			return
+	if n.Kind == yaml.ScalarNode {
+		// Only normalize unquoted scalar nodes that aren't already booleans.
+		if !isKey && n.Style == 0 && n.ShortTag() != "!!bool" {
+			switch n.Value {
+			case "y", "Y", "yes", "Yes", "YES", "on", "On", "ON":
+				n.Value = "true"
+				n.Tag = "!!bool"
+			case "n", "N", "no", "No", "NO", "off", "Off", "OFF":
+				n.Value = "false"
+				n.Tag = "!!bool"
+			}
 		}
-
-		// Convert YAML 1.1 boolean values to canonical form
-		switch n.Value {
-		case "y", "Y", "yes", "Yes", "YES", "on", "On", "ON":
-			n.Value = "true"
-			n.Tag = "!!bool"
-		case "n", "N", "no", "No", "NO", "off", "Off", "OFF":
-			n.Value = "false"
-			n.Tag = "!!bool"
-		}
+		return
 	}
 
-	// Recurse into children
+	if n.Kind == yaml.MappingNode {
+		for i, child := range n.Content {
+			normalizeYAML11BooleanNode(child, i%2 == 0)
+		}
+		return
+	}
+
 	for _, child := range n.Content {
-		normalizeYAML11Booleans(child)
+		normalizeYAML11BooleanNode(child, false)
 	}
 }
 
