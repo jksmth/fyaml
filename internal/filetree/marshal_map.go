@@ -89,9 +89,10 @@ func (n *Node) marshalLeafMap(opts *Options) (interface{}, error) {
 		return nil, nil
 	}
 
-	// Decode to interface{} (loses comments and key order)
-	var content interface{}
-	if err := node.Load(&content); err != nil {
+	// Decode to interface{} (loses comments and key order).
+	// !!binary scalars are not decoded, so the tag and base64 text survive.
+	content, err := DecodePreservingBinary(node)
+	if err != nil {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
 

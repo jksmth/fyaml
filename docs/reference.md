@@ -72,7 +72,7 @@ fyaml [global flags] [DIR] [flags]
 - `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
 - `--indent int` - Number of spaces for indentation. Valid range: 2-9 (default: `2`)
-- `--compact-sequences` - Use compact sequence style (`- `) instead of full block (`  - `). Default: false (full block, v3 compatible)
+- `--compact-sequences` - Use compact sequence style (`-`) instead of full block (`-`). Default: false (full block, v3 compatible)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
 - `-o, --output string` - Write output to file, or `-` for stdin when used with `--check` (default: stdout)
@@ -645,6 +645,7 @@ fyaml config/ -f yaml
 
 - `yaml` - Outputs YAML format (default)
 - `json` - Outputs JSON format with 2-space indentation
+- `!!binary` values are JSON strings of the original base64 text (whitespace removed). See [Binary Data](usage/output-format.md#binary-data)
 - Empty output behavior differs by format (see below)
 
 **Examples:**

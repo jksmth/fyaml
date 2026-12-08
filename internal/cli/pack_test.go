@@ -216,6 +216,11 @@ func TestPack_Golden_Canonical(t *testing.T) {
 			dir:      "../../testdata/composed-anchors/input",
 			expected: "../../testdata/composed-anchors/expected-canonical.yml",
 		},
+		{
+			name:     "binary",
+			dir:      "../../testdata/binary/input",
+			expected: "../../testdata/binary/expected-canonical.yml",
+		},
 	}
 
 	for _, tt := range tests {
@@ -295,6 +300,11 @@ func TestPack_Golden_Preserve(t *testing.T) {
 			name:     "composed-anchors",
 			dir:      "../../testdata/composed-anchors/input",
 			expected: "../../testdata/composed-anchors/expected-preserve.yml",
+		},
+		{
+			name:     "binary",
+			dir:      "../../testdata/binary/input",
+			expected: "../../testdata/binary/expected-preserve.yml",
 		},
 	}
 

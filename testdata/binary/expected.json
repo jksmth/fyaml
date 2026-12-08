@@ -1,0 +1,16 @@
+{
+  "123": "gIGC",
+  "count": 2,
+  "enabled": true,
+  "items": [
+    "aGVsbG8=",
+    "gIGC"
+  ],
+  "long": "gIGC",
+  "nested": {
+    "blob": "gIGC"
+  },
+  "raw": "gIGC",
+  "text": "aGVsbG8=",
+  "wrapped": "aGVsbG8="
+}
