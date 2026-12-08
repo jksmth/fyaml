@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.8](https://github.com/jksmth/fyaml/compare/v1.17.7...v1.17.8) (2026-12-08)
+
+
+### Bug Fixes
+
+* **output:** keep !!binary values intact in canonical YAML and JSON ([#157](https://github.com/jksmth/fyaml/issues/157)) ([26f119b](https://github.com/jksmth/fyaml/commit/26f119bd96d7c05a1c567e1175762b4d17beffbc))
+
 ## [1.17.7](https://github.com/jksmth/fyaml/compare/v1.17.6...v1.17.7) (2026-12-08)
 
 
