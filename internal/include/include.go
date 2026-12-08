@@ -65,18 +65,27 @@ func resolvePath(path string, baseDir string, chroot string) (absChroot string, 
 		}
 	}
 
-	// Convert to relative path within chroot
+	// Convert to relative path within chroot. filepath.Rel returns a cleaned path.
 	relPath, err = filepath.Rel(absChroot, absIncludePath)
 	if err != nil {
 		return "", "", fmt.Errorf("could not determine relative path for %s: %w", path, err)
 	}
 
-	// Check if the path escapes the chroot boundary
-	if strings.HasPrefix(relPath, "..") {
+	// ".." escapes only as a whole path element. A name that merely starts with
+	// those characters ("..hidden.yml", "...yml") is still inside the chroot.
+	if relPathEscapesChroot(relPath) {
 		return "", "", fmt.Errorf("include path %s escapes chroot boundary %s", path, chroot)
 	}
 
 	return absChroot, relPath, nil
+}
+
+// relPathEscapesChroot reports whether a cleaned relative path leaves the chroot.
+// The path escapes only when it is ".." itself or begins with ".." and a separator.
+// filepath.Clean and filepath.Rel leave ".." only in those positions, so a later
+// ".." element has already been collapsed before this check runs.
+func relPathEscapesChroot(relPath string) bool {
+	return relPath == ".." || strings.HasPrefix(relPath, ".."+string(filepath.Separator))
 }
 
 // LoadFileText reads a file and returns its contents as a string.
