@@ -81,8 +81,7 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
 
-	// Parse exactly as before. A %YAML version go-yaml rejects is blanked and
-	// the parse is retried; every other file is parsed once.
+	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
 	var documents []*yaml.Node
 	err = yamldirective.Accept(buf, n.FullPath, opts.log(), func(data []byte) error {
 		documents = documents[:0]
@@ -109,10 +108,6 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		}
 	})
 	if err != nil {
-		var ver *yamldirective.VersionError
-		if errors.As(err, &ver) {
-			return nil, err
-		}
 		return nil, formatYAMLError(err, n.FullPath)
 	}
 	return documents, nil
@@ -153,7 +148,7 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		if opts.EnableAnchors {
 			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
 		}
-		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, opts.log(), loadOpts...); err != nil {
+		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, loadOpts...); err != nil {
 			return nil, fmt.Errorf("failed to process includes in document %d of %s: %w", i+1, n.FullPath, err)
 		}
 		if len(doc.Content) == 0 {

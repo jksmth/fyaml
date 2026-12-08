@@ -1036,34 +1036,20 @@ func TestPack_YAML12Directive_Shapes(t *testing.T) {
 	})
 }
 
-func TestPack_YAML13WarnsOnce(t *testing.T) {
-	body := "%YAML 1.3\n---\nname: svc\nport: 80\n"
-	for _, anchors := range []bool{false, true} {
-		name := "plain"
-		if anchors {
-			name = "anchors"
-		}
-		t.Run(name, func(t *testing.T) {
-			dir := createTestDir(t, map[string]string{"svc.yml": body})
-			var buf bytes.Buffer
-			opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-			opts.EnableAnchors = anchors
-			opts.Logger = NewLogger(&buf, true)
-			got, err := Pack(context.Background(), opts)
-			if err != nil {
-				t.Fatalf("Pack() error = %v", err)
-			}
-			if string(got) != yaml12Want {
-				t.Fatalf("output =\n%q", got)
-			}
-			log := buf.String()
-			if strings.Count(log, "fyaml parses it as YAML 1.2") != 1 || !strings.Contains(log, "declares %YAML 1.3") || !strings.Contains(log, "svc.yml") {
-				t.Fatalf("log = %s", log)
-			}
-			if !strings.Contains(log, "[WARN]") {
-				t.Fatalf("missing warning prefix: %s", log)
-			}
-		})
+func TestPack_YAML13PacksQuietly(t *testing.T) {
+	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.3\n---\nname: svc\nport: 80\n"})
+	var buf bytes.Buffer
+	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts.Logger = NewLogger(&buf, false)
+	got, err := Pack(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("Pack() error = %v", err)
+	}
+	if string(got) != yaml12Want {
+		t.Fatalf("output =\n%q", got)
+	}
+	if buf.Len() != 0 {
+		t.Fatalf("log = %s", buf.String())
 	}
 }
 
@@ -1097,7 +1083,7 @@ func TestPack_YAML20Error(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 	msg := err.Error()
-	if !strings.Contains(msg, "svc.yml") || !strings.Contains(msg, "unsupported %YAML 2.0") || strings.Contains(msg, "incompatible YAML document") {
+	if !strings.Contains(msg, "svc.yml") || !strings.Contains(msg, "incompatible YAML document") {
 		t.Fatalf("error = %s", msg)
 	}
 }
@@ -1132,24 +1118,18 @@ func TestPack_YAML12AnchorIndex(t *testing.T) {
 	}
 }
 
-func TestPack_YAML13IncludedFileWarns(t *testing.T) {
+func TestPack_YAML13IncludedFilePacks(t *testing.T) {
 	root := createTestDir(t, map[string]string{
 		"pack/svc.yml": "name: svc\nextra: !include ../piece.yml\n",
 		"piece.yml":    "%YAML 1.3\n---\nport: 80\n",
 	})
-	var buf bytes.Buffer
 	opts := testOpts(filepath.Join(root, "pack"), FormatYAML, true, false, ModeCanonical, MergeShallow)
 	opts.Chroot = root
-	opts.Logger = NewLogger(&buf, false)
 	got, err := Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
 	if !strings.Contains(string(got), "port: 80") {
 		t.Fatalf("output = %s", got)
-	}
-	log := buf.String()
-	if strings.Count(log, "declares %YAML 1.3") != 1 || !strings.Contains(log, "piece.yml") {
-		t.Fatalf("log = %s", log)
 	}
 }

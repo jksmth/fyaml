@@ -246,10 +246,6 @@ func marshalToFormat(data interface{}, format Format, styleOpts *filetree.Option
 // validateYAML attempts to decode the YAML to check if it's valid.
 // Returns an error if the YAML is invalid, nil if valid.
 // If validation fails and the logger is verbose, logs the invalid YAML to stderr.
-//
-// The bytes are fyaml's own dump, which does not carry a user %YAML directive,
-// so this path does not rewrite directives. --check compares bytes and does
-// not parse.
 func validateYAML(yamlBytes []byte, log Logger) error {
 	if len(yamlBytes) == 0 {
 		return nil // Empty YAML is valid

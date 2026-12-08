@@ -447,7 +447,7 @@ func TestParseYAMLFile_UnsupportedYAMLVersion(t *testing.T) {
 	}
 
 	_, err = node.parseYAMLFile(&Options{Chroot: absDir})
-	if err == nil || !strings.Contains(err.Error(), "svc.yml") || !strings.Contains(err.Error(), "unsupported %YAML 2.0") {
+	if err == nil || !strings.Contains(err.Error(), "svc.yml") || !strings.Contains(err.Error(), "incompatible YAML document") {
 		t.Fatalf("error = %v", err)
 	}
 }

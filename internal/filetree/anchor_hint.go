@@ -6,7 +6,6 @@ import (
 	"io"
 	"sync"
 
-	"github.com/jksmth/fyaml/internal/logger"
 	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
@@ -143,9 +142,7 @@ func (c *permissiveCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 
 // newAnchorIndexLoader parses one file while indexing anchor names.
 // Tests replace it to cover a loader that fails to start.
-// log may be nil. The index is a second parse of files the pack also reads,
-// so the caller passes a no-op logger and the pack parse reports directives.
-var newAnchorIndexLoader = func(buf []byte, _ string, _ logger.Logger) (*yaml.Loader, error) {
+var newAnchorIndexLoader = func(buf []byte) (*yaml.Loader, error) {
 	return yaml.NewLoader(bytes.NewReader(buf), yaml.WithPlugin(permissiveAnchors{}))
 }
 
@@ -163,15 +160,12 @@ func indexAnchorNames(root *Node, opts *Options) map[string][]string {
 			continue
 		}
 		rel := f.packRelPath(opts)
-		// Nop: decodeYAMLDocuments already reports directives for this file.
-		// A rejected %YAML line is blanked and the file is parsed again so
-		// anchors in a 1.2 document are still indexed.
+		// A %YAML 1.x line is blanked and the file is parsed again. A later
+		// syntax error keeps anchors from documents already read.
 		var docs []yaml.Node
-		// A later syntax error stops the scan. Anchors from documents already
-		// read stay in the index, matching the previous one-pass loader.
-		_ = yamldirective.Accept(buf, rel, logger.Nop(), func(data []byte) error {
+		_ = yamldirective.Accept(buf, rel, nil, func(data []byte) error {
 			docs = docs[:0]
-			loader, err := newAnchorIndexLoader(data, rel, logger.Nop())
+			loader, err := newAnchorIndexLoader(data)
 			if err != nil {
 				return err
 			}

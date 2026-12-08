@@ -1588,7 +1588,7 @@ func TestLoadFileFragment_UnsupportedYAMLVersion(t *testing.T) {
 	}
 	writeIncludeFile(t, tmpDir, "piece.yml", "%YAML 2.0\n---\nport: 80\n")
 	_, err = loadFileFragment("piece.yml", tmpDir, absDir, nil)
-	if err == nil || !strings.Contains(err.Error(), "piece.yml") || !strings.Contains(err.Error(), "unsupported %YAML 2.0") {
+	if err == nil || !strings.Contains(err.Error(), "piece.yml") || !strings.Contains(err.Error(), "incompatible YAML document") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -1742,7 +1742,7 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Empty relBase uses chroot for cycle paths.
-		if err := ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, "", nil, plugin); err != nil {
+		if err := ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, "", plugin); err != nil {
 			t.Fatalf("ProcessIncludesInFileWithOptions() error = %v", err)
 		}
 		var decoded map[string]any
@@ -1799,7 +1799,7 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = callWithin(t, 2*time.Second, func() error {
-			return ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "a.yml"), tmpDir, absDir, absDir, nil, plugin)
+			return ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "a.yml"), tmpDir, absDir, absDir, plugin)
 		})
 		const want = "include cycle detected: a.yml -> b.yml -> a.yml"
 		if err == nil || err.Error() != want {
@@ -1817,14 +1817,14 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 		if err := yaml.Load(data, &node); err != nil {
 			t.Fatal(err)
 		}
-		err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "escape.yml"), tmpDir, absDir, absDir, nil, plugin)
+		err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "escape.yml"), tmpDir, absDir, absDir, plugin)
 		if err == nil || !strings.Contains(err.Error(), "escapes chroot boundary") {
 			t.Fatalf("error = %v, want escapes chroot boundary", err)
 		}
 	})
 
 	t.Run("nil node", func(t *testing.T) {
-		if err := ProcessIncludesInFileWithOptions(nil, "", tmpDir, absDir, "", nil, plugin); err != nil {
+		if err := ProcessIncludesInFileWithOptions(nil, "", tmpDir, absDir, "", plugin); err != nil {
 			t.Fatalf("nil node error = %v", err)
 		}
 	})

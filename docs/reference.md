@@ -364,7 +364,7 @@ fyaml config/ --enable-anchors -o output.yml
 - Collects anchors from all files and makes them available for cross-file references
 - Resolves cross-file alias references during parsing
 - With `--enable-includes`, aliases inside `!include` files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files
-- Supplies collected anchors to the parser through a go-yaml alias-data plugin. A comment, blank line, or `%YAML` directive before `---` keeps its place in the file, so document numbering and error line numbers stay aligned with the source. `%YAML 1.2` is accepted; a later 1.x minor version is parsed as 1.2 with a warning. See [YAML version directives](#yaml-version-directives)
+- Supplies collected anchors to the parser through a go-yaml alias-data plugin. A comment, blank line, or `%YAML` directive before `---` keeps its place in the file, so document numbering and error line numbers stay aligned with the source
 - Works with both alias references (`*alias`) and merge keys (`<<: *alias`)
 - Files that fail to parse won't contribute anchors to other files
 
@@ -984,13 +984,7 @@ fyaml config/ --format json
 
 ## YAML version directives
 
-A file is parsed as usual. When the parser rejects a `%YAML` directive, that source line is handled as follows. Each document after `...` may have its own directive. Text inside a scalar, a block scalar, or a comment is left as written.
-
-- `%YAML 1.1` is left as written.
-- `%YAML 1.2` is accepted. Parsing already follows YAML 1.2. With `-v`, a debug line on stderr names the file. The directive line becomes a blank line, so a later syntax error still reports the source line.
-- `%YAML 1.N` with a minor version above 2 (for example `%YAML 1.3`) is parsed as YAML 1.2. A warning is written to stderr and the exit code is unchanged: `[WARN] <file> declares %YAML 1.3; fyaml parses it as YAML 1.2`.
-- A major version other than 1 (for example `%YAML 2.0`) is an error. The message names the file and the version.
-- A duplicate `%YAML 1.1` is still an error.
+A `%YAML 1.x` directive is accepted and does not appear in the packed output. With `-v`, a debug line names the file and the version.
 
 ## Error Messages
 
