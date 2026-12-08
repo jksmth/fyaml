@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.6](https://github.com/jksmth/fyaml/compare/v1.17.5...v1.17.6) (2026-12-08)
+
+
+### Bug Fixes
+
+* **include:** resolve cross-file anchors inside included files ([#153](https://github.com/jksmth/fyaml/issues/153)) ([d8d182d](https://github.com/jksmth/fyaml/commit/d8d182d01fec8a8570076b4d32253737129ed592))
+
 ## [1.17.5](https://github.com/jksmth/fyaml/compare/v1.17.4...v1.17.5) (2026-12-08)
 
 
