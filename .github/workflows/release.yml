@@ -29,19 +29,27 @@ jobs:
         with:
           fetch-depth: 0
 
-      # main and release-1.x need different versioning, so each branch has
-      # its own config and manifest. release-type is omitted: setting it makes
-      # release-please-action v5 ignore these files.
+      # main uses the simple Go releaser, the same inputs as before.
+      # release-1.x uses a manifest with always-bump-patch so a cherry-picked
+      # feat or breaking change stays a 1.18.x patch. Setting release-type
+      # makes release-please-action v5 ignore the config files, so it is set
+      # only on main.
       - name: Select release-please config
         id: rp-config
         run: |
           set -euo pipefail
           if [[ "${GITHUB_REF_NAME}" == "release-1.x" ]]; then
-            echo "config-file=release-please-config-1.x.json" >> "${GITHUB_OUTPUT}"
-            echo "manifest-file=.release-please-manifest-1.x.json" >> "${GITHUB_OUTPUT}"
+            {
+              echo "release-type="
+              echo "config-file=release-please-config-1.x.json"
+              echo "manifest-file=.release-please-manifest-1.x.json"
+            } >> "${GITHUB_OUTPUT}"
           else
-            echo "config-file=release-please-config.json" >> "${GITHUB_OUTPUT}"
-            echo "manifest-file=.release-please-manifest.json" >> "${GITHUB_OUTPUT}"
+            {
+              echo "release-type=go"
+              echo "config-file="
+              echo "manifest-file="
+            } >> "${GITHUB_OUTPUT}"
           fi
 
       - id: rp
@@ -49,6 +57,7 @@ jobs:
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           target-branch: ${{ github.ref_name }}
+          release-type: ${{ steps.rp-config.outputs.release-type }}
           config-file: ${{ steps.rp-config.outputs.config-file }}
           manifest-file: ${{ steps.rp-config.outputs.manifest-file }}
 
@@ -79,7 +88,7 @@ jobs:
 
           echo "PR title: ${PR_TITLE}"
 
-          # Keep the prerelease suffix so 2.0.0-alpha.N is not treated as 2.0.0.
+          # Keep the prerelease suffix so 2.0.0-rc.1 is not treated as 2.0.0.
           # Titles look like "chore(main): release X.Y.Z" or "chore(release-1.x): release X.Y.Z".
           NEW_VERSION=$(echo "${PR_TITLE}" | grep -oP 'release \K[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' || true)
           if [[ -z "${NEW_VERSION}" ]]; then
@@ -201,7 +210,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           COSIGN_EXPERIMENTAL: 1
-          # Read by .goreleaser.yaml. Prereleases are detected there via .Prerelease.
+          # release-1.x publishes the fyaml@1 cask and Docker tag 1, and does
+          # not move latest. A prerelease tag skips brew and the floating tags.
           FYAML_MAINTENANCE: ${{ github.ref_name == 'release-1.x' && 'true' || 'false' }}
 
       - name: Attest build provenance for checksums

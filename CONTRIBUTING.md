@@ -98,14 +98,16 @@ This will run formatting checks, linting, and other validations before each comm
 
 ## Release branches
 
-`main` is v2 development. `release-1.x` is the v1.18 maintenance branch: it only takes cherry-picked critical fixes and releases `v1.18.x` patches.
+`main` uses normal versioning. The next breaking change is a `2.0.0` release pull request, and a maintainer merges it by hand. `release-1.x` is the v1 maintenance branch: it only takes cherry-picked critical fixes and releases `v1.18.x` patches.
 
 1. Fix on `main` first and merge that pull request.
 2. Cherry-pick that pull request onto `release-1.x`.
 3. release-please opens the 1.x release pull request against `release-1.x`.
 4. Merge the release pull request. That tags `v1.18.x`.
 
-Cherry-pick the fix, not the v2 changelog or manifest updates from `main`.
+Cherry-pick the fix, not the changelog or manifest updates from `main`.
+
+A `v1.18.x` release is published to GitHub, Docker, and Homebrew, and it does not replace `latest`. Docker gets the version tags plus `1` and `1-alpine`. Homebrew gets a `fyaml@1` cask in `jksmth/homebrew-tap` and does not change the `fyaml` cask. Stable releases from `main` keep updating the `fyaml` cask and the Docker `latest` tags.
 
 ## Project Philosophy
 

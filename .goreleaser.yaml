@@ -77,13 +77,14 @@ dockers_v2:
   - id: scratch
     images:
       - "ghcr.io/jksmth/fyaml"
-    # Floating tag only for a stable release from main.
-    # FYAML_MAINTENANCE=true (release-1.x) and any prerelease (.Prerelease,
-    # the tag's semver prerelease, for example alpha.1) keep the version tag
+    # Version tags always. latest only for a stable release from main.
+    # release-1.x also moves the floating major tag 1, never latest.
+    # A prerelease (.Prerelease set, for example rc.1) keeps the version tag
     # only. An empty result is omitted.
     tags:
       - "{{ .Version }}"
       - '{{ if and (not .Prerelease) (ne (index .Env "FYAML_MAINTENANCE") "true") }}latest{{ end }}'
+      - '{{ if and (not .Prerelease) (eq (index .Env "FYAML_MAINTENANCE") "true") }}1{{ end }}'
     platforms:
       - linux/amd64
       - linux/arm64
@@ -95,6 +96,7 @@ dockers_v2:
     tags:
       - "{{ .Version }}-alpine"
       - '{{ if and (not .Prerelease) (ne (index .Env "FYAML_MAINTENANCE") "true") }}latest-alpine{{ end }}'
+      - '{{ if and (not .Prerelease) (eq (index .Env "FYAML_MAINTENANCE") "true") }}1-alpine{{ end }}'
     platforms:
       - linux/amd64
       - linux/arm64
@@ -109,6 +111,8 @@ docker_signs:
       - "${artifact}"
 
 homebrew_casks:
+  # Stable releases from main update Casks/fyaml.rb. release-1.x and
+  # prereleases leave that cask alone.
   - name: fyaml
     repository:
       owner: jksmth
@@ -116,9 +120,33 @@ homebrew_casks:
       git:
         url: "git@github.com:jksmth/homebrew-tap.git"
         private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
-    # Upload only when the tap key is set and this is a stable release from main.
-    # Maintenance builds and prereleases set skip_upload.
     skip_upload: '{{ if and (index .Env "HOMEBREW_TAP_DEPLOY_KEY") (ne (index .Env "FYAML_MAINTENANCE") "true") (not .Prerelease) }}false{{ else }}true{{ end }}'
+    homepage: "https://github.com/jksmth/fyaml"
+    description: "Compile directory-structured YAML/JSON files into a single document"
+    license: MIT
+    directory: Casks
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fyaml"]
+          end
+  # release-1.x publishes Casks/fyaml@1.rb to the same tap. The token matches
+  # Homebrew's versioned-cask convention, and it conflicts with fyaml because
+  # both install the fyaml binary. main and prereleases do not upload it.
+  # binaries stays fyaml: the cask name is not the installed command name.
+  - name: fyaml@1
+    binaries:
+      - fyaml
+    conflicts:
+      - cask: fyaml
+    repository:
+      owner: jksmth
+      name: homebrew-tap
+      git:
+        url: "git@github.com:jksmth/homebrew-tap.git"
+        private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
+    skip_upload: '{{ if and (index .Env "HOMEBREW_TAP_DEPLOY_KEY") (eq (index .Env "FYAML_MAINTENANCE") "true") (not .Prerelease) }}false{{ else }}true{{ end }}'
     homepage: "https://github.com/jksmth/fyaml"
     description: "Compile directory-structured YAML/JSON files into a single document"
     license: MIT
