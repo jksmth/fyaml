@@ -140,7 +140,7 @@ entity:
 
 **What Gets Converted:**
 
-The flag converts unquoted values to booleans. `y`, `Y`, `n`, and `N` are not converted. Case variants of `yes`/`no`/`on`/`off` (`Yes`, `ON`, `Off`, and so on) are converted the same way as the lowercase forms.
+The flag converts unquoted values to booleans:
 
 | Input          | Output (with `--convert-booleans`) |
 | -------------- | ---------------------------------- |
@@ -148,6 +148,8 @@ The flag converts unquoted values to booleans. `y`, `Y`, `n`, and `N` are not co
 | `enabled: off` | `enabled: false`                   |
 | `enabled: yes` | `enabled: true`                    |
 | `enabled: no`  | `enabled: false`                   |
+| `enabled: y`   | `enabled: true`                    |
+| `enabled: n`   | `enabled: false`                   |
 
 **Important:** Quoted values are preserved as strings. If you want a value to remain a string, quote it:
 

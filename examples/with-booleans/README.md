@@ -67,8 +67,8 @@ The `--convert-booleans` flag converts the following values:
 | `off`, `Off`, `OFF` | `false` |
 | `yes`, `Yes`, `YES` | `true`  |
 | `no`, `No`, `NO`    | `false` |
-
-`y`/`Y`/`n`/`N` are not converted.
+| `y`, `Y`            | `true`  |
+| `n`, `N`            | `false` |
 
 **Note:** Quoted strings (e.g., `"on"`, `'yes'`) are preserved as strings and not converted.
 
@@ -105,3 +105,4 @@ config:
 
 - This flag is useful when working with legacy YAML files that use YAML 1.1 boolean syntax
 - Quoted values are intentionally preserved as strings to allow explicit string values when needed
+- The conversion only applies to scalar values, not to keys or other YAML structures

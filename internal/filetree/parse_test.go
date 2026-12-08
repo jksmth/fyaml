@@ -37,10 +37,10 @@ func TestNormalizeYAML11Booleans(t *testing.T) {
 		{"unquoted off", "value: off", "false", true},
 		{"unquoted yes", "value: yes", "true", true},
 		{"unquoted no", "value: no", "false", true},
-		{"unquoted y", "value: y", "y", false},
-		{"unquoted n", "value: n", "n", false},
-		{"unquoted Y", "value: Y", "Y", false},
-		{"unquoted N", "value: N", "N", false},
+		{"unquoted y", "value: y", "true", true},
+		{"unquoted n", "value: n", "false", true},
+		{"unquoted Y", "value: Y", "true", true},
+		{"unquoted N", "value: N", "false", true},
 		{"unquoted Yes", "value: Yes", "true", true},
 		{"unquoted No", "value: No", "false", true},
 		{"unquoted ON", "value: ON", "true", true},
@@ -243,14 +243,16 @@ letter_n: n
 				assertScalar("disabled", "false", true)
 				assertScalar("active", "true", true)
 				assertScalar("inactive", "false", true)
+				assertScalar("letter_y", "true", true)
+				assertScalar("letter_n", "false", true)
 			} else {
 				assertScalar("enabled", "on", false)
 				assertScalar("disabled", "off", false)
 				assertScalar("active", "yes", false)
 				assertScalar("inactive", "no", false)
+				assertScalar("letter_y", "y", false)
+				assertScalar("letter_n", "n", false)
 			}
-			assertScalar("letter_y", "y", false)
-			assertScalar("letter_n", "n", false)
 		})
 	}
 }

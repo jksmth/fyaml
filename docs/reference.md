@@ -255,8 +255,7 @@ If your YAML files use `on`/`off` or `yes`/`no` for boolean values, they'll be t
 
 **Behavior:**
 
-- Unquoted values (`on`, `off`, `yes`, `no`, and their case variants) are converted to `true`/`false`
-- `y`, `Y`, `n`, and `N` are left as strings
+- Unquoted values (`on`, `off`, `yes`, `no`, `y`, `n`, etc.) are converted to `true`/`false`
 - Quoted strings (`"on"`, `'yes'`) are preserved as strings
 - Non-boolean strings are unchanged
 
@@ -268,6 +267,8 @@ If your YAML files use `on`/`off` or `yes`/`no` for boolean values, they'll be t
 | `off`, `Off`, `OFF` | `false` |
 | `yes`, `Yes`, `YES` | `true`  |
 | `no`, `No`, `NO`    | `false` |
+| `y`, `Y`            | `true`  |
+| `n`, `N`            | `false` |
 
 **Examples:**
 

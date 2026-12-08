@@ -191,7 +191,7 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 
 // normalizeYAML11Booleans recursively converts unquoted YAML 1.1 boolean
 // strings to canonical boolean values. Quoted strings are left unchanged.
-// y/Y/n/N are intentionally not converted (SnakeYAML / CircleCI compatibility).
+// Per YAML 1.1 spec: https://yaml.org/type/bool.html
 func normalizeYAML11Booleans(n *yaml.Node) {
 	normalizeYAML11BooleanNode(n, false)
 }
@@ -205,10 +205,10 @@ func normalizeYAML11BooleanNode(n *yaml.Node, isKey bool) {
 		// Only normalize unquoted scalar nodes that aren't already booleans.
 		if !isKey && n.Style == 0 && n.ShortTag() != "!!bool" {
 			switch n.Value {
-			case "yes", "Yes", "YES", "on", "On", "ON":
+			case "y", "Y", "yes", "Yes", "YES", "on", "On", "ON":
 				n.Value = "true"
 				n.Tag = "!!bool"
-			case "no", "No", "NO", "off", "Off", "OFF":
+			case "n", "N", "no", "No", "NO", "off", "Off", "OFF":
 				n.Value = "false"
 				n.Tag = "!!bool"
 			}
