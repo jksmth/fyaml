@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.4](https://github.com/jksmth/fyaml/compare/v1.17.3...v1.17.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **filetree:** don't follow file symlinks outside the pack directory ([#148](https://github.com/jksmth/fyaml/issues/148)) ([44e1dfa](https://github.com/jksmth/fyaml/commit/44e1dface8d2bbc4b7213ae205975c1d2f100007))
+
 ## [1.17.3](https://github.com/jksmth/fyaml/compare/v1.17.2...v1.17.3) (2026-12-08)
 
 
