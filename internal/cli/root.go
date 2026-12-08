@@ -30,6 +30,7 @@ var (
 	enableAnchors          bool
 	followExternalSymlinks bool
 	indent                 int
+	lineWidth              int
 	mode                   string
 	mergeStrategy          string
 	chroot                 string
@@ -116,6 +117,7 @@ Examples:
 			EnableAnchors:          enableAnchors,
 			FollowExternalSymlinks: followExternalSymlinks,
 			Indent:                 indent,
+			LineWidth:              lineWidth,
 			QuotePreference:        parsedQuote,
 			Chroot:                 chroot,
 			Logger:                 log,
@@ -179,6 +181,8 @@ func init() {
 		"Pack file symlinks that resolve outside the pack directory (tree files only; does not affect !include)")
 	rootCmd.PersistentFlags().IntVar(&indent, "indent", 2,
 		"Number of spaces for indentation (YAML 2-9, JSON 1+)")
+	rootCmd.PersistentFlags().IntVar(&lineWidth, "line-width", 0,
+		"Wrap long plain YAML scalars at N columns. 0 (default) or a negative value disables wrapping")
 	rootCmd.PersistentFlags().StringVarP(&mode, "mode", "m", "canonical",
 		"Output mode: 'canonical' (sorted keys, no comments) or 'preserve' (authored order and comments)")
 	rootCmd.PersistentFlags().StringVar(&mergeStrategy, "merge", "shallow",

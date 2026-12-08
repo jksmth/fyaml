@@ -30,6 +30,7 @@ import (
 //   - Mode defaults to ModeCanonical
 //   - MergeStrategy defaults to MergeShallow
 //   - Indent defaults to 2
+//   - LineWidth defaults to 0 (no wrapping; a negative value also disables wrapping)
 //   - Logger defaults to a no-op logger if nil
 //   - FollowExternalSymlinks defaults to false (outside file symlinks fail the pack)
 //
@@ -141,6 +142,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		Indent:                 opts.Indent,
 		CompactSeqIndent:       opts.CompactSeqIndent,
 		QuotePreference:        opts.QuotePreference,
+		LineWidth:              opts.LineWidth,
 		Logger:                 log,
 	}
 
@@ -195,7 +197,8 @@ func handleEmptyOutput(dir string, format Format, log Logger) ([]byte, error) {
 
 // marshalToFormat marshals data to the specified format.
 // data can be *yaml.Node (preserve mode) or interface{} (canonical mode).
-// styleOpts provides indent, compactSeqIndent, quotePreference; only indent applies to JSON.
+// styleOpts provides indent, compactSeqIndent, quotePreference, and lineWidth.
+// Only indent applies to JSON. Line width, quoting, and sequence style are YAML-only.
 func marshalToFormat(data interface{}, format Format, styleOpts *filetree.Options) ([]byte, error) {
 	switch format {
 	case FormatJSON:

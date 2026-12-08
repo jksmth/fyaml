@@ -54,6 +54,7 @@ type Options struct {
 	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
 	CompactSeqIndent *bool  // nil = non-compact (v3-style "  - ", false). true = compact "- "
 	QuotePreference  string // "" = legacy (default). "single", "double", or "legacy"
+	LineWidth        int    // 0 or negative: no wrapping. >0: wrap plain scalars at N columns
 
 	// Logging
 	Logger logger.Logger // Logger for verbose output (nil-safe: defaults to Nop())
@@ -82,9 +83,15 @@ func (o *Options) EffectiveIndent() int {
 func (o *Options) DumperOptions() []yaml.Option {
 	opts := []yaml.Option{yaml.WithIndent(o.EffectiveIndent())}
 	// go-yaml v4's dumper wraps at 80 columns by default. v3 and v4.0.0-rc.3
-	// left plain scalars on one line (emitter best_width -1). Unlimited width
-	// restores that. A --line-width flag is a separate change (#139).
-	opts = append(opts, yaml.WithLineWidth(-1))
+	// left plain scalars on one line (emitter best_width -1). 0 and negative
+	// widths mean no wrapping. The emitter treats a non-negative width of at
+	// most twice the indent, including 0, as 80, so unlimited width is -1.
+	// A positive LineWidth is passed through as WithLineWidth(N).
+	width := -1
+	if o != nil && o.LineWidth > 0 {
+		width = o.LineWidth
+	}
+	opts = append(opts, yaml.WithLineWidth(width))
 
 	// CompactSeqIndent: default false (non-compact, v3 style) for v1 backward compatibility
 	compactSeq := false

@@ -71,6 +71,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		Indent:                 opts.Indent,
 		CompactSeqIndent:       opts.CompactSeqIndent,
 		QuotePreference:        opts.QuotePreference,
+		LineWidth:              opts.LineWidth,
 	}
 
 	// Track which files have been successfully parsed

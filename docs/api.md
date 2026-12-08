@@ -255,6 +255,7 @@ type PackOptions struct {
     Indent                 int           // Indentation spaces (default: 2)
     CompactSeqIndent       *bool         // Sequence indentation style (default: non-compact/full block)
     QuotePreference        string        // String quoting preference (default: legacy)
+    LineWidth              int           // YAML wrap width; 0 (default) or negative means no wrapping
     Logger                 Logger        // Optional logger (default: no-op)
 }
 ```
@@ -273,6 +274,7 @@ type PackOptions struct {
 - **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, go-yaml v4 requires 2-9; values outside that range produce an error from the library. For JSON, must be at least 1.
 - **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = default v3-compatible full block (`-`). `true` = compact v4 style (`-`). `false` = full block. Only affects YAML output.
 - **QuotePreference** - Controls string quoting in YAML output. `""` = default legacy (v3-compatible mixed quoting). `"single"` = single quotes. `"double"` = double quotes. `"legacy"` = mixed quoting. Only affects YAML output.
+- **LineWidth** - Preferred column width for wrapping long plain scalars in YAML output. `0` (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as `WithLineWidth`. JSON output ignores this field, the same way `QuotePreference` and `CompactSeqIndent` only affect YAML. Matches the `--line-width` CLI flag, which also defaults to `0`.
 - **Logger** - Optional logger for verbose output. If nil, no logging is performed.
 
 **Example:**
@@ -673,6 +675,7 @@ When options are not specified, `Pack()` applies sensible defaults:
 - **Mode** - `ModeCanonical`
 - **MergeStrategy** - `MergeShallow`
 - **Indent** - `2`
+- **LineWidth** - `0` (no wrapping; a negative value also disables wrapping)
 - **Logger** - No-op logger (no output)
 
 **Example:**

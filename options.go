@@ -82,6 +82,12 @@ type PackOptions struct {
 	// "" = legacy (default, v3-compatible). "single" = QuoteSingle. "double" = QuoteDouble.
 	QuotePreference string
 
+	// LineWidth is the preferred column width for wrapping long plain scalars
+	// in YAML output. 0 (the default) and any negative value disable wrapping.
+	// A positive value is passed to go-yaml v4 as WithLineWidth. JSON output
+	// ignores this field.
+	LineWidth int
+
 	// Chroot is the security/confinement boundary (like chroot).
 	// If empty, defaults to Dir (current behavior).
 	// If set, allows includes and other operations from outside Dir but within Chroot.

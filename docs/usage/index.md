@@ -57,7 +57,7 @@ entities:
 ## Next Steps
 
 - **[Basic Usage](basic-usage.md)** - Learn more about packing directories and output options
-- **[Output Format](output-format.md)** - Output YAML or JSON, customize indentation
+- **[Output Format](output-format.md)** - Output YAML or JSON, customize indentation and line width
 - **[Output Modes](output-modes.md)** - Choose between canonical (sorted) or preserve (authored order)
 - **[Directory Structure](directory-structure.md)** - Understand how files map to YAML structure
 - **[Common Patterns](common-patterns.md)** - Verify output, combine with other tools

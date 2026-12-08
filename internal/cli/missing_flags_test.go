@@ -218,6 +218,7 @@ func resetPackFlags(t *testing.T) {
 	set("merge", "shallow")
 	set("chroot", "")
 	set("indent", "2")
+	set("line-width", "0")
 	set("quote", "")
 	set("compact-sequences", "false")
 	set("follow-external-symlinks", "false")
@@ -245,6 +246,7 @@ func restorePackFlags(t *testing.T) {
 	origChroot := chroot
 	origQuote := quote
 	origIndent := indent
+	origLineWidth := lineWidth
 	origSilenceUsage := rootCmd.SilenceUsage
 	origSilenceErrors := rootCmd.SilenceErrors
 	t.Cleanup(func() {
@@ -263,6 +265,7 @@ func restorePackFlags(t *testing.T) {
 		chroot = origChroot
 		quote = origQuote
 		indent = origIndent
+		lineWidth = origLineWidth
 		rootCmd.SilenceUsage = origSilenceUsage
 		rootCmd.SilenceErrors = origSilenceErrors
 		rootCmd.SetArgs(nil)
@@ -292,5 +295,6 @@ func restorePackFlags(t *testing.T) {
 		set("chroot", origChroot)
 		set("quote", origQuote)
 		set("indent", strconv.Itoa(origIndent))
+		set("line-width", strconv.Itoa(origLineWidth))
 	})
 }
