@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.7](https://github.com/jksmth/fyaml/compare/v1.17.6...v1.17.7) (2026-12-08)
+
+
+### Bug Fixes
+
+* **cli:** explain missing --enable-anchors and --enable-includes ([#155](https://github.com/jksmth/fyaml/issues/155)) ([b9d5b23](https://github.com/jksmth/fyaml/commit/b9d5b236383a9f60da3309e6dc5b9d859c74566f))
+
 ## [1.17.6](https://github.com/jksmth/fyaml/compare/v1.17.5...v1.17.6) (2026-12-08)
 
 
