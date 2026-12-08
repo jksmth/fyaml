@@ -1491,3 +1491,285 @@ func includeByMechanism(t *testing.T, mechanism, path, baseDir, chroot string) (
 func yamlSingleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
+
+// fixedAnchors resolves aliases from anchors defined in the fragment and from
+// a caller-supplied table. It stands in for fyaml's anchor plugin in this package.
+type fixedAnchors struct {
+	anchors map[string]*yaml.Node
+}
+
+func (p *fixedAnchors) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
+	return &fixedAnchorCtx{anchors: p.anchors, cur: map[string]*yaml.Node{}}, nil
+}
+
+type fixedAnchorCtx struct {
+	anchors map[string]*yaml.Node
+	cur     map[string]*yaml.Node
+}
+
+func (c *fixedAnchorCtx) BeginDocument() error {
+	c.cur = map[string]*yaml.Node{}
+	return nil
+}
+
+func (c *fixedAnchorCtx) DefineAnchor(name string, n *yaml.Node) error {
+	c.cur[name] = n
+	return nil
+}
+
+func (c *fixedAnchorCtx) EndDocument() error { return nil }
+
+func (c *fixedAnchorCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
+	if n, ok := c.cur[name]; ok {
+		return n, true, nil
+	}
+	n, ok := c.anchors[name]
+	return n, ok, nil
+}
+
+func sharedTimeoutNode() *yaml.Node {
+	return &yaml.Node{
+		Kind: yaml.MappingNode,
+		Tag:  "!!map",
+		Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Tag: "!!str", Value: "timeout"},
+			{Kind: yaml.ScalarNode, Tag: "!!int", Value: "30"},
+		},
+	}
+}
+
+func writeIncludeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatalf("Failed to create directory: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatalf("Failed to write %s: %v", name, err)
+	}
+}
+
+func TestDocumentContent(t *testing.T) {
+	null := documentContent(nil)
+	if null.Kind != yaml.ScalarNode || null.Tag != "!!null" {
+		t.Fatalf("nil document = kind %v tag %q, want null scalar", null.Kind, null.Tag)
+	}
+	empty := documentContent(&yaml.Node{})
+	if empty.Kind != yaml.ScalarNode || empty.Tag != "!!null" {
+		t.Fatalf("empty document = kind %v tag %q, want null scalar", empty.Kind, empty.Tag)
+	}
+	inner := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	if got := documentContent(&yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{inner}}); got != inner {
+		t.Fatalf("documentContent() = %#v, want the content node", got)
+	}
+}
+
+func TestLoadFileFragment_WithOptions(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatalf("Failed to get absolute path: %v", err)
+	}
+	opts := []yaml.Option{yaml.WithIndent(2)}
+	plugin := &fixedAnchors{anchors: map[string]*yaml.Node{"shared": sharedTimeoutNode()}}
+
+	t.Run("alias from caller table", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "piece.yml", "local: &local\n  n: 1\ncross: *shared\nalso: *local\n")
+		fragment, err := loadFileFragment("piece.yml", tmpDir, absDir, []yaml.Option{yaml.WithPlugin(plugin)})
+		if err != nil {
+			t.Fatalf("loadFileFragment() error = %v", err)
+		}
+		var decoded map[string]any
+		if err := fragment.Load(&decoded); err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		cross, ok := decoded["cross"].(map[string]any)
+		if !ok {
+			t.Fatalf("cross = %#v, want a map", decoded["cross"])
+		}
+		if cross["timeout"] != 30 {
+			t.Errorf("cross.timeout = %v, want 30", cross["timeout"])
+		}
+		also, ok := decoded["also"].(map[string]any)
+		if !ok || also["n"] != 1 {
+			t.Errorf("also = %#v, want local anchor n: 1", decoded["also"])
+		}
+	})
+
+	t.Run("plain document", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "plain.yml", "key: value\n")
+		fragment, err := loadFileFragment("plain.yml", tmpDir, absDir, opts)
+		if err != nil {
+			t.Fatalf("loadFileFragment() error = %v", err)
+		}
+		if fragment == nil || fragment.Kind != yaml.MappingNode {
+			t.Fatalf("fragment = %#v, want a mapping", fragment)
+		}
+	})
+
+	t.Run("explicit null document", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "null.yml", "---\n")
+		fragment, err := loadFileFragment("null.yml", tmpDir, absDir, opts)
+		if err != nil {
+			t.Fatalf("loadFileFragment() error = %v", err)
+		}
+		if fragment.Kind != yaml.ScalarNode || fragment.Tag != "!!null" {
+			t.Fatalf("fragment = kind %v tag %q, want null scalar", fragment.Kind, fragment.Tag)
+		}
+	})
+
+	t.Run("invalid yaml", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "bad.yml", "key: [unclosed\n")
+		_, err := loadFileFragment("bad.yml", tmpDir, absDir, opts)
+		if err == nil || !strings.Contains(err.Error(), "failed to parse YAML/JSON in bad.yml") {
+			t.Fatalf("error = %v, want parse failure for bad.yml", err)
+		}
+	})
+
+	t.Run("empty file", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "empty.yml", "")
+		_, err := loadFileFragment("empty.yml", tmpDir, absDir, opts)
+		if err == nil || !strings.Contains(err.Error(), "failed to parse YAML/JSON in empty.yml") {
+			t.Fatalf("error = %v, want parse failure for empty.yml", err)
+		}
+	})
+
+	t.Run("missing file", func(t *testing.T) {
+		_, err := loadFileFragment("missing.yml", tmpDir, absDir, opts)
+		if err == nil || !strings.Contains(err.Error(), "could not open missing.yml for inclusion") {
+			t.Fatalf("error = %v, want could not open missing.yml", err)
+		}
+	})
+
+	t.Run("chroot escape", func(t *testing.T) {
+		_, err := loadFileFragment("../outside.yml", tmpDir, absDir, opts)
+		if err == nil || !strings.Contains(err.Error(), "escapes chroot boundary") {
+			t.Fatalf("error = %v, want escapes chroot boundary", err)
+		}
+	})
+
+	t.Run("dotted name is inside chroot", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "..hidden.yml", "ok: 1\n")
+		fragment, err := loadFileFragment("..hidden.yml", tmpDir, absDir, opts)
+		if err != nil {
+			t.Fatalf("loadFileFragment(..hidden.yml) error = %v", err)
+		}
+		var decoded map[string]any
+		if err := fragment.Load(&decoded); err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if decoded["ok"] != 1 {
+			t.Errorf("ok = %v, want 1", decoded["ok"])
+		}
+	})
+}
+
+func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatalf("Failed to get absolute path: %v", err)
+	}
+	plugin := yaml.WithPlugin(&fixedAnchors{anchors: map[string]*yaml.Node{"shared": sharedTimeoutNode()}})
+
+	t.Run("nested include resolves alias", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "piece.yml", "piece:\n  value: *shared\n")
+		writeIncludeFile(t, tmpDir, "outer.yml", "outer: !include piece.yml\n")
+		writeIncludeFile(t, tmpDir, "app.yml", "app: !include outer.yml\n")
+
+		data, err := os.ReadFile(filepath.Join(tmpDir, "app.yml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var node yaml.Node
+		if err := yaml.Load(data, &node); err != nil {
+			t.Fatal(err)
+		}
+		// Empty relBase uses chroot for cycle paths.
+		if err := ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, "", plugin); err != nil {
+			t.Fatalf("ProcessIncludesInFileWithOptions() error = %v", err)
+		}
+		var decoded map[string]any
+		if err := node.Load(&decoded); err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		app, ok := decoded["app"].(map[string]any)
+		if !ok {
+			t.Fatalf("app = %#v", decoded["app"])
+		}
+		outer, ok := app["outer"].(map[string]any)
+		if !ok {
+			t.Fatalf("outer = %#v", app["outer"])
+		}
+		piece, ok := outer["piece"].(map[string]any)
+		if !ok {
+			t.Fatalf("piece = %#v", outer["piece"])
+		}
+		value, ok := piece["value"].(map[string]any)
+		if !ok || value["timeout"] != 30 {
+			t.Fatalf("value = %#v, want timeout 30", piece["value"])
+		}
+	})
+
+	t.Run("without options alias stays unresolved", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "alone.yml", "value: *shared\n")
+		writeIncludeFile(t, tmpDir, "main.yml", "main: !include alone.yml\n")
+		data, err := os.ReadFile(filepath.Join(tmpDir, "main.yml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var node yaml.Node
+		if err := yaml.Load(data, &node); err != nil {
+			t.Fatal(err)
+		}
+		err = ProcessIncludesInFile(&node, filepath.Join(tmpDir, "main.yml"), tmpDir, absDir, absDir)
+		if err == nil || !strings.Contains(err.Error(), "unknown anchor 'shared'") {
+			t.Fatalf("error = %v, want unknown anchor 'shared'", err)
+		}
+		if !strings.Contains(err.Error(), "alone.yml") {
+			t.Fatalf("error = %v, want the included path", err)
+		}
+	})
+
+	t.Run("cycle still reported", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "a.yml", "a: !include b.yml\n")
+		writeIncludeFile(t, tmpDir, "b.yml", "b: !include a.yml\n")
+		data, err := os.ReadFile(filepath.Join(tmpDir, "a.yml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var node yaml.Node
+		if err := yaml.Load(data, &node); err != nil {
+			t.Fatal(err)
+		}
+		err = callWithin(t, 2*time.Second, func() error {
+			return ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "a.yml"), tmpDir, absDir, absDir, plugin)
+		})
+		const want = "include cycle detected: a.yml -> b.yml -> a.yml"
+		if err == nil || err.Error() != want {
+			t.Fatalf("error = %v, want %q", err, want)
+		}
+	})
+
+	t.Run("chroot escape still rejected", func(t *testing.T) {
+		writeIncludeFile(t, tmpDir, "escape.yml", "a: !include ../outside.yml\n")
+		data, err := os.ReadFile(filepath.Join(tmpDir, "escape.yml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var node yaml.Node
+		if err := yaml.Load(data, &node); err != nil {
+			t.Fatal(err)
+		}
+		err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "escape.yml"), tmpDir, absDir, absDir, plugin)
+		if err == nil || !strings.Contains(err.Error(), "escapes chroot boundary") {
+			t.Fatalf("error = %v, want escapes chroot boundary", err)
+		}
+	})
+
+	t.Run("nil node", func(t *testing.T) {
+		if err := ProcessIncludesInFileWithOptions(nil, "", tmpDir, absDir, "", plugin); err != nil {
+			t.Fatalf("nil node error = %v", err)
+		}
+	})
+}

@@ -116,6 +116,13 @@ func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 // LoadFileFragment reads in and parses a given file returning a YAML node.
 // Paths are resolved relative to baseDir and must be within chroot.
 func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, error) {
+	return loadFileFragment(path, baseDir, chroot, nil)
+}
+
+// loadFileFragment parses path as a YAML node. loadOpts, when set, are applied
+// to that parse so aliases in the fragment can use the caller's anchor policy.
+// Paths are resolved relative to baseDir and must be within chroot.
+func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yaml.Option) (*yaml.Node, error) {
 	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
 	if err != nil {
 		return nil, err
@@ -135,6 +142,14 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 		return nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
 	}
 
+	if len(loadOpts) > 0 {
+		var doc yaml.Node
+		if err := yaml.Load(data, &doc, loadOpts...); err != nil {
+			return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
+		}
+		return documentContent(&doc), nil
+	}
+
 	var f Fragment
 	err = yaml.Unmarshal(data, &f)
 	if err != nil {
@@ -142,6 +157,15 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 	}
 
 	return f.Content, nil
+}
+
+// documentContent returns the body of a parsed YAML document.
+// A document with no content node is a null scalar.
+func documentContent(doc *yaml.Node) *yaml.Node {
+	if doc == nil || len(doc.Content) == 0 {
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null"}
+	}
+	return doc.Content[0]
 }
 
 // HandleCustomTag recursively searches YAML nodes for the tag and calls the tag processor function.
@@ -184,9 +208,10 @@ func HandleCustomTag(n *yaml.Node, tag string, fn TagProcessor, baseDir string, 
 // its includes are processed and left when that finishes, so a diamond or
 // a repeated include is allowed and a loop is not.
 type includeChain struct {
-	stack   []string
-	in      map[string]struct{}
-	relBase string // directory cycle paths are shown relative to (the pack directory)
+	stack    []string
+	in       map[string]struct{}
+	relBase  string        // directory cycle paths are shown relative to (the pack directory)
+	loadOpts []yaml.Option // plugins applied when parsing included YAML
 }
 
 func newIncludeChain(relBase string) *includeChain {
@@ -290,7 +315,7 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 		}
 		defer chain.leave()
 
-		fragment, err := LoadFileFragment(includePath, baseDir, chroot)
+		fragment, err := loadFileFragment(includePath, baseDir, chroot, chain.loadOpts)
 		if err != nil {
 			return err
 		}
@@ -399,10 +424,19 @@ func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
 // itself is reported as a cycle on the first hop. relBase is the directory cycle
 // paths are shown relative to (the pack directory). An empty relBase uses chroot.
 func ProcessIncludesInFile(node *yaml.Node, filePath, baseDir, chroot, relBase string) error {
+	return ProcessIncludesInFileWithOptions(node, filePath, baseDir, chroot, relBase)
+}
+
+// ProcessIncludesInFileWithOptions is ProcessIncludesInFile with loader options
+// applied when parsing included YAML. Pass yaml.WithPlugin so aliases in those
+// fragments resolve against the caller's anchor policy. Nested includes use the
+// same options. Cycle detection and chroot checks are unchanged.
+func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, loadOpts ...yaml.Option) error {
 	if relBase == "" {
 		relBase = chroot
 	}
 	chain := newIncludeChain(relBase)
+	chain.loadOpts = loadOpts
 	if filePath != "" {
 		absFile, err := filepath.Abs(filePath)
 		if err != nil {

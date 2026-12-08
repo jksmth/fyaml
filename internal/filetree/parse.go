@@ -127,7 +127,14 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		}
 		// The file being packed starts the include chain, so a self-include
 		// is caught on the first hop instead of recursing.
-		if err := include.ProcessIncludesInFile(doc, n.FullPath, baseDir, opts.Chroot, relBase); err != nil {
+		// Included fragments use the same anchor plugin as packed files, so an
+		// alias in a file reached only via !include resolves against the tree
+		// anchor table when anchors are enabled (#135).
+		var loadOpts []yaml.Option
+		if opts.EnableAnchors {
+			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
+		}
+		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, loadOpts...); err != nil {
 			return nil, fmt.Errorf("failed to process includes in document %d of %s: %w", i+1, n.FullPath, err)
 		}
 		if len(doc.Content) == 0 {

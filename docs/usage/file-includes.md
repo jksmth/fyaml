@@ -226,6 +226,14 @@ config: !include shared.yml # shared.yml can contain !include, !include-text, or
 command: !include-text script.sh # script.sh content is loaded as-is, even if it contains <<include()>>
 ```
 
+## Includes and Anchors
+
+`--enable-anchors` and `--enable-includes` work together. An alias inside a `!include` file resolves against the anchors collected from the pack, including when that file sits outside the pack directory and is reached only through the include, and when the alias is nested inside another `!include`. An anchor defined in an included file can be referenced from a packed file.
+
+Without `--enable-anchors`, each included file resolves only the anchors defined in that file. An alias to an anchor defined elsewhere fails with `unknown anchor`.
+
+A comment, blank line, or `%YAML` directive before `---` is valid in the packed file and in the included file. In preserve mode, a header comment stays in the output.
+
 ## JSON File Support
 
 fyaml supports includes in JSON files, with some limitations:
