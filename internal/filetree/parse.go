@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jksmth/fyaml/internal/include"
+	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -80,32 +81,35 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
 
-	loader, err := yaml.NewLoader(bytes.NewReader(buf), loaderOpts...)
+	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
+	var documents []*yaml.Node
+	err = yamldirective.Accept(buf, n.FullPath, opts.log(), func(data []byte) error {
+		documents = documents[:0]
+		loader, err := yaml.NewLoader(bytes.NewReader(data), loaderOpts...)
+		if err != nil {
+			return err
+		}
+		for {
+			var doc yaml.Node
+			if err := loader.Load(&doc); err != nil {
+				if err == io.EOF {
+					return nil
+				}
+				return err
+			}
+			// Skip documents with no content. A null scalar (an explicit empty
+			// document, for example) still has content and is rejected later as a non-map.
+			if len(doc.Content) == 0 {
+				continue
+			}
+			// Keep all user documents (supports multi-document files).
+			// mergeDocuments validates that all documents are mappings.
+			documents = append(documents, doc.Content[0])
+		}
+	})
 	if err != nil {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
-	var documents []*yaml.Node
-
-	for {
-		var doc yaml.Node
-		if err := loader.Load(&doc); err != nil {
-			if err == io.EOF {
-				break
-			}
-			return nil, formatYAMLError(err, n.FullPath)
-		}
-
-		// Skip documents with no content. A null scalar (an explicit empty
-		// document, for example) still has content and is rejected later as a non-map.
-		if len(doc.Content) == 0 {
-			continue
-		}
-
-		// Keep all user documents (supports multi-document files).
-		// mergeDocuments validates that all documents are mappings.
-		documents = append(documents, doc.Content[0])
-	}
-
 	return documents, nil
 }
 

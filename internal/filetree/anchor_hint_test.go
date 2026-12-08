@@ -392,6 +392,28 @@ func TestIndexAnchorNames(t *testing.T) {
 	}
 }
 
+func TestAnchorIndex_SkipsUnsupportedYAMLVersion(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"ok.yml":  "%YAML 1.2\n---\nkept: &kept\n  n: 1\n",
+		"bad.yml": "%YAML 2.0\n---\ngone: &gone\n  n: 2\n",
+	}, nil)
+	tree, err := NewTree(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := indexAnchorNames(tree, &Options{PackDir: abs})
+	if got := idx["kept"]; len(got) != 1 || got[0] != "ok.yml" {
+		t.Fatalf("kept = %v, want [ok.yml]", got)
+	}
+	if _, ok := idx["gone"]; ok {
+		t.Fatalf("unsupported version contributed an anchor: %v", idx["gone"])
+	}
+}
+
 func TestAnchorHint_IndexNilBuild(t *testing.T) {
 	empty := &anchorHintPolicy{}
 	if len(empty.index()) != 0 || !empty.built {

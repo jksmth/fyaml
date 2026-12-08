@@ -1580,6 +1580,31 @@ func writeIncludeFile(t *testing.T, dir, name, content string) {
 	}
 }
 
+func TestLoadFileFragment_UnsupportedYAMLVersion(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeIncludeFile(t, tmpDir, "piece.yml", "%YAML 2.0\n---\nport: 80\n")
+	_, err = loadFileFragment("piece.yml", tmpDir, absDir, nil)
+	if err == nil || !strings.Contains(err.Error(), "piece.yml") || !strings.Contains(err.Error(), "incompatible YAML document") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestLoadFileFragment_ChrootNotDirectory(t *testing.T) {
+	tmpDir := t.TempDir()
+	chrootFile := filepath.Join(tmpDir, "not-a-dir")
+	if err := os.WriteFile(chrootFile, []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := loadFileFragment("child.yml", chrootFile, chrootFile, nil)
+	if err == nil || !strings.Contains(err.Error(), "could not open chroot") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestDocumentContent(t *testing.T) {
 	null := documentContent(nil)
 	if null.Kind != yaml.ScalarNode || null.Tag != "!!null" {

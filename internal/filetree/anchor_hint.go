@@ -3,8 +3,10 @@ package filetree
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"sync"
 
+	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -157,17 +159,29 @@ func indexAnchorNames(root *Node, opts *Options) map[string][]string {
 		if err != nil || buf == nil {
 			continue
 		}
-		loader, err := newAnchorIndexLoader(buf)
-		if err != nil {
-			continue
-		}
 		rel := f.packRelPath(opts)
-		for {
-			var doc yaml.Node
-			if err := loader.Load(&doc); err != nil {
-				break
+		// A %YAML 1.x line is blanked and the file is parsed again. A later
+		// syntax error keeps anchors from documents already read.
+		var docs []yaml.Node
+		_ = yamldirective.Accept(buf, rel, nil, func(data []byte) error {
+			docs = docs[:0]
+			loader, err := newAnchorIndexLoader(data)
+			if err != nil {
+				return err
 			}
-			walkAnchors(&doc, func(name string) {
+			for {
+				var doc yaml.Node
+				if err := loader.Load(&doc); err != nil {
+					if err == io.EOF {
+						return nil
+					}
+					return err
+				}
+				docs = append(docs, doc)
+			}
+		})
+		for i := range docs {
+			walkAnchors(&docs[i], func(name string) {
 				idx[name] = append(idx[name], rel)
 			})
 		}

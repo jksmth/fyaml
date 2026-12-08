@@ -982,6 +982,10 @@ fyaml --format json
 fyaml config/ --format json
 ```
 
+## YAML version directives
+
+A `%YAML 1.x` directive is accepted and does not appear in the packed output. With `-v`, a debug line names the file and the version.
+
 ## Error Messages
 
 ### Common Errors

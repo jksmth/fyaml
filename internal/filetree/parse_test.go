@@ -166,7 +166,7 @@ debug: true`,
 
 	opts := &Options{
 		Chroot: absDir,
-		Mode:     ModeCanonical,
+		Mode:   ModeCanonical,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -213,7 +213,7 @@ debug: true`,
 
 	opts := &Options{
 		Chroot: absDir,
-		Mode:     ModePreserve,
+		Mode:   ModePreserve,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -269,7 +269,7 @@ debug: true`,
 
 	opts := &Options{
 		Chroot: absDir,
-		Mode:     ModeCanonical,
+		Mode:   ModeCanonical,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -313,7 +313,7 @@ debug: true`,
 
 	opts := &Options{
 		Chroot: absDir,
-		Mode:     ModeCanonical,
+		Mode:   ModeCanonical,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -359,7 +359,7 @@ settings:
 	assertNoError(t, err)
 
 	opts := &Options{
-		Chroot:      absDir,
+		Chroot:        absDir,
 		Mode:          ModeCanonical,
 		MergeStrategy: MergeDeep,
 	}
@@ -431,6 +431,27 @@ func TestParseYAMLFile_MultiDocument_NonMapError(t *testing.T) {
 	}
 }
 
+func TestParseYAMLFile_UnsupportedYAMLVersion(t *testing.T) {
+	tmpDir := createTestDir(t, map[string]string{
+		"svc.yml": "%YAML 2.0\n---\nname: svc\n",
+	}, nil)
+
+	absDir, err := filepath.Abs(tmpDir)
+	assertNoError(t, err)
+
+	tree, err := NewTree(tmpDir)
+	assertNoError(t, err)
+	node := findNodeByName(t, tree, "svc.yml")
+	if node == nil {
+		t.Fatal("Could not find svc.yml node")
+	}
+
+	_, err = node.parseYAMLFile(&Options{Chroot: absDir})
+	if err == nil || !strings.Contains(err.Error(), "svc.yml") || !strings.Contains(err.Error(), "incompatible YAML document") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestParseYAMLFile_SingleDocument_Regression(t *testing.T) {
 	tmpDir := createTestDir(t, map[string]string{
 		"config.yml": `timeout: 30
@@ -442,7 +463,7 @@ retries: 3`,
 
 	opts := &Options{
 		Chroot: absDir,
-		Mode:     ModeCanonical,
+		Mode:   ModeCanonical,
 	}
 
 	tree, err := NewTree(tmpDir)

@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -142,21 +143,28 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 		return nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
 	}
 
-	if len(loadOpts) > 0 {
-		var doc yaml.Node
-		if err := yaml.Load(data, &doc, loadOpts...); err != nil {
-			return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
+	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
+	var node *yaml.Node
+	err = yamldirective.Accept(data, path, nil, func(b []byte) error {
+		if len(loadOpts) > 0 {
+			var doc yaml.Node
+			if err := yaml.Load(b, &doc, loadOpts...); err != nil {
+				return err
+			}
+			node = documentContent(&doc)
+			return nil
 		}
-		return documentContent(&doc), nil
-	}
-
-	var f Fragment
-	err = yaml.Unmarshal(data, &f)
+		var f Fragment
+		if err := yaml.Unmarshal(b, &f); err != nil {
+			return err
+		}
+		node = f.Content
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
-
-	return f.Content, nil
+	return node, nil
 }
 
 // documentContent returns the body of a parsed YAML document.
