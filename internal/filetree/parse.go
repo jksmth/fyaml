@@ -189,25 +189,20 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 	return merged, nil
 }
 
-// normalizeYAML11Booleans converts unquoted YAML 1.1 boolean strings to
-// canonical true/false. Only mapping values and sequence items are converted.
-// Mapping keys are left unchanged, so keys such as "on" and "yes" do not
-// collide. Quoted strings are left unchanged.
-//
-// y/Y/n/N are not converted. YAML 1.1 lists them, but SnakeYAML (what
-// CircleCI's compiler parses with) does not treat them as booleans.
+// normalizeYAML11Booleans recursively converts unquoted YAML 1.1 boolean
+// strings to canonical boolean values. Quoted strings are left unchanged.
+// y/Y/n/N are intentionally not converted (SnakeYAML / CircleCI compatibility).
 func normalizeYAML11Booleans(n *yaml.Node) {
 	normalizeYAML11BooleanNode(n, false)
 }
 
-// normalizeYAML11BooleanNode walks n. isKey is true when n is a mapping key.
 func normalizeYAML11BooleanNode(n *yaml.Node, isKey bool) {
 	if n == nil {
 		return
 	}
 
 	if n.Kind == yaml.ScalarNode {
-		// Only normalize unquoted scalar values that aren't already booleans.
+		// Only normalize unquoted scalar nodes that aren't already booleans.
 		if !isKey && n.Style == 0 && n.ShortTag() != "!!bool" {
 			switch n.Value {
 			case "yes", "Yes", "YES", "on", "On", "ON":
@@ -221,7 +216,6 @@ func normalizeYAML11BooleanNode(n *yaml.Node, isKey bool) {
 		return
 	}
 
-	// Mappings alternate key, value, key, value through Content.
 	if n.Kind == yaml.MappingNode {
 		for i, child := range n.Content {
 			normalizeYAML11BooleanNode(child, i%2 == 0)
