@@ -60,8 +60,11 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	// Create parse options with cross-file anchors enabled
 	// The registry starts empty and grows as anchors are collected
 	// Also enable includes if they're enabled, so anchors in included files are collected
+	// Logger stays nil here. %YAML warnings are written once, when the file
+	// is parsed for the packed document. Anchor-replacement warnings below
+	// use the caller's logger.
 	parseOpts := &Options{
-		Logger:                 opts.Logger,
+		Logger:                 nil,
 		EnableAnchors:          true,
 		EnableIncludes:         opts.EnableIncludes,
 		Chroot:                 opts.Chroot,

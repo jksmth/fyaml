@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jksmth/fyaml/internal/include"
+	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -65,6 +66,13 @@ func (n *Node) prepareYAMLBuffer(opts *Options) ([]byte, error) {
 // Returns a slice of document content nodes (one per document).
 func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	buf, err := n.prepareYAMLBuffer(opts)
+	if err != nil {
+		return nil, err
+	}
+	// go-yaml rejects every %YAML version except 1.1. Rewrite the prelude
+	// before the loader sees the bytes. Line breaks stay put, so a later
+	// syntax error still names the source line.
+	buf, err = yamldirective.Prepare(buf, n.FullPath, opts.log())
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +152,7 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		if opts.EnableAnchors {
 			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
 		}
-		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, loadOpts...); err != nil {
+		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, opts.log(), loadOpts...); err != nil {
 			return nil, fmt.Errorf("failed to process includes in document %d of %s: %w", i+1, n.FullPath, err)
 		}
 		if len(doc.Content) == 0 {

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/jksmth/fyaml/internal/logger"
+	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -140,8 +142,14 @@ func (c *permissiveCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 
 // newAnchorIndexLoader parses one file while indexing anchor names.
 // Tests replace it to cover a loader that fails to start.
-var newAnchorIndexLoader = func(buf []byte) (*yaml.Loader, error) {
-	return yaml.NewLoader(bytes.NewReader(buf), yaml.WithPlugin(permissiveAnchors{}))
+// log may be nil. The index is a second parse of files the pack also reads,
+// so the caller passes a no-op logger and the pack parse reports directives.
+var newAnchorIndexLoader = func(buf []byte, name string, log logger.Logger) (*yaml.Loader, error) {
+	prepared, err := yamldirective.Prepare(buf, name, log)
+	if err != nil {
+		return nil, err
+	}
+	return yaml.NewLoader(bytes.NewReader(prepared), yaml.WithPlugin(permissiveAnchors{}))
 }
 
 // indexAnchorNames parses every YAML file once and records anchor names in
@@ -157,11 +165,12 @@ func indexAnchorNames(root *Node, opts *Options) map[string][]string {
 		if err != nil || buf == nil {
 			continue
 		}
-		loader, err := newAnchorIndexLoader(buf)
+		rel := f.packRelPath(opts)
+		// Nop: decodeYAMLDocuments already reports directives for this file.
+		loader, err := newAnchorIndexLoader(buf, rel, logger.Nop())
 		if err != nil {
 			continue
 		}
-		rel := f.packRelPath(opts)
 		for {
 			var doc yaml.Node
 			if err := loader.Load(&doc); err != nil {

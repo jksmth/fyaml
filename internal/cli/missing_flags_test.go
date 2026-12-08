@@ -221,6 +221,11 @@ func resetPackFlags(t *testing.T) {
 	set("quote", "")
 	set("compact-sequences", "false")
 	set("follow-external-symlinks", "false")
+	// --version is a local flag. A version test leaves it set, and a later
+	// pack would print the version and exit 0.
+	if flagErr := rootCmd.Flags().Set("version", "false"); flagErr != nil {
+		t.Fatalf("set version: %v", flagErr)
+	}
 }
 
 func restorePackFlags(t *testing.T) {

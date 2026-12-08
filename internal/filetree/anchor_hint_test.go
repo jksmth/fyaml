@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jksmth/fyaml/internal/logger"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -384,7 +385,7 @@ func TestIndexAnchorNames(t *testing.T) {
 
 	orig := newAnchorIndexLoader
 	t.Cleanup(func() { newAnchorIndexLoader = orig })
-	newAnchorIndexLoader = func([]byte) (*yaml.Loader, error) {
+	newAnchorIndexLoader = func([]byte, string, logger.Logger) (*yaml.Loader, error) {
 		return nil, errors.New("loader failed")
 	}
 	if len(indexAnchorNames(tree, &Options{PackDir: abs})) != 0 {

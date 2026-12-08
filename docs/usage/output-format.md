@@ -154,4 +154,4 @@ entity:
     active: true
 ```
 
-**Technical Note:** fyaml outputs YAML 1.2 format, which only recognizes `true`/`false` as booleans. Values like `on`/`off` and `yes`/`no` were valid booleans in YAML 1.1 but are treated as strings in YAML 1.2. The `--convert-booleans` flag converts these legacy values to their YAML 1.2 equivalents.
+**Technical Note:** fyaml outputs YAML 1.2 format, which only recognizes `true`/`false` as booleans. Values like `on`/`off` and `yes`/`no` were valid booleans in YAML 1.1 but are treated as strings in YAML 1.2. The `--convert-booleans` flag converts these legacy values to their YAML 1.2 equivalents. A `%YAML 1.2` directive is accepted and does not appear in the packed output. A later 1.x minor version is parsed as YAML 1.2 with a warning. See the [command reference](../reference.md#yaml-version-directives).

@@ -23,6 +23,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/jksmth/fyaml/internal/logger"
+	"github.com/jksmth/fyaml/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -123,35 +125,49 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 // to that parse so aliases in the fragment can use the caller's anchor policy.
 // Paths are resolved relative to baseDir and must be within chroot.
 func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yaml.Option) (*yaml.Node, error) {
+	return loadFileFragmentLogged(path, baseDir, chroot, loadOpts, nil)
+}
+
+// loadFileFragmentLogged is loadFileFragment with a logger for %YAML warnings.
+func loadFileFragmentLogged(path string, baseDir string, chroot string, loadOpts []yaml.Option, log logger.Logger) (*yaml.Node, error) {
 	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
 	if err != nil {
 		return nil, err
 	}
 
-	// Use os.Root to read file - automatically prevents directory traversal
 	root, err := os.OpenRoot(absChroot)
 	if err != nil {
 		return nil, fmt.Errorf("could not open chroot %s: %w", chroot, err)
 	}
 	defer func() {
-		_ = root.Close() // Ignore error in defer - resource cleanup
+		_ = root.Close()
 	}()
 
 	data, err := root.ReadFile(relPath)
 	if err != nil {
 		return nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
 	}
+	return decodeIncludedYAML(data, path, loadOpts, log)
+}
+
+// decodeIncludedYAML rewrites a %YAML prelude, then parses with yaml.Load when
+// loadOpts is set and yaml.Unmarshal otherwise.
+func decodeIncludedYAML(data []byte, path string, loadOpts []yaml.Option, log logger.Logger) (*yaml.Node, error) {
+	prepared, err := yamldirective.Prepare(data, path, log)
+	if err != nil {
+		return nil, err
+	}
 
 	if len(loadOpts) > 0 {
 		var doc yaml.Node
-		if err := yaml.Load(data, &doc, loadOpts...); err != nil {
+		if err := yaml.Load(prepared, &doc, loadOpts...); err != nil {
 			return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 		}
 		return documentContent(&doc), nil
 	}
 
 	var f Fragment
-	err = yaml.Unmarshal(data, &f)
+	err = yaml.Unmarshal(prepared, &f)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
@@ -212,6 +228,7 @@ type includeChain struct {
 	in       map[string]struct{}
 	relBase  string        // directory cycle paths are shown relative to (the pack directory)
 	loadOpts []yaml.Option // plugins applied when parsing included YAML
+	log      logger.Logger // directive warnings for included files; nil drops them
 }
 
 func newIncludeChain(relBase string) *includeChain {
@@ -315,7 +332,7 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 		}
 		defer chain.leave()
 
-		fragment, err := loadFileFragment(includePath, baseDir, chroot, chain.loadOpts)
+		fragment, err := loadFileFragmentLogged(includePath, baseDir, chroot, chain.loadOpts, chain.log)
 		if err != nil {
 			return err
 		}
@@ -435,19 +452,21 @@ func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
 // itself is reported as a cycle on the first hop. relBase is the directory cycle
 // paths are shown relative to (the pack directory). An empty relBase uses chroot.
 func ProcessIncludesInFile(node *yaml.Node, filePath, baseDir, chroot, relBase string) error {
-	return ProcessIncludesInFileWithOptions(node, filePath, baseDir, chroot, relBase)
+	return ProcessIncludesInFileWithOptions(node, filePath, baseDir, chroot, relBase, nil)
 }
 
 // ProcessIncludesInFileWithOptions is ProcessIncludesInFile with loader options
 // applied when parsing included YAML. Pass yaml.WithPlugin so aliases in those
 // fragments resolve against the caller's anchor policy. Nested includes use the
-// same options. Cycle detection and chroot checks are unchanged.
-func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, loadOpts ...yaml.Option) error {
+// same options. log receives %YAML directive warnings for included files; nil
+// drops them. Cycle detection and chroot checks are unchanged.
+func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, log logger.Logger, loadOpts ...yaml.Option) error {
 	if relBase == "" {
 		relBase = chroot
 	}
 	chain := newIncludeChain(relBase)
 	chain.loadOpts = loadOpts
+	chain.log = log
 	if filePath != "" {
 		absFile, err := filepath.Abs(filePath)
 		if err != nil {

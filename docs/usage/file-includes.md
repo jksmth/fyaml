@@ -236,7 +236,7 @@ command: !include-text script.sh # script.sh content is loaded as-is, even if it
 
 Without `--enable-anchors`, each included file resolves only the anchors defined in that file. An alias to an anchor defined elsewhere fails with `unknown anchor`.
 
-A comment, blank line, or `%YAML` directive before `---` is valid in the packed file and in the included file. In preserve mode, a header comment stays in the output.
+A comment, blank line, or `%YAML` directive before `---` is valid in the packed file and in the included file. `%YAML 1.2` is accepted in both. A later 1.x minor version is parsed as YAML 1.2 and a warning names that file. A major version other than 1 is an error. In preserve mode, a header comment stays in the output.
 
 ## JSON File Support
 
