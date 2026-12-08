@@ -131,7 +131,7 @@ entity:
 
 ## Important Notes
 
-- **Requires `--enable-anchors` flag** - Cross-file anchor resolution is opt-in
+- **Requires `--enable-anchors` flag** - Cross-file anchor resolution is opt-in. Without the flag, an alias whose anchor is defined in another file fails with an error that names that file (relative to the pack directory) and `--enable-anchors`. The alias's line and column stay in the message. An alias that no other file defines keeps the ordinary unknown-anchor error. Anchor names are looked up only after an unknown alias is seen
 - **Files must parse successfully** - If a file fails to parse (invalid YAML or syntax errors), its anchors won't be available to other files
 - **Anchor resolution order** - Anchors are collected from all files first, then resolved. This means you can reference anchors defined in files that appear later in the directory structure. Within a file, an alias uses an anchor defined earlier in that document, then one from an earlier document in the same file, then the tree-wide definition (last definition wins)
 - **Included files** - With `--enable-includes` and `--enable-anchors`, an alias in a file loaded by `!include` resolves against the same anchors as packed files. That includes a fragment reached only through `!include` (for example under `--chroot`, outside the pack directory) and aliases inside nested includes. An anchor defined in an included file remains visible to packed files. Without `--enable-anchors`, an alias whose anchor is not in that included file is an error

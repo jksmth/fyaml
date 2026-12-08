@@ -71,9 +71,13 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 
 	// With anchors enabled, one plugin resolves aliases against earlier anchors
 	// in this document, earlier documents in this file, then the tree registry.
+	// With anchors disabled, the hint policy keeps that document scope and, on
+	// an unknown alias, reports when another file defines the name.
 	loaderOpts := []yaml.Option{}
 	if opts != nil && opts.EnableAnchors {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPlugin(opts)))
+	} else if plugin := anchorHintPlugin(opts, n); plugin != nil {
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
 
 	loader, err := yaml.NewLoader(bytes.NewReader(buf), loaderOpts...)
@@ -109,6 +113,12 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 // Returns a new slice with only non-empty documents after processing.
 func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options) ([]*yaml.Node, error) {
 	if opts == nil || !opts.EnableIncludes {
+		if opts != nil {
+			rel := n.packRelPath(opts)
+			for _, doc := range documents {
+				warnDisabledIncludes(doc, rel, opts)
+			}
+		}
 		return documents, nil
 	}
 

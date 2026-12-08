@@ -22,6 +22,10 @@ fyaml supports three include mechanisms:
 | `!include-text` | Include raw text content       | Scripts, SQL queries, commands    |
 | `<<include()>>` | Alias for `!include-text`      | CircleCI style syntax             |
 
+## Flag off
+
+With `--enable-includes` omitted, those three forms stay in the packed document and fyaml exits 0. Each `!include` tag, `!include-text` tag, and scalar whose entire value is a `<<include(file)>>` directive produces a warning on stderr. The warning names the file and location and states that `--enable-includes` is required to process it. A `<<include()>>` token inside a longer string produces no warning.
+
 ## Security
 
 All includes are confined to the chroot boundary (security boundary):

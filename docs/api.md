@@ -265,8 +265,8 @@ type PackOptions struct {
 - **Format** - Output format. Defaults to `FormatYAML` if empty.
 - **Mode** - Output mode. Defaults to `ModeCanonical` if empty.
 - **MergeStrategy** - Merge strategy. Defaults to `MergeShallow` if empty.
-- **EnableIncludes** - If true, processes `!include`, `!include-text`, and `<<include()>>` directives.
-- **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file.
+- **EnableIncludes** - If true, processes `!include`, `!include-text`, and `<<include()>>` directives. If false, those forms stay in the document and a warning is logged for each `!include` tag, `!include-text` tag, and scalar whose entire value is one `<<include()>>` directive. A nil `Logger` drops the warning. A `<<include()>>` token inside a longer string produces no warning.
+- **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. When false, an alias whose anchor is defined in another file fails with an error that names that file and `--enable-anchors`. An unknown alias that no other file defines keeps the ordinary unknown-anchor error.
 - **FollowExternalSymlinks** - If true, file symlinks whose targets resolve outside the pack directory are packed. The default (`false`) fails the pack for those links. Directory symlinks are never followed. Dangling file symlinks always fail the pack. This applies to files in the tree only; `!include`, `!include-text`, and `<<include()>>` are unchanged. Matches the `--follow-external-symlinks` CLI flag.
 - **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.

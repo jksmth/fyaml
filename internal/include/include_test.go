@@ -138,6 +138,37 @@ func TestMaybeIncludeFile_ErrorMultipleIncludes(t *testing.T) {
 	}
 }
 
+func TestWholeIncludeDirective(t *testing.T) {
+	whole := []string{
+		"<<include(test.sh)>>",
+		"<<include(scripts/hello.sh)>>",
+		"<< include(a.txt)>>",
+		"<<include(../shared/defaults.yml)>>",
+		"<<include(a.txt) >>",
+	}
+	for _, s := range whole {
+		if !WholeIncludeDirective(s) {
+			t.Errorf("WholeIncludeDirective(%q) = false, want true", s)
+		}
+	}
+	notWhole := []string{
+		"",
+		"echo <<include(test.sh)>>",
+		"<<include(test.sh)>> && exit",
+		"prefix <<include(test.sh)>> suffix",
+		"<<include(a.sh)>> <<include(b.sh)>>",
+		"<<include()>>",
+		" <<include(a.sh)>>",
+		"<<include(a.sh)>> ",
+		"plain",
+	}
+	for _, s := range notWhole {
+		if WholeIncludeDirective(s) {
+			t.Errorf("WholeIncludeDirective(%q) = true, want false", s)
+		}
+	}
+}
+
 func TestMaybeIncludeFile_ErrorPartialMatch(t *testing.T) {
 	tests := []string{
 		"echo <<include(test.sh)>>",
