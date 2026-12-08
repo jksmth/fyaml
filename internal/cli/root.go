@@ -195,5 +195,6 @@ func init() {
 		"Print version information and exit")
 
 	rootCmd.AddCommand(packCmd)
+	rootCmd.AddCommand(unpackCmd)
 	rootCmd.AddCommand(versionCmd)
 }
