@@ -430,8 +430,9 @@ func TestMaybeIncludeFile_OpenRootError(t *testing.T) {
 	if err == nil {
 		t.Error("MaybeIncludeFile() expected error for non-existent chroot")
 	}
-	// When chroot doesn't exist, the relative path calculation results in ".." prefix
-	// which triggers the "escapes chroot boundary" validation error
+	// When chroot doesn't exist, filepath.Rel yields a path whose first element
+	// is ".." (for example "../test.sh"). That is a real parent element, so
+	// validation still reports "escapes chroot boundary" before os.OpenRoot.
 	if !strings.Contains(err.Error(), "escapes chroot boundary") {
 		t.Errorf("MaybeIncludeFile() error = %v, want 'escapes chroot boundary'", err)
 	}
@@ -1282,4 +1283,211 @@ func TestIncludeCycleDetection(t *testing.T) {
 			}
 		})
 	}
+}
+
+// writeDotDotPack builds a pack directory containing names that start with ".."
+// but are not parent-directory elements, plus a subdirectory for relative includes.
+func writeDotDotPack(t *testing.T) (pack, sub, absPack string) {
+	t.Helper()
+
+	pack = t.TempDir()
+	var err error
+	absPack, err = filepath.Abs(pack)
+	if err != nil {
+		t.Fatalf("Failed to get absolute path: %v", err)
+	}
+	sub = filepath.Join(pack, "sub")
+	if err := os.MkdirAll(sub, 0700); err != nil {
+		t.Fatalf("Failed to create subdir: %v", err)
+	}
+
+	files := map[string]string{
+		"..hidden.yml":                       "ok: 1\n",
+		"..secret.yml":                       "secret: 1\n",
+		"...yml":                             "dots: 3\n",
+		"..other.yml":                        "other: 1\n",
+		"..yml":                              "short: 1\n",
+		"inside.yml":                         "inside: 1\n",
+		filepath.Join("sub", "..secret.yml"): "nested: 1\n",
+	}
+	for name, body := range files {
+		path := filepath.Join(pack, name)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatalf("Failed to write %s: %v", path, err)
+		}
+	}
+	return pack, sub, absPack
+}
+
+func TestRelPathEscapesChroot(t *testing.T) {
+	sep := string(filepath.Separator)
+	tests := []struct {
+		rel  string
+		want bool
+	}{
+		{rel: "inside.yml", want: false},
+		{rel: "..hidden.yml", want: false},
+		{rel: "..secret.yml", want: false},
+		{rel: "...yml", want: false},
+		{rel: "..other.yml", want: false},
+		{rel: "..yml", want: false},
+		{rel: ".", want: false},
+		{rel: "sub" + sep + "..secret.yml", want: false},
+		{rel: "..", want: true},
+		{rel: ".." + sep + "outside.yml", want: true},
+		{rel: ".." + sep + ".." + sep + "outside.yml", want: true},
+		{rel: ".." + sep + "..secret.yml", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.rel, func(t *testing.T) {
+			if got := relPathEscapesChroot(tt.rel); got != tt.want {
+				t.Errorf("relPathEscapesChroot(%q) = %v, want %v", tt.rel, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolvePath_DotDotPathElement(t *testing.T) {
+	pack, sub, absPack := writeDotDotPack(t)
+	outside := t.TempDir()
+	outsideFile := filepath.Join(outside, "outside.yml")
+	if err := os.WriteFile(outsideFile, []byte("nope: 1\n"), 0600); err != nil {
+		t.Fatalf("Failed to write outside file: %v", err)
+	}
+
+	tests := []struct {
+		name    string
+		path    string
+		baseDir string
+		wantRel string // empty when the path must be rejected
+	}{
+		{name: "hidden at root", path: "..hidden.yml", baseDir: pack, wantRel: "..hidden.yml"},
+		{name: "secret from subdirectory", path: "..secret.yml", baseDir: sub, wantRel: filepath.Join("sub", "..secret.yml")},
+		{name: "parent then dotted name stays inside", path: "../..secret.yml", baseDir: sub, wantRel: "..secret.yml"},
+		{name: "three dots", path: "...yml", baseDir: pack, wantRel: "...yml"},
+		{name: "dotdot followed by other name", path: "..other.yml", baseDir: pack, wantRel: "..other.yml"},
+		{name: "dotdot followed by extension", path: "..yml", baseDir: pack, wantRel: "..yml"},
+		{name: "later element is a dotted name", path: "sub/..secret.yml", baseDir: pack, wantRel: filepath.Join("sub", "..secret.yml")},
+		{name: "collapse parent stays inside", path: "sub/../inside.yml", baseDir: pack, wantRel: "inside.yml"},
+		{name: "parent outside", path: "../outside.yml", baseDir: pack},
+		{name: "two parents outside", path: "../../outside.yml", baseDir: pack},
+		{name: "collapse then parent outside", path: "sub/../../outside.yml", baseDir: pack},
+		{name: "absolute outside hostname", path: "/etc/hostname", baseDir: pack},
+		{name: "absolute outside file", path: outsideFile, baseDir: pack},
+		{name: "dotdot alone", path: "..", baseDir: pack},
+		{name: "dotdot alone from subdirectory", path: "../..", baseDir: sub},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, rel, err := resolvePath(tt.path, tt.baseDir, absPack)
+			if tt.wantRel == "" {
+				if err == nil {
+					t.Fatalf("resolvePath(%q) succeeded with rel %q, want escapes chroot boundary", tt.path, rel)
+				}
+				if !strings.Contains(err.Error(), "escapes chroot boundary") {
+					t.Fatalf("resolvePath(%q) error = %v, want 'escapes chroot boundary'", tt.path, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("resolvePath(%q) error = %v", tt.path, err)
+			}
+			if rel != tt.wantRel {
+				t.Errorf("resolvePath(%q) rel = %q, want %q", tt.path, rel, tt.wantRel)
+			}
+		})
+	}
+}
+
+func TestInclude_DotDotNamesAreNotEscapes(t *testing.T) {
+	pack, sub, absPack := writeDotDotPack(t)
+
+	tests := []struct {
+		name    string
+		path    string
+		baseDir string
+		want    string // substring of the expanded document; empty when rejected
+	}{
+		{name: "hidden at root", path: "..hidden.yml", baseDir: pack, want: "ok: 1"},
+		{name: "secret from subdirectory", path: "..secret.yml", baseDir: sub, want: "nested: 1"},
+		{name: "parent then dotted name stays inside", path: "../..secret.yml", baseDir: sub, want: "secret: 1"},
+		{name: "three dots", path: "...yml", baseDir: pack, want: "dots: 3"},
+		{name: "dotdot followed by other name", path: "..other.yml", baseDir: pack, want: "other: 1"},
+		{name: "dotdot followed by extension", path: "..yml", baseDir: pack, want: "short: 1"},
+		{name: "later element is a dotted name", path: "sub/..secret.yml", baseDir: pack, want: "nested: 1"},
+		{name: "collapse parent stays inside", path: "sub/../inside.yml", baseDir: pack, want: "inside: 1"},
+		{name: "parent outside", path: "../outside.yml", baseDir: pack},
+		{name: "two parents outside", path: "../../outside.yml", baseDir: pack},
+		{name: "absolute outside hostname", path: "/etc/hostname", baseDir: pack},
+		{name: "dotdot alone", path: "..", baseDir: pack},
+	}
+
+	mechanisms := []string{"include", "include-text", "directive"}
+	for _, mechanism := range mechanisms {
+		for _, tt := range tests {
+			t.Run(mechanism+"/"+tt.name, func(t *testing.T) {
+				out, err := includeByMechanism(t, mechanism, tt.path, tt.baseDir, absPack)
+				if tt.want == "" {
+					if err == nil {
+						t.Fatalf("%s %q succeeded:\n%s", mechanism, tt.path, out)
+					}
+					if !strings.Contains(err.Error(), "escapes chroot boundary") {
+						t.Fatalf("%s %q error = %v, want 'escapes chroot boundary'", mechanism, tt.path, err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("%s %q error = %v", mechanism, tt.path, err)
+				}
+				if !strings.Contains(out, tt.want) {
+					t.Fatalf("%s %q output = %q, want substring %q", mechanism, tt.path, out, tt.want)
+				}
+			})
+		}
+	}
+}
+
+// includeByMechanism expands path with one of the three include mechanisms.
+func includeByMechanism(t *testing.T, mechanism, path, baseDir, chroot string) (string, error) {
+	t.Helper()
+
+	var content string
+	switch mechanism {
+	case "include":
+		content = "a: !include " + yamlSingleQuote(path) + "\n"
+	case "include-text":
+		content = "a: !include-text " + yamlSingleQuote(path) + "\n"
+	case "directive":
+		content = "a: <<include(" + path + ")>>\n"
+	default:
+		t.Fatalf("unknown include mechanism %q", mechanism)
+	}
+
+	var node yaml.Node
+	if err := yaml.Load([]byte(content), &node); err != nil {
+		t.Fatalf("Failed to unmarshal YAML: %v\n%s", err, content)
+	}
+
+	var err error
+	switch mechanism {
+	case "include":
+		err = ProcessIncludeTag(&node, baseDir, chroot)
+	case "include-text":
+		err = ProcessIncludeTextTag(&node, baseDir, chroot)
+	case "directive":
+		err = InlineIncludes(&node, baseDir, chroot)
+	}
+	if err != nil {
+		return "", err
+	}
+
+	out, err := yaml.Dump(&node)
+	if err != nil {
+		t.Fatalf("Failed to marshal YAML: %v", err)
+	}
+	return string(out), nil
+}
+
+func yamlSingleQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
