@@ -16,6 +16,8 @@ fyaml automatically ignores:
 
 - Files and directories starting with `.` (dot files)
 - Files without supported extensions
+- Directory symlinks (they are not followed)
+- Sockets, FIFOs, and device files
 
 ## File Name to Key Mapping
 
@@ -41,3 +43,27 @@ File and directory names can contain hyphens, underscores, numbers, and mixed ca
 ## File Name Collisions
 
 If you have files with the same name but different extensions in the same directory (e.g., `item1.yml`, `item1.yaml`, `item1.json`), they all produce the same key. The last one processed will overwrite previous ones. Files are processed in alphabetical order (see [Directory Structure Rules](directory-structure.md) above). **Use a consistent extension throughout your project to avoid collisions.**
+
+## Symlinks
+
+Directory symlinks are not followed. The directory they point at is not packed, whether that directory is inside or outside the pack directory.
+
+A file symlink is filtered by the link's own name, with the same dotfile and extension rules as a regular file. `notes.txt` and `.secret.yml` are skipped. `alias.yml` is packed, and the output key comes from the link's name and its place in the tree. The file name of the target is not the key.
+
+fyaml follows a chain of symlinks and packs the final target when that resolved path is inside the pack directory. The pack directory is resolved too, so packing through a symlinked parent (for example macOS `/tmp` → `/private/tmp`) still treats files inside the directory as inside.
+
+A target outside the pack directory fails the pack:
+
+```text
+symlink leak.yml points outside the pack directory (/tmp/fyaml-secret.yml); use --follow-external-symlinks to allow
+```
+
+`--follow-external-symlinks` opts in to packing those outside targets. It applies to tree files only. `!include`, `!include-text`, and `<<include()>>` are unchanged.
+
+A dangling file symlink fails the pack with an error that names the link:
+
+```text
+symlink gone.yml is broken: target /path/to/missing.yml does not exist
+```
+
+That error is the same when `--follow-external-symlinks` is set. Sockets, FIFOs, and device files are skipped, including when a file symlink's final target is one of them.

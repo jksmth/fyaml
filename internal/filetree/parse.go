@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -60,9 +59,13 @@ func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 // prepareYAMLBuffer reads the file and optionally prepends anchor definitions.
 // Returns the YAML buffer and whether anchor definitions were prepended.
 func (n *Node) prepareYAMLBuffer(opts *Options) ([]byte, bool, error) {
-	buf, err := os.ReadFile(n.FullPath)
+	buf, err := n.readPackFile(opts)
 	if err != nil {
-		return nil, false, fmt.Errorf("failed to read file %s: %w", n.FullPath, err)
+		return nil, false, err
+	}
+	// Non-regular targets (sockets, FIFOs, devices, directories) are skipped.
+	if buf == nil {
+		return nil, false, nil
 	}
 
 	if !opts.hasAnchors() {

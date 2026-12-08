@@ -43,6 +43,11 @@ type Options struct {
 	EnableAnchors   bool            // Enable cross-file anchor resolution
 	anchorRegistry  *anchorRegistry // Internal: populated during processing when cross-file anchors enabled
 
+	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
+	// directory. Directory symlinks are never followed. Dangling links always error.
+	// This does not change !include handling.
+	FollowExternalSymlinks bool
+
 	// YAML dump style (used by DumperOptions)
 	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
 	CompactSeqIndent *bool  // nil = non-compact (v3-style "  - ", false). true = compact "- "

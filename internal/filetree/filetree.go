@@ -12,6 +12,7 @@
 // - Refactored for internal use
 // - Added optional include file processing
 // - Added cross-platform path normalization
+// - File symlinks are confined to the pack directory; directory symlinks are not followed
 package filetree
 
 import (
@@ -70,9 +71,17 @@ func collectNodes(absRootPath string) (PathNodes, error) {
 			return err
 		}
 
-		// Skip dotfolders (but not the root itself)
+		// Skip dotfolders (but not the root itself).
+		// filepath.Walk does not follow directory symlinks.
 		if absRootPath != path && dotfolder(info) {
 			return filepath.SkipDir
+		}
+
+		// Leave directory symlinks out of the tree (still not followed) and
+		// skip sockets, FIFOs, and devices instead of reading them. The root
+		// itself is always recorded.
+		if path != absRootPath && skipUnpackedEntry(path, info) {
+			return nil
 		}
 
 		fp, err := filepath.Abs(path)
@@ -103,8 +112,9 @@ func buildTree(absRootPath string, pathNodes PathNodes) *Node {
 	for _, key := range pathNodes.Keys {
 		node := pathNodes.Map[key]
 
-		// Skip dotfiles + non-YAML regular files, except at the root itself
-		if rootKey != key && node.Info.Mode().IsRegular() {
+		// Dotfile and extension filters apply to regular files and to file
+		// symlinks, using the link's own name. The root node is always kept.
+		if rootKey != key && !node.Info.IsDir() {
 			if dotfile(node.Info) || !isYaml(node.Info) {
 				continue
 			}

@@ -267,6 +267,7 @@ Both modes are deterministic. Use `--mode preserve` (or `-m preserve`) to preser
 - File names (without extension) → nested keys
 - Files starting with `@` → merge into parent directory
 - Root-level files → merge directly into output
+- File symlinks pack when the target stays inside the directory. Links that point outside fail unless `--follow-external-symlinks` is set. Directory symlinks are not followed.
 
 For detailed rules, see [Usage Guide - Directory Structure](https://jksmth.github.io/fyaml/usage/#directory-structure-rules).
 

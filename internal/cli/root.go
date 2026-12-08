@@ -21,19 +21,20 @@ var (
 	log logger.Logger
 
 	// Pack flags (shared between root and pack subcommand)
-	dir             string
-	output          string
-	check           bool
-	format          string
-	enableIncludes  bool
-	convertBooleans bool
-	enableAnchors   bool
-	indent          int
-	mode            string
-	mergeStrategy   string
-	chroot          string
-	compactSequences bool
-	quote            string
+	dir                    string
+	output                 string
+	check                  bool
+	format                 string
+	enableIncludes         bool
+	convertBooleans        bool
+	enableAnchors          bool
+	followExternalSymlinks bool
+	indent                 int
+	mode                   string
+	mergeStrategy          string
+	chroot                 string
+	compactSequences       bool
+	quote                  string
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -106,17 +107,18 @@ Examples:
 
 		// Build PackOptions from flags
 		opts := fyaml.PackOptions{
-			Dir:               targetDir,
-			Format:            parsedFormat,
-			Mode:              parsedMode,
-			MergeStrategy:     parsedMergeStrategy,
-			EnableIncludes:    enableIncludes,
-			ConvertBooleans:   convertBooleans,
-			EnableAnchors:     enableAnchors,
-			Indent:            indent,
-			QuotePreference:   parsedQuote,
-			Chroot:            chroot,
-			Logger:            log,
+			Dir:                    targetDir,
+			Format:                 parsedFormat,
+			Mode:                   parsedMode,
+			MergeStrategy:          parsedMergeStrategy,
+			EnableIncludes:         enableIncludes,
+			ConvertBooleans:        convertBooleans,
+			EnableAnchors:          enableAnchors,
+			FollowExternalSymlinks: followExternalSymlinks,
+			Indent:                 indent,
+			QuotePreference:        parsedQuote,
+			Chroot:                 chroot,
+			Logger:                 log,
 		}
 		// Set compact sequences if flag is set (v4 style is opt-in)
 		if compactSequences {
@@ -173,6 +175,8 @@ func init() {
 		"Convert unquoted YAML 1.1 boolean values (on/off, yes/no) to true/false")
 	rootCmd.PersistentFlags().BoolVar(&enableAnchors, "enable-anchors", false,
 		"Enable anchor references across different files")
+	rootCmd.PersistentFlags().BoolVar(&followExternalSymlinks, "follow-external-symlinks", false,
+		"Pack file symlinks that resolve outside the pack directory (tree files only; does not affect !include)")
 	rootCmd.PersistentFlags().IntVar(&indent, "indent", 2,
 		"Number of spaces for indentation")
 	rootCmd.PersistentFlags().StringVarP(&mode, "mode", "m", "canonical",

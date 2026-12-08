@@ -64,15 +64,16 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	// The registry starts empty and grows as anchors are collected
 	// Also enable includes if they're enabled, so anchors in included files are collected
 	parseOpts := &Options{
-		Logger:           opts.Logger,
-		EnableAnchors:    true,
-		EnableIncludes:   opts.EnableIncludes,
-		Chroot:           opts.Chroot,
-		PackDir:          opts.PackDir,
-		anchorRegistry:   registry,
-		Indent:           opts.Indent,
-		CompactSeqIndent: opts.CompactSeqIndent,
-		QuotePreference:  opts.QuotePreference,
+		Logger:                 opts.Logger,
+		EnableAnchors:          true,
+		EnableIncludes:         opts.EnableIncludes,
+		Chroot:                 opts.Chroot,
+		PackDir:                opts.PackDir,
+		FollowExternalSymlinks: opts.FollowExternalSymlinks,
+		anchorRegistry:         registry,
+		Indent:                 opts.Indent,
+		CompactSeqIndent:       opts.CompactSeqIndent,
+		QuotePreference:        opts.QuotePreference,
 	}
 
 	// Track which files have been successfully parsed

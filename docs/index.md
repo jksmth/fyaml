@@ -60,6 +60,7 @@ Small files, includes, and cross-file anchors, packed into one workflow. [See it
 - File names (without extension) become nested keys
 - Files starting with `@` merge into the parent directory
 - Root-level files merge directly into the output
+- File symlinks pack when the target stays inside the directory. Outside targets require `--follow-external-symlinks`. Directory symlinks are not followed. See [Symlinks](usage/file-naming.md#symlinks).
 - Output is deterministic. See [Output Modes](usage/output-modes.md) for details on canonical vs preserve modes
 
 ## Example
