@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.3](https://github.com/jksmth/fyaml/compare/v1.17.2...v1.17.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **include:** only treat ".." path elements as chroot escapes ([#146](https://github.com/jksmth/fyaml/issues/146)) ([0bba9e3](https://github.com/jksmth/fyaml/commit/0bba9e302511da0035a74d578fdffe50860ab8a8)), closes [#127](https://github.com/jksmth/fyaml/issues/127)
+
 ## [1.17.2](https://github.com/jksmth/fyaml/compare/v1.17.1...v1.17.2) (2026-12-08)
 
 
