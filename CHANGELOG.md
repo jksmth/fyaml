@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.5](https://github.com/jksmth/fyaml/compare/v1.17.4...v1.17.5) (2026-12-08)
+
+
+### Bug Fixes
+
+* **anchors:** resolve cross-file anchors with a go-yaml alias-data plugin ([#151](https://github.com/jksmth/fyaml/issues/151)) ([4034bbc](https://github.com/jksmth/fyaml/commit/4034bbccb8cf60eda154cedb871df562f7f02c0c))
+
 ## [1.17.4](https://github.com/jksmth/fyaml/compare/v1.17.3...v1.17.4) (2026-12-08)
 
 
