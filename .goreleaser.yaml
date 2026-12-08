@@ -77,9 +77,13 @@ dockers_v2:
   - id: scratch
     images:
       - "ghcr.io/jksmth/fyaml"
+    # Floating tag only for a stable release from main.
+    # FYAML_MAINTENANCE=true (release-1.x) and any prerelease (.Prerelease,
+    # the tag's semver prerelease, for example alpha.1) keep the version tag
+    # only. An empty result is omitted.
     tags:
       - "{{ .Version }}"
-      - latest
+      - '{{ if and (not .Prerelease) (ne (index .Env "FYAML_MAINTENANCE") "true") }}latest{{ end }}'
     platforms:
       - linux/amd64
       - linux/arm64
@@ -90,7 +94,7 @@ dockers_v2:
     dockerfile: Dockerfile.alpine
     tags:
       - "{{ .Version }}-alpine"
-      - latest-alpine
+      - '{{ if and (not .Prerelease) (ne (index .Env "FYAML_MAINTENANCE") "true") }}latest-alpine{{ end }}'
     platforms:
       - linux/amd64
       - linux/arm64
@@ -112,7 +116,9 @@ homebrew_casks:
       git:
         url: "git@github.com:jksmth/homebrew-tap.git"
         private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
-    skip_upload: "{{ if index .Env \"HOMEBREW_TAP_DEPLOY_KEY\" }}false{{ else }}true{{ end }}"
+    # Upload only when the tap key is set and this is a stable release from main.
+    # Maintenance builds and prereleases set skip_upload.
+    skip_upload: '{{ if and (index .Env "HOMEBREW_TAP_DEPLOY_KEY") (ne (index .Env "FYAML_MAINTENANCE") "true") (not .Prerelease) }}false{{ else }}true{{ end }}'
     homepage: "https://github.com/jksmth/fyaml"
     description: "Compile directory-structured YAML/JSON files into a single document"
     license: MIT
@@ -126,3 +132,9 @@ homebrew_casks:
 
 release:
   mode: keep-existing
+  # auto: mark the GitHub release as a prerelease only when the tag has a
+  # prerelease suffix. Stable tags stay non-prerelease, as before.
+  prerelease: auto
+  # true for a stable release from main. false for release-1.x
+  # (FYAML_MAINTENANCE=true) and for prereleases, so they do not move latest.
+  make_latest: '{{ if or .Prerelease (eq (index .Env "FYAML_MAINTENANCE") "true") }}false{{ else }}true{{ end }}'

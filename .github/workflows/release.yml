@@ -2,7 +2,9 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, release-1.x]
+  pull_request:
+    branches: [main, release-1.x]
 
 permissions:
   contents: read
@@ -11,7 +13,10 @@ permissions:
   attestations: read
 
 jobs:
+  # release-please opens a release PR against target-branch. On pull_request,
+  # github.ref_name is not the branch name, so publishing stays push-only.
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -24,76 +29,109 @@ jobs:
         with:
           fetch-depth: 0
 
+      # main and release-1.x need different versioning, so each branch has
+      # its own config and manifest. release-type is omitted: setting it makes
+      # release-please-action v5 ignore these files.
+      - name: Select release-please config
+        id: rp-config
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_NAME}" == "release-1.x" ]]; then
+            echo "config-file=release-please-config-1.x.json" >> "${GITHUB_OUTPUT}"
+            echo "manifest-file=.release-please-manifest-1.x.json" >> "${GITHUB_OUTPUT}"
+          else
+            echo "config-file=release-please-config.json" >> "${GITHUB_OUTPUT}"
+            echo "manifest-file=.release-please-manifest.json" >> "${GITHUB_OUTPUT}"
+          fi
+
       - id: rp
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-          release-type: go
+          target-branch: ${{ github.ref_name }}
+          config-file: ${{ steps.rp-config.outputs.config-file }}
+          manifest-file: ${{ steps.rp-config.outputs.manifest-file }}
 
       - name: Auto-merge patch release PRs
         if: ${{ steps.rp.outputs.pr != '' && steps.rp.outputs.release_created != 'true' }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           PR_JSON: ${{ steps.rp.outputs.pr }}
+          RELEASE_PLEASE_MANIFEST: ${{ steps.rp-config.outputs.manifest-file }}
         run: |
           set -euo pipefail
-          
+
           # Extract PR number from JSON object (release-please-action v5 returns JSON)
           PR_NUMBER=$(echo "${PR_JSON}" | jq -r '.number')
           if [[ -z "${PR_NUMBER}" ]] || [[ "${PR_NUMBER}" == "null" ]]; then
             echo "Warning: Could not extract PR number from output, skipping auto-merge"
             exit 0
           fi
-          
+
           echo "Release PR #${PR_NUMBER} detected, checking if it's a patch release..."
-          
+
           # Get PR title to extract version
           PR_TITLE=$(gh pr view "${PR_NUMBER}" --json title --jq '.title' 2>/dev/null || echo "")
           if [[ -z "${PR_TITLE}" ]]; then
             echo "Warning: Could not fetch PR title, skipping auto-merge"
             exit 0
           fi
-          
+
           echo "PR title: ${PR_TITLE}"
-          
-          # Extract version from title (format: "chore(main): release X.Y.Z" or "chore: release X.Y.Z")
-          NEW_VERSION=$(echo "${PR_TITLE}" | grep -oP 'release \K[0-9]+\.[0-9]+\.[0-9]+' || echo "")
+
+          # Keep the prerelease suffix so 2.0.0-alpha.N is not treated as 2.0.0.
+          # Titles look like "chore(main): release X.Y.Z" or "chore(release-1.x): release X.Y.Z".
+          NEW_VERSION=$(echo "${PR_TITLE}" | grep -oP 'release \K[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' || true)
           if [[ -z "${NEW_VERSION}" ]]; then
             echo "Warning: Could not parse version from PR title, skipping auto-merge"
             exit 0
           fi
-          
-          echo "New version: ${NEW_VERSION}"
-          
-          # Get latest released version
-          # Prefer .release-please-manifest.json if it exists, otherwise use git tags
-          if [[ -f .release-please-manifest.json ]]; then
-            LATEST_VERSION=$(jq -r '.["."] // empty' .release-please-manifest.json)
-            if [[ -n "${LATEST_VERSION}" ]]; then
-              echo "Latest version (from manifest): ${LATEST_VERSION}"
-            else
-              # Manifest exists but root package not found, fall back to tags
-              LATEST_TAG=$(git tag --sort=-v:refname | head -1 || echo "v0.0.0")
-              LATEST_VERSION="${LATEST_TAG#v}"
-              echo "Latest version (from tags, manifest empty): ${LATEST_VERSION}"
-            fi
-          else
-            LATEST_TAG=$(git tag --sort=-v:refname | head -1 || echo "v0.0.0")
-            LATEST_VERSION="${LATEST_TAG#v}"
-            echo "Latest version (from tags): ${LATEST_VERSION}"
-          fi
-          
-          # Strip leading 'v' and any pre-release suffix (e.g., -alpha, -beta, -rc.1)
           NEW_VERSION="${NEW_VERSION#v}"
-          NEW_VERSION="${NEW_VERSION%%-*}"
+          NEW_VERSION="${NEW_VERSION#V}"
+          echo "New version: ${NEW_VERSION}"
+
+          if [[ "${NEW_VERSION}" == *-* ]]; then
+            echo "✗ Prerelease (${NEW_VERSION}) requires manual merge"
+            exit 0
+          fi
+
+          # Latest version on this branch: its manifest, else the highest semver
+          # tag merged into HEAD. Never the global highest tag.
+          LATEST_VERSION=""
+          if [[ -n "${RELEASE_PLEASE_MANIFEST}" && -f "${RELEASE_PLEASE_MANIFEST}" ]]; then
+            LATEST_VERSION=$(jq -r '.["."] // empty' "${RELEASE_PLEASE_MANIFEST}")
+            if [[ -n "${LATEST_VERSION}" ]]; then
+              echo "Latest version on ${GITHUB_REF_NAME} (from ${RELEASE_PLEASE_MANIFEST}): ${LATEST_VERSION}"
+            fi
+          fi
+          if [[ -z "${LATEST_VERSION}" ]]; then
+            git fetch --force --tags
+            LATEST_TAG=$(git tag --merged HEAD --sort=-v:refname | grep -E -m 1 '^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || true)
+            if [[ -z "${LATEST_TAG}" ]]; then
+              LATEST_TAG="v0.0.0"
+            fi
+            LATEST_VERSION="${LATEST_TAG#v}"
+            LATEST_VERSION="${LATEST_VERSION#V}"
+            echo "Latest version on ${GITHUB_REF_NAME} (from tags merged into HEAD): ${LATEST_VERSION}"
+          fi
           LATEST_VERSION="${LATEST_VERSION#v}"
-          LATEST_VERSION="${LATEST_VERSION%%-*}"
-          
+          LATEST_VERSION="${LATEST_VERSION#V}"
+
+          if [[ "${LATEST_VERSION}" == *-* ]]; then
+            echo "✗ Latest version on ${GITHUB_REF_NAME} is a prerelease (${LATEST_VERSION}); not auto-merging"
+            exit 0
+          fi
+          if [[ ! "${NEW_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ ! "${LATEST_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Warning: need stable X.Y.Z versions to compare (${LATEST_VERSION} → ${NEW_VERSION}), skipping auto-merge"
+            exit 0
+          fi
+
           # Parse versions into components
           IFS='.' read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "${NEW_VERSION}"
           IFS='.' read -r OLD_MAJOR OLD_MINOR OLD_PATCH <<< "${LATEST_VERSION}"
-          
-          # Check if it's a patch release (same major.minor, only patch changed)
+
+          # Patch release only: same major.minor, patch increased.
+          # Prereleases already returned above. Major and minor stay manual.
           if [[ "${NEW_MAJOR}" == "${OLD_MAJOR}" ]] && [[ "${NEW_MINOR}" == "${OLD_MINOR}" ]] && [[ "${NEW_PATCH}" -gt "${OLD_PATCH}" ]]; then
             echo "✓ Patch release detected (${LATEST_VERSION} → ${NEW_VERSION}), enabling auto-merge..."
             
@@ -163,6 +201,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           COSIGN_EXPERIMENTAL: 1
+          # Read by .goreleaser.yaml. Prereleases are detected there via .Prerelease.
+          FYAML_MAINTENANCE: ${{ github.ref_name == 'release-1.x' && 'true' || 'false' }}
 
       - name: Attest build provenance for checksums
         if: ${{ steps.rp.outputs.release_created == 'true' }}
@@ -175,3 +215,15 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: ./dist/digests.txt
+
+  # A passing job on pull_request so a required check is not left pending.
+  # release-please does not run here.
+  pull_request:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Release publishing runs on push only
+        run: |
+          echo "Pull request target: ${{ github.base_ref }}"
+          echo "release-please and GoReleaser run on push to main and release-1.x."
+          echo "They do not open release PRs or publish artifacts from pull_request events."

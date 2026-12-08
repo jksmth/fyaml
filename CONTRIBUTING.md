@@ -96,6 +96,17 @@ This will run formatting checks, linting, and other validations before each comm
 4. Update documentation if needed
 5. Submit a pull request with a clear description
 
+## Release branches
+
+`main` is v2 development. `release-1.x` is the v1.18 maintenance branch: it only takes cherry-picked critical fixes and releases `v1.18.x` patches.
+
+1. Fix on `main` first and merge that pull request.
+2. Cherry-pick that pull request onto `release-1.x`.
+3. release-please opens the 1.x release pull request against `release-1.x`.
+4. Merge the release pull request. That tags `v1.18.x`.
+
+Cherry-pick the fix, not the v2 changelog or manifest updates from `main`.
+
 ## Project Philosophy
 
 fyaml is intentionally minimal and focused:
