@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.9](https://github.com/jksmth/fyaml/compare/v1.17.8...v1.17.9) (2026-12-08)
+
+
+### Bug Fixes
+
+* **parse:** accept %YAML 1.2 directives ([#160](https://github.com/jksmth/fyaml/issues/160)) ([df2f098](https://github.com/jksmth/fyaml/commit/df2f098a546b41c917ac87fdfd860958d7cdfcfd))
+
 ## [1.17.8](https://github.com/jksmth/fyaml/compare/v1.17.7...v1.17.8) (2026-12-08)
 
 
