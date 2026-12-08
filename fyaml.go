@@ -31,6 +31,7 @@ import (
 //   - MergeStrategy defaults to MergeShallow
 //   - Indent defaults to 2
 //   - Logger defaults to a no-op logger if nil
+//   - FollowExternalSymlinks defaults to false (outside file symlinks fail the pack)
 //
 // Returns the packed document as bytes, or an error if packing fails.
 func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
@@ -129,17 +130,18 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 
 	// Create processing options
 	procOpts := &filetree.Options{
-		EnableIncludes:   opts.EnableIncludes,
-		Chroot:           chroot,
-		PackDir:          absDir,
-		ConvertBooleans:  opts.ConvertBooleans,
-		Mode:             mode,
-		MergeStrategy:    mergeStrategy,
-		EnableAnchors:    opts.EnableAnchors,
-		Indent:           opts.Indent,
-		CompactSeqIndent: opts.CompactSeqIndent,
-		QuotePreference:  opts.QuotePreference,
-		Logger:           log,
+		EnableIncludes:         opts.EnableIncludes,
+		Chroot:                 chroot,
+		PackDir:                absDir,
+		ConvertBooleans:        opts.ConvertBooleans,
+		Mode:                   mode,
+		MergeStrategy:          mergeStrategy,
+		EnableAnchors:          opts.EnableAnchors,
+		FollowExternalSymlinks: opts.FollowExternalSymlinks,
+		Indent:                 opts.Indent,
+		CompactSeqIndent:       opts.CompactSeqIndent,
+		QuotePreference:        opts.QuotePreference,
+		Logger:                 log,
 	}
 
 	// Check for context cancellation before marshaling

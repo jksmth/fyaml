@@ -243,18 +243,19 @@ Configures how a directory is packed into a single document.
 
 ```go
 type PackOptions struct {
-    Dir              string        // Required: directory to pack
-    Format           Format        // Output format (default: FormatYAML)
-    Mode             Mode          // Output mode (default: ModeCanonical)
-    MergeStrategy    MergeStrategy // Merge strategy (default: MergeShallow)
-    EnableIncludes   bool          // Process include directives
-    EnableAnchors    bool          // Enable anchor references across files
-    ConvertBooleans  bool          // Convert YAML 1.1 booleans
-    Chroot           string        // Security boundary for includes (default: Dir)
-    Indent           int           // Indentation spaces (default: 2)
-    CompactSeqIndent *bool         // Sequence indentation style (default: non-compact/full block)
-    QuotePreference  string        // String quoting preference (default: legacy)
-    Logger           Logger        // Optional logger (default: no-op)
+    Dir                    string        // Required: directory to pack
+    Format                 Format        // Output format (default: FormatYAML)
+    Mode                   Mode          // Output mode (default: ModeCanonical)
+    MergeStrategy          MergeStrategy // Merge strategy (default: MergeShallow)
+    EnableIncludes         bool          // Process include directives
+    EnableAnchors          bool          // Enable anchor references across files
+    FollowExternalSymlinks bool          // Pack file symlinks that resolve outside the pack directory
+    ConvertBooleans        bool          // Convert YAML 1.1 booleans
+    Chroot                 string        // Security boundary for includes (default: Dir)
+    Indent                 int           // Indentation spaces (default: 2)
+    CompactSeqIndent       *bool         // Sequence indentation style (default: non-compact/full block)
+    QuotePreference        string        // String quoting preference (default: legacy)
+    Logger                 Logger        // Optional logger (default: no-op)
 }
 ```
 
@@ -266,6 +267,7 @@ type PackOptions struct {
 - **MergeStrategy** - Merge strategy. Defaults to `MergeShallow` if empty.
 - **EnableIncludes** - If true, processes `!include`, `!include-text`, and `<<include()>>` directives.
 - **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file.
+- **FollowExternalSymlinks** - If true, file symlinks whose targets resolve outside the pack directory are packed. The default (`false`) fails the pack for those links. Directory symlinks are never followed. Dangling file symlinks always fail the pack. This applies to files in the tree only; `!include`, `!include-text`, and `<<include()>>` are unchanged. Matches the `--follow-external-symlinks` CLI flag.
 - **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.
 - **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, go-yaml v4 requires 2-9; values outside that range produce an error from the library. For JSON, must be at least 1.

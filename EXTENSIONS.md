@@ -11,6 +11,7 @@ This document describes extensions to the [FYAML specification](SPECIFICATION.md
 3. [Cross-File Anchors](#cross-file-anchors)
 4. [Boolean Conversion](#boolean-conversion)
 5. [@ Directory Support](#-directory-support)
+6. [External File Symlinks](#external-file-symlinks)
 
 ---
 
@@ -78,6 +79,19 @@ Directories starting with `@` merge their contents into the parent directory map
 **Note:** This extension mirrors the behavior of `@` files but applies to directories. It is not part of the FYAML specification.
 
 See [docs/usage.md#-directories](docs/usage.md#-directories) for complete usage documentation, examples, use cases, and edge cases.
+
+---
+
+## External File Symlinks
+
+**Status:** Extension
+**Opt-in:** Via `--follow-external-symlinks` flag (library: `PackOptions.FollowExternalSymlinks`)
+
+By default, a file symlink in the pack directory is packed only when its resolved target stays inside that directory. The flag also packs targets outside the directory.
+
+Directory symlinks are never followed. Dangling file symlinks always fail the pack. The flag applies to tree files only and does not change `!include`, `!include-text`, or `<<include()>>`.
+
+See [docs/usage/file-naming.md#symlinks](docs/usage/file-naming.md#symlinks) and [docs/reference.md#symlinks](docs/reference.md#symlinks).
 
 ---
 

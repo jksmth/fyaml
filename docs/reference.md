@@ -69,6 +69,7 @@ fyaml [global flags] [DIR] [flags]
 - `--dir string` - Explicitly specify directory to pack (avoids subcommand conflicts)
 - `--enable-anchors` - Enable anchor references across different files (extension)
 - `--enable-includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (extension)
+- `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
 - `--indent int` - Number of spaces for indentation. Valid range: 2-9 (default: `2`)
 - `--compact-sequences` - Use compact sequence style (`- `) instead of full block (`  - `). Default: false (full block, v3 compatible)
@@ -166,6 +167,30 @@ fyaml --version
 **Exit Codes:**
 
 - `0` - Success
+
+## Symlinks
+
+fyaml walks the pack directory without following directory symlinks. A symlink to a directory is skipped, including one whose name ends in `.yml`, `.yaml`, or `.json`.
+
+File symlinks use the link's own name for the same filters as regular files. A link named `notes.txt` or `.secret.yml` is skipped. A link named `alias.yml` is packed under the key `alias`. The target's file name is not used as the key.
+
+The target is packed when the fully resolved path (symlink chains included) stays inside the pack directory. The pack directory is resolved the same way, so a pack path that runs through a symlinked parent, such as macOS `/tmp` pointing at `/private/tmp`, still counts as inside.
+
+A file symlink that resolves outside the pack directory fails the pack:
+
+```text
+symlink leak.yml points outside the pack directory (/tmp/fyaml-secret.yml); use --follow-external-symlinks to allow
+```
+
+`--follow-external-symlinks` packs those outside targets. The flag applies to files in the tree. `!include`, `!include-text`, and `<<include()>>` keep their own path checks.
+
+A dangling file symlink fails the pack and names the link:
+
+```text
+symlink gone.yml is broken: target /path/to/missing.yml does not exist
+```
+
+Sockets, FIFOs, and device files are skipped and are not opened. The same applies when a file symlink's final target is one of those.
 
 ## Flags Reference
 
@@ -517,6 +542,24 @@ command: <<include(scripts/hello.sh)>>
 **Note:** Without this flag, include directives and tags are passed through unchanged. This preserves backward compatibility and keeps the default behavior spec-compliant.
 
 **See also:** [Usage Guide - File Includes](usage/file-includes.md) for complete usage documentation and examples.
+
+### `--follow-external-symlinks`
+
+Pack file symlinks whose targets resolve outside the pack directory.
+
+**Usage:**
+
+```bash
+fyaml config/ --follow-external-symlinks
+```
+
+**Default:** `false`
+
+Without the flag, a file symlink is packed only when its fully resolved target stays inside the pack directory. An outside target fails the pack and names the link, the target, and this flag. A dangling link always fails and names the link. Directory symlinks are never followed. Sockets, FIFOs, and device files are skipped.
+
+The flag applies to files walked in the pack tree. It does not change `!include`, `!include-text`, or `<<include()>>`.
+
+**See also:** [Symlinks](#symlinks) and [File Naming - Symlinks](usage/file-naming.md#symlinks).
 
 ### `--chroot`
 

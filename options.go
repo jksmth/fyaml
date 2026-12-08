@@ -56,6 +56,13 @@ type PackOptions struct {
 	// When enabled, anchors defined in one file can be referenced as aliases in another file.
 	EnableAnchors bool
 
+	// FollowExternalSymlinks packs file symlinks whose targets resolve outside
+	// the pack directory. The default (false) fails the pack for those links.
+	// Directory symlinks are never followed. Dangling file symlinks always fail
+	// the pack. This option applies to files in the tree only; !include,
+	// !include-text, and <<include()>> are unchanged.
+	FollowExternalSymlinks bool
+
 	// Indent is the number of spaces for indentation. Defaults to 2 if zero.
 	// For YAML, the value is passed to go-yaml v4 which requires 2-9; values outside
 	// that range produce an error from the library. For JSON, any value >= 1 is accepted.
