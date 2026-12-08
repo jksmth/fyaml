@@ -1,6 +1,6 @@
-false: feature disabled
-true: feature enabled
 disabled: false
 enabled: true
 maybe: "yes"
 name: on_call_service
+"off": feature disabled
+"on": feature enabled
