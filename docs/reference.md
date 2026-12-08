@@ -363,6 +363,7 @@ fyaml config/ --enable-anchors -o output.yml
 
 - Collects anchors from all files and makes them available for cross-file references
 - Resolves cross-file alias references during parsing
+- With `--enable-includes`, aliases inside `!include` files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files
 - Supplies collected anchors to the parser through a go-yaml alias-data plugin. A comment, blank line, or `%YAML` directive before `---` keeps its place in the file, so document numbering and error line numbers stay aligned with the source
 - Works with both alias references (`*alias`) and merge keys (`<<: *alias`)
 - Files that fail to parse won't contribute anchors to other files
