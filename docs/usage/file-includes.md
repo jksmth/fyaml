@@ -24,7 +24,7 @@ fyaml supports three include mechanisms:
 
 ## Flag off
 
-With `--enable-includes` omitted, those three forms stay in the packed document and fyaml exits 0. Each `!include` tag, `!include-text` tag, and scalar whose entire value is a `<<include(file)>>` directive produces a warning on stderr. The warning names the file and location and states that `--enable-includes` is required to process it. A `<<include()>>` token inside a longer string produces no warning.
+With `--enable-includes` omitted, those three forms stay in the packed document and fyaml exits 0. Each `!include` tag, `!include-text` tag, and scalar that contains a `<<include(file)>>` directive produces a warning on stderr. The warning names the file and location and states that `--enable-includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
 
 ## Security
 
@@ -141,13 +141,18 @@ entities:
 
 ## CircleCI Style (`<<include()>>`)
 
-The `<<include()>>` directive syntax is supported as an alias for `!include-text`. This syntax was inspired by CircleCI's orb pack implementation:
+The `<<include()>>` directive syntax follows CircleCI CLI's orb pack implementation. When the scalar is only the directive, it is an alias for `!include-text`. A directive inside a larger value is replaced in place, and one value may hold several directives.
 
 ```yaml
-# Both are equivalent:
+# Both are equivalent when the scalar is only the directive:
 command: !include-text scripts/hello.sh
 command: <<include(scripts/hello.sh)>>
+
+# Surrounding text stays. Each directive is replaced with that file's contents.
+run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 ```
+
+Replacement walks the original scalar once. Text brought in from a file is copied through unchanged, so a `<<include()>>` inside that file stays as written, and `<<` sequences in the file stay as written. A missing file is an error (`could not open path for inclusion`). The same rules apply to JSON strings: a value that is exactly the directive is replaced with the file contents, and a directive inside a longer JSON string is replaced in place.
 
 ## Combining Include Mechanisms
 

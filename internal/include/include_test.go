@@ -99,8 +99,8 @@ func TestMaybeIncludeFile_SubdirectoryInclude(t *testing.T) {
 }
 
 func TestMaybeIncludeFile_PreservesDoubleAngleBrackets(t *testing.T) {
-	// Content with << should be preserved as-is (not escaped)
-	// Since the regex requires exact matching, there's no risk of accidental processing
+	// Content with << is copied through unchanged. Included text is not
+	// scanned for further directives.
 	tmpDir := t.TempDir()
 	testFile := filepath.Join(tmpDir, "test.sh")
 	testContent := "echo '<<something>>'"
@@ -126,15 +126,66 @@ func TestMaybeIncludeFile_PreservesDoubleAngleBrackets(t *testing.T) {
 	}
 }
 
-func TestMaybeIncludeFile_ErrorMultipleIncludes(t *testing.T) {
-	input := "<<include(a.sh)>> <<include(b.sh)>>"
-
-	_, err := MaybeIncludeFile(input, "/tmp", "/tmp")
-	if err == nil {
-		t.Error("MaybeIncludeFile() expected error for multiple includes")
+func TestMaybeIncludeFile_EmbeddedAndMultiple(t *testing.T) {
+	tmpDir := t.TempDir()
+	absTmpDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatalf("Failed to get absolute path: %v", err)
 	}
-	if !strings.Contains(err.Error(), "multiple include statements") {
-		t.Errorf("MaybeIncludeFile() error = %v, want 'multiple include statements'", err)
+	files := map[string]string{
+		"a.txt":      "AAA",
+		"b.txt":      "BBB",
+		"angles.txt": "echo '<<something>>'",
+		"nested.txt": "<<include(b.txt)>>",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(tmpDir, name), []byte(content), 0600); err != nil {
+			t.Fatalf("Failed to write %s: %v", name, err)
+		}
+	}
+
+	tests := []struct {
+		name    string
+		input   string
+		want    string
+		wantErr string
+	}{
+		{name: "exact", input: "<<include(a.txt)>>", want: "AAA"},
+		{name: "exact whitespace", input: "<< include(a.txt) >>", want: "AAA"},
+		{name: "embedded", input: "prefix <<include(a.txt)>> suffix", want: "prefix AAA suffix"},
+		{name: "embedded quotes", input: `see "<<include(a.txt)>>"`, want: `see "AAA"`},
+		{name: "multiple", input: "<<include(a.txt)>> <<include(b.txt)>>", want: "AAA BBB"},
+		{name: "multiple with text", input: "echo <<include(a.txt)>> && echo <<include(b.txt)>>", want: "echo AAA && echo BBB"},
+		{name: "adjacent", input: "<<include(a.txt)>><<include(b.txt)>>", want: "AAABBB"},
+		{name: "repeated", input: "<<include(a.txt)>> <<include(a.txt)>>", want: "AAA AAA"},
+		{name: "exact does not rescan", input: "<<include(nested.txt)>>", want: "<<include(b.txt)>>"},
+		{name: "embedded does not rescan", input: "x <<include(nested.txt)>> y", want: "x <<include(b.txt)>> y"},
+		{name: "embedded keeps angle brackets", input: "pre <<include(angles.txt)>> post", want: "pre echo '<<something>>' post"},
+		{name: "missing exact", input: "<<include(missing.txt)>>", wantErr: "could not open"},
+		{name: "missing embedded", input: "see <<include(missing.txt)>>", wantErr: "could not open"},
+		{name: "missing second", input: "<<include(a.txt)>> <<include(missing.txt)>>", wantErr: "could not open"},
+		{name: "no directive", input: "plain text", want: "plain text"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := MaybeIncludeFile(tt.input, tmpDir, absTmpDir)
+			if tt.wantErr != "" {
+				if err == nil {
+					t.Fatalf("MaybeIncludeFile(%q) error = nil, want %q", tt.input, tt.wantErr)
+				}
+				if !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("MaybeIncludeFile(%q) error = %v, want %q", tt.input, err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("MaybeIncludeFile(%q) error = %v", tt.input, err)
+			}
+			if got != tt.want {
+				t.Fatalf("MaybeIncludeFile(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -169,20 +220,32 @@ func TestWholeIncludeDirective(t *testing.T) {
 	}
 }
 
-func TestMaybeIncludeFile_ErrorPartialMatch(t *testing.T) {
-	tests := []string{
+func TestContainsIncludeDirective(t *testing.T) {
+	contains := []string{
+		"<<include(test.sh)>>",
+		"<< include(a.txt) >>",
 		"echo <<include(test.sh)>>",
 		"<<include(test.sh)>> && exit",
 		"prefix <<include(test.sh)>> suffix",
+		"<<include(a.sh)>> <<include(b.sh)>>",
+		" <<include(a.sh)>>",
+		"<<include(a.sh)>> ",
 	}
-
-	for _, input := range tests {
-		_, err := MaybeIncludeFile(input, "/tmp", "/tmp")
-		if err == nil {
-			t.Errorf("MaybeIncludeFile(%q) expected error for partial match", input)
+	for _, s := range contains {
+		if !ContainsIncludeDirective(s) {
+			t.Errorf("ContainsIncludeDirective(%q) = false, want true", s)
 		}
-		if !strings.Contains(err.Error(), "entire string must be include statement") {
-			t.Errorf("MaybeIncludeFile(%q) error = %v, want 'entire string must be include statement'", input, err)
+	}
+	absent := []string{
+		"",
+		"plain",
+		"<<include()>>",
+		"<<notaninclude>>",
+		"include(file.txt)",
+	}
+	for _, s := range absent {
+		if ContainsIncludeDirective(s) {
+			t.Errorf("ContainsIncludeDirective(%q) = true, want false", s)
 		}
 	}
 }

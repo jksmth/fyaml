@@ -47,11 +47,11 @@ fyaml /path/to/pack
 
 **"!include at m.yml:1:4 requires --enable-includes to process it"**
 
-- A file contains `!include`, `!include-text`, or a scalar whose entire value is `<<include(file)>>`, and `--enable-includes` is off
+- A file contains `!include`, `!include-text`, or a `<<include(file)>>` directive, and `--enable-includes` is off
 - The pack still succeeds and the include text stays in the output
-- The same warning is written for `!include-text` and for a whole-value `<<include()>>` directive
+- The same warning is written for `!include-text` and for a scalar that contains `<<include()>>`, including when the directive is only part of the value
 
-**Solution:** Re-run with `--enable-includes` to expand the include. A `<<include()>>` token inside a longer string produces no warning.
+**Solution:** Re-run with `--enable-includes` to expand the include.
 
 **"expected a map, got a `<type>` which is not supported at this time for \"<filepath>\"**
 

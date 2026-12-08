@@ -64,14 +64,14 @@ func TestWarnDisabledIncludes_Repro(t *testing.T) {
 			body:    "x: echo <<include(nope.txt)>>\n",
 			mode:    ModePreserve,
 			wantOut: "x: echo <<include(nope.txt)>>\n",
-			wantLog: "",
+			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --enable-includes to process it\n",
 		},
 		{
 			name:    "embedded canonical",
 			body:    "x: echo <<include(nope.txt)>>\n",
 			mode:    ModeCanonical,
 			wantOut: "x: echo <<include(nope.txt)>>\n",
-			wantLog: "",
+			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --enable-includes to process it\n",
 		},
 	}
 
@@ -117,13 +117,14 @@ func TestWarnDisabledIncludes_OncePerOccurrence(t *testing.T) {
 		"[WARN] !include at m.yml:1:4 requires --enable-includes to process it",
 		"[WARN] !include-text at m.yml:2:4 requires --enable-includes to process it",
 		"[WARN] <<include()>> at m.yml:3:4 requires --enable-includes to process it",
+		"[WARN] <<include()>> at m.yml:4:4 requires --enable-includes to process it",
 		"[WARN] !include at m.yml:6:5 requires --enable-includes to process it",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log missing %q\n%s", want, got)
 		}
 	}
-	if strings.Contains(got, "keep <<include") || strings.Count(got, "[WARN]") != 4 {
+	if strings.Count(got, "[WARN]") != 5 {
 		t.Fatalf("warnings = %q", got)
 	}
 }
@@ -169,7 +170,7 @@ func TestWarnDisabledIncludes_Direct(t *testing.T) {
 			{Kind: yaml.ScalarNode, Value: "cmd"},
 			{Kind: yaml.ScalarNode, Tag: "!include-text", Value: "a.txt", Line: 3, Column: 3},
 			{Kind: yaml.ScalarNode, Value: "<< include(a.sh)>>"},
-			{Kind: yaml.ScalarNode, Value: "<<include(a.sh)>> <<include(b.sh)>>"},
+			{Kind: yaml.ScalarNode, Value: "<<include(a.sh)>> <<include(b.sh)>>", Line: 9, Column: 1},
 			{
 				Kind: yaml.SequenceNode,
 				Content: []*yaml.Node{
@@ -184,13 +185,15 @@ func TestWarnDisabledIncludes_Direct(t *testing.T) {
 		"[WARN] !include at sub/m.yml:2:1 requires --enable-includes to process it",
 		"[WARN] !include-text at sub/m.yml:3:3 requires --enable-includes to process it",
 		"[WARN] <<include()>> at sub/m.yml requires --enable-includes to process it",
+		"[WARN] <<include()>> at sub/m.yml:9:1 requires --enable-includes to process it",
 		"[WARN] <<include()>> at sub/m.yml:4:5 requires --enable-includes to process it",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log missing %q\n%s", want, got)
 		}
 	}
-	if strings.Contains(got, "b.sh") || strings.Count(got, "[WARN]") != 4 {
+	// One warning for the scalar that holds two directives, not one per directive.
+	if strings.Count(got, "[WARN]") != 5 {
 		t.Fatalf("warnings = %q", got)
 	}
 	if includeAt("m.yml", nil) != "m.yml" || includeAt("m.yml", &yaml.Node{}) != "m.yml" {
