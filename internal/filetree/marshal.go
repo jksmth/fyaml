@@ -32,17 +32,18 @@ const (
 // Options controls how the filetree is processed during marshaling.
 type Options struct {
 	// Include processing
-	EnableIncludes bool   // Process <<include(file)>> directives
+	EnableIncludes bool   // Process !include, !include-text, and <<include(file)>>
 	Chroot         string // Absolute path to chroot boundary (confinement boundary)
 	PackDir        string // Absolute pack directory; include-cycle paths are relative to it (empty: use Chroot)
 
 	// YAML processing
-	ConvertBooleans bool            // Convert unquoted YAML 1.1 booleans to true/false
-	Mode            Mode            // Marshaling mode: canonical (default) or preserve
-	MergeStrategy   MergeStrategy   // Merge strategy: shallow (default) or deep
-	EnableAnchors   bool            // Enable cross-file anchor resolution
-	anchorRegistry  *anchorRegistry // Internal: populated during processing when cross-file anchors enabled
-	anchorPlugin    *fyamlAnchors   // Internal: Alias-Data plugin, created once per Options
+	ConvertBooleans bool              // Convert unquoted YAML 1.1 booleans to true/false
+	Mode            Mode              // Marshaling mode: canonical (default) or preserve
+	MergeStrategy   MergeStrategy     // Merge strategy: shallow (default) or deep
+	EnableAnchors   bool              // Enable cross-file anchor resolution
+	anchorRegistry  *anchorRegistry   // Internal: populated during processing when cross-file anchors enabled
+	anchorPlugin    *fyamlAnchors     // Internal: Alias-Data plugin, created once per Options
+	anchorHint      *anchorHintPolicy // Internal: names the file that defines an unknown alias when anchors are off
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.
@@ -122,6 +123,13 @@ func (n *Node) Marshal(opts *Options) (interface{}, error) {
 			return nil, fmt.Errorf("failed to collect anchors: %w", err)
 		}
 		opts.anchorRegistry = registry
+	}
+	// With anchors disabled, install a document-scoped alias policy that can
+	// name the other file when an alias is unknown. The name index itself is
+	// built only on the first unknown alias, so a pack that already succeeds
+	// does not parse the tree a second time.
+	if opts != nil && !opts.EnableAnchors && opts.anchorHint == nil {
+		opts.anchorHint = newAnchorHint(n.root(), opts)
 	}
 
 	mode := ModeCanonical

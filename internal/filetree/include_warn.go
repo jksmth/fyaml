@@ -1,0 +1,39 @@
+package filetree
+
+import (
+	"fmt"
+
+	"github.com/jksmth/fyaml/internal/include"
+	"go.yaml.in/yaml/v4"
+)
+
+// warnDisabledIncludes logs include syntax that is left untouched because
+// --enable-includes is off. Nodes are not modified, so the packed bytes stay
+// the same and the command still exits 0.
+//
+// A warning is one occurrence: an !include or !include-text tag, or a scalar
+// whose entire value is a <<include(path)>> directive. A directive token
+// inside a longer string is left alone.
+func warnDisabledIncludes(n *yaml.Node, file string, opts *Options) {
+	if n == nil || opts == nil {
+		return
+	}
+	switch n.Tag {
+	case "!include", "!include-text":
+		opts.log().Warnf("%s at %s requires --enable-includes to process it", n.Tag, includeAt(file, n))
+	default:
+		if n.Kind == yaml.ScalarNode && include.WholeIncludeDirective(n.Value) {
+			opts.log().Warnf("<<include()>> at %s requires --enable-includes to process it", includeAt(file, n))
+		}
+	}
+	for _, child := range n.Content {
+		warnDisabledIncludes(child, file, opts)
+	}
+}
+
+func includeAt(file string, n *yaml.Node) string {
+	if n != nil && n.Line > 0 {
+		return fmt.Sprintf("%s:%d:%d", file, n.Line, n.Column)
+	}
+	return file
+}

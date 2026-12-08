@@ -35,7 +35,7 @@ See [docs/usage.md#output-format](docs/usage.md#output-format) and [docs/referen
 
 Process include directives to include content from other files. Supports three mechanisms: `!include` (parsed YAML structures), `!include-text` (raw text content), and `<<include()>>` (backward-compatible alias for `!include-text`).
 
-**Note:** This extension is not part of the FYAML specification. Without the flag, include directives are passed through unchanged, preserving spec-compliant behavior.
+**Note:** This extension is not part of the FYAML specification. Without the flag, include tags and whole-value `<<include(file)>>` directives are passed through unchanged, preserving spec-compliant behavior. fyaml writes a warning that names the file and says `--enable-includes` is required. A `<<include()>>` token inside a longer string produces no warning.
 
 Cyclic `!include` references are detected and reported as an error.
 
@@ -50,7 +50,7 @@ See [docs/usage.md#file-includes](docs/usage.md#file-includes) for complete usag
 
 Enable anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. This enables patterns like defining shared step configurations in one file and referencing them from pipeline files.
 
-**Note:** This extension is not part of the FYAML specification. Standard YAML anchors work within a single file. This extension extends that capability across files.
+**Note:** This extension is not part of the FYAML specification. Standard YAML anchors work within a single file. This extension extends that capability across files. Without the flag, an alias whose anchor is defined in another file fails with an error that names that file and `--enable-anchors`.
 
 See [docs/usage.md#yaml-anchors-and-aliases](docs/usage.md#yaml-anchors-and-aliases) for complete usage documentation.
 

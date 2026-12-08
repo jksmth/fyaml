@@ -1,0 +1,420 @@
+package filetree
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"go.yaml.in/yaml/v4"
+)
+
+func TestAnchorHint_Issue129(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"@anchors.yml":       "defaults: &d\n  timeout: 30\n  retries: 3\n",
+		"entities/item1.yml": "item:\n  cfg: *d\n",
+	}, nil)
+
+	for _, mode := range []Mode{ModePreserve, ModeCanonical} {
+		t.Run(string(mode), func(t *testing.T) {
+			opts := &Options{PackDir: dir, Mode: mode}
+			_, err := packMap(t, dir, opts)
+			const want = `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors`
+			assertErrorContains(t, err, want)
+			assertErrorContains(t, err, "entities/item1.yml:2:8:")
+			if opts.anchorHint == nil || !opts.anchorHint.built {
+				t.Fatal("anchor name index was not built after an unknown alias")
+			}
+		})
+	}
+}
+
+func TestAnchorHint_UnknownAnchorUnchanged(t *testing.T) {
+	// No file defines the name, so the host's ordinary message stays.
+	dir := createTestDir(t, map[string]string{
+		"entities/item1.yml": "item:\n  cfg: *missing\n",
+		"other.yml":          "name: svc\n",
+	}, nil)
+	opts := &Options{PackDir: dir, Mode: ModePreserve}
+	_, err := packMap(t, dir, opts)
+	assertErrorContains(t, err, "unknown anchor 'missing' referenced")
+	assertErrorContains(t, err, "entities/item1.yml:2:8:")
+	if strings.Contains(err.Error(), "--enable-anchors") {
+		t.Fatalf("error names the flag for an anchor defined nowhere: %v", err)
+	}
+	if opts.anchorHint == nil || !opts.anchorHint.built {
+		t.Fatal("looking up a missing name should still build the index")
+	}
+}
+
+func TestAnchorHint_SameFileKeepsOrdinaryError(t *testing.T) {
+	// Defined only in this file, after the alias or in another document.
+	// That is not "another file", so the message stays the host's.
+	tests := []struct {
+		name string
+		body string
+		line string
+	}{
+		{
+			name: "defined later in the same document",
+			body: "item:\n  cfg: *d\ndefaults: &d\n  timeout: 30\n",
+			line: ":2:8:",
+		},
+		{
+			name: "defined in an earlier document",
+			body: "defaults: &d\n  timeout: 30\n---\nitem:\n  cfg: *d\n",
+			line: ":5:8:",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := createTestDir(t, map[string]string{"item.yml": tt.body}, nil)
+			opts := &Options{PackDir: dir}
+			_, err := packMap(t, dir, opts)
+			assertErrorContains(t, err, "unknown anchor 'd' referenced")
+			assertErrorContains(t, err, tt.line)
+			if strings.Contains(err.Error(), "--enable-anchors") {
+				t.Fatalf("error names the flag for a same-file anchor: %v", err)
+			}
+		})
+	}
+}
+
+func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"plain.yml": "name: svc\ncount: 1\n",
+		"local.yml": "defaults: &d\n  timeout: 30\nitem:\n  cfg: *d\n",
+	}, nil)
+	opts := &Options{PackDir: dir, Mode: ModeCanonical}
+	got, err := packMap(t, dir, opts)
+	assertNoError(t, err)
+	// Root files merge into the pack root, so the local alias is a top-level key.
+	if asMapShared(t, getNestedMap(t, got, "item")["cfg"])["timeout"] != 30 {
+		t.Fatalf("local alias did not resolve: %#v", got)
+	}
+	if opts.anchorHint == nil {
+		t.Fatal("hint policy was not installed")
+	}
+	if opts.anchorHint.built {
+		t.Fatal("anchor name index was built for a pack that succeeded")
+	}
+
+	// Preserve mode keeps the alias text and still does not index.
+	pres := &Options{PackDir: dir, Mode: ModePreserve}
+	tree, err := NewTree(dir)
+	assertNoError(t, err)
+	result, err := tree.Marshal(pres)
+	assertNoError(t, err)
+	out := dumpNode(t, result.(*yaml.Node))
+	if !strings.Contains(out, "&d") || !strings.Contains(out, "*d") {
+		t.Fatalf("preserve output changed:\n%s", out)
+	}
+	if pres.anchorHint == nil || pres.anchorHint.built {
+		t.Fatal("preserve pack built the anchor name index")
+	}
+}
+
+func TestAnchorHint_AnchorsOnUnchanged(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"@anchors.yml":       "defaults: &d\n  timeout: 30\n  retries: 3\n",
+		"entities/item1.yml": "item:\n  cfg: *d\n",
+	}, nil)
+
+	canon := &Options{PackDir: dir, EnableAnchors: true, Mode: ModeCanonical}
+	got, err := packMap(t, dir, canon)
+	assertNoError(t, err)
+	assertTimeout(t, got, "defaults")
+	item := getNestedMap(t, getNestedMap(t, got, "entities"), "item1")
+	assertTimeout(t, getNestedMap(t, item, "item"), "cfg")
+	if canon.anchorHint != nil {
+		t.Fatal("anchors-on pack installed the hint policy")
+	}
+
+	pres := &Options{PackDir: dir, EnableAnchors: true, Mode: ModePreserve}
+	tree, err := NewTree(dir)
+	assertNoError(t, err)
+	result, err := tree.Marshal(pres)
+	assertNoError(t, err)
+	out := dumpNode(t, result.(*yaml.Node))
+	if !strings.Contains(out, "&d") || !strings.Contains(out, "*d") || !strings.Contains(out, "timeout: 30") {
+		t.Fatalf("anchors-on preserve output:\n%s", out)
+	}
+	if pres.anchorHint != nil {
+		t.Fatal("anchors-on preserve pack installed the hint policy")
+	}
+}
+
+func TestAnchorHint_LastOtherFile(t *testing.T) {
+	// z.yml sorts last among the files that define d, and that is the one named.
+	dir := createTestDir(t, map[string]string{
+		"@a.yml":  "defaults: &d\n  timeout: 1\n",
+		"use.yml": "item:\n  cfg: *d\n",
+		"z.yml":   "defaults: &d\n  timeout: 30\n",
+	}, nil)
+	opts := &Options{PackDir: dir}
+	_, err := packMap(t, dir, opts)
+	assertErrorContains(t, err, `unknown anchor "d" in use.yml: it is defined in z.yml; cross-file anchors need --enable-anchors`)
+	if strings.Contains(err.Error(), "@a.yml") {
+		t.Fatalf("error names an earlier definition: %v", err)
+	}
+}
+
+func TestAnchorHint_AnchorAfterUnknownAlias(t *testing.T) {
+	// a-use.yml sorts first, so the hint is raised before z-late.yml is packed.
+	// &d sits after an alias the default parser would reject; the index still
+	// has to see it.
+	dir := createTestDir(t, map[string]string{
+		"a-use.yml":  "item:\n  cfg: *d\n",
+		"z-late.yml": "use: *nope\ndefaults: &d\n  timeout: 9\n",
+	}, nil)
+	opts := &Options{PackDir: dir}
+	_, err := packMap(t, dir, opts)
+	assertErrorContains(t, err, `unknown anchor "d" in a-use.yml: it is defined in z-late.yml; cross-file anchors need --enable-anchors`)
+}
+
+func TestAnchorHint_MergeKey(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"@anchors.yml":       "defaults: &d\n  timeout: 30\n",
+		"entities/item1.yml": "item:\n  cfg:\n    <<: *d\n    name: x\n",
+	}, nil)
+	opts := &Options{PackDir: dir}
+	_, err := packMap(t, dir, opts)
+	assertErrorContains(t, err, `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors`)
+}
+
+func TestAnchorHint_Context(t *testing.T) {
+	local := scalarNode("local")
+	var calls int
+	h := &anchorHintPolicy{build: func() map[string][]string {
+		calls++
+		return map[string][]string{"d": {"@a.yml", "use.yml", "z.yml"}}
+	}}
+
+	ctx, err := h.forFile("use.yml").NewAliasDataContext(yaml.AliasDataServices{})
+	if err != nil {
+		t.Fatalf("NewAliasDataContext: %v", err)
+	}
+	if err := ctx.BeginDocument(); err != nil {
+		t.Fatalf("BeginDocument: %v", err)
+	}
+	if err := ctx.DefineAnchor("d", local); err != nil {
+		t.Fatalf("DefineAnchor: %v", err)
+	}
+	got, found, err := ctx.ResolveAlias("d")
+	if err != nil || !found || got != local {
+		t.Fatalf("same-document alias: got (%v, %v, %v)", got, found, err)
+	}
+	if calls != 0 || h.built {
+		t.Fatal("a resolved alias built the index")
+	}
+	if err := ctx.EndDocument(); err != nil {
+		t.Fatalf("EndDocument: %v", err)
+	}
+	if err := ctx.BeginDocument(); err != nil {
+		t.Fatalf("BeginDocument: %v", err)
+	}
+	// The next document does not see the previous one.
+	_, found, err = ctx.ResolveAlias("d")
+	if found || err == nil || !strings.Contains(err.Error(), "defined in z.yml") || !strings.Contains(err.Error(), "in use.yml") {
+		t.Fatalf("cross-document alias: found=%v err=%v", found, err)
+	}
+	if calls != 1 {
+		t.Fatalf("index builds = %d, want 1", calls)
+	}
+
+	other, err := h.forFile("z.yml").NewAliasDataContext(yaml.AliasDataServices{})
+	if err != nil {
+		t.Fatalf("NewAliasDataContext: %v", err)
+	}
+	if err := other.BeginDocument(); err != nil {
+		t.Fatalf("BeginDocument: %v", err)
+	}
+	_, _, err = other.ResolveAlias("d")
+	if err == nil || !strings.Contains(err.Error(), "defined in use.yml") || !strings.Contains(err.Error(), "in z.yml") {
+		t.Fatalf("current file should be skipped: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("index rebuilt: calls=%d", calls)
+	}
+
+	fresh := &anchorHintPolicy{build: func() map[string][]string {
+		return map[string][]string{"d": {"a.yml", "a.yml"}}
+	}}
+	same, err := fresh.forFile("a.yml").NewAliasDataContext(yaml.AliasDataServices{})
+	if err != nil {
+		t.Fatalf("NewAliasDataContext: %v", err)
+	}
+	if err := same.BeginDocument(); err != nil {
+		t.Fatalf("BeginDocument: %v", err)
+	}
+	got, found, err = same.ResolveAlias("d")
+	if err != nil || found || got != nil {
+		t.Fatalf("same-file only: got (%v, %v, %v), want not found", got, found, err)
+	}
+
+	bare := &anchorHintCtx{}
+	got, found, err = bare.ResolveAlias("d")
+	if err != nil || found || got != nil {
+		t.Fatalf("nil policy: got (%v, %v, %v)", got, found, err)
+	}
+	if anchorHintPlugin(nil, nil) != nil || anchorHintPlugin(&Options{}, &Node{}) != nil {
+		t.Fatal("anchorHintPlugin returned a plugin without a hint")
+	}
+}
+
+func TestAnchorHint_IndexOnceConcurrent(t *testing.T) {
+	var calls int
+	var mu sync.Mutex
+	h := &anchorHintPolicy{build: func() map[string][]string {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		return map[string][]string{"d": {"other.yml"}}
+	}}
+	var wg sync.WaitGroup
+	errCh := make(chan error, 8)
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx, err := h.forFile("a.yml").NewAliasDataContext(yaml.AliasDataServices{})
+			if err != nil {
+				errCh <- err
+				return
+			}
+			if err := ctx.BeginDocument(); err != nil {
+				errCh <- err
+				return
+			}
+			_, _, err = ctx.ResolveAlias("d")
+			errCh <- err
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		if err == nil || !strings.Contains(err.Error(), "defined in other.yml") {
+			t.Fatalf("concurrent resolve: %v", err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("index builds = %d, want 1", calls)
+	}
+}
+
+func TestPermissiveAnchors(t *testing.T) {
+	p := permissiveAnchors{}
+	ctx, err := p.NewAliasDataContext(yaml.AliasDataServices{})
+	if err != nil {
+		t.Fatalf("NewAliasDataContext: %v", err)
+	}
+	if err := ctx.BeginDocument(); err != nil {
+		t.Fatalf("BeginDocument: %v", err)
+	}
+	local := scalarNode("local")
+	if err := ctx.DefineAnchor("d", local); err != nil {
+		t.Fatalf("DefineAnchor: %v", err)
+	}
+	got, found, err := ctx.ResolveAlias("d")
+	if err != nil || !found || got != local {
+		t.Fatalf("known alias: got (%v, %v, %v)", got, found, err)
+	}
+	if err := ctx.EndDocument(); err != nil {
+		t.Fatalf("EndDocument: %v", err)
+	}
+	if err := ctx.BeginDocument(); err != nil {
+		t.Fatalf("BeginDocument: %v", err)
+	}
+	got, found, err = ctx.ResolveAlias("d")
+	if err != nil || !found || got == nil || got.Tag != "!!null" {
+		t.Fatalf("unknown alias: got (%v, %v, %v), want null", got, found, err)
+	}
+}
+
+func TestIndexAnchorNames(t *testing.T) {
+	if indexAnchorNames(nil, nil) == nil {
+		t.Fatal("nil root should return an empty index")
+	}
+	walkAnchors(nil, func(string) {})
+	walkAnchors(&yaml.Node{Anchor: "skip"}, nil)
+
+	dir := createTestDir(t, map[string]string{
+		"ok.yml":     "good: &kept\n  a: 1\n---\nbad: [\n",
+		"empty.yml":  "",
+		"nested.yml": "wrap:\n  inner: &inner\n    n: 1\n",
+	}, nil)
+	abs, err := filepath.Abs(dir)
+	assertNoError(t, err)
+
+	gonePath := filepath.Join(abs, "gone.yml")
+	if err := os.WriteFile(gonePath, []byte("a: &gone 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	goneInfo, err := os.Stat(gonePath)
+	assertNoError(t, err)
+	if err := os.Remove(gonePath); err != nil {
+		t.Fatal(err)
+	}
+
+	skipSymlinks(t)
+	linkPath := filepath.Join(abs, "link.yml")
+	mustSymlink(t, abs, linkPath)
+	linkInfo, err := os.Lstat(linkPath)
+	assertNoError(t, err)
+
+	tree, err := NewTree(abs)
+	assertNoError(t, err)
+	tree.Children = append(tree.Children,
+		&Node{Info: goneInfo, FullPath: gonePath, Parent: tree},
+		&Node{Info: linkInfo, FullPath: linkPath, Parent: tree},
+	)
+
+	idx := indexAnchorNames(tree, &Options{PackDir: abs})
+	if got := idx["kept"]; len(got) != 1 || got[0] != "ok.yml" {
+		t.Fatalf("kept = %v, want [ok.yml]", got)
+	}
+	if got := idx["inner"]; len(got) != 1 || got[0] != "nested.yml" {
+		t.Fatalf("inner = %v, want [nested.yml]", got)
+	}
+	if _, ok := idx["gone"]; ok {
+		t.Fatalf("missing file contributed an anchor: %v", idx["gone"])
+	}
+
+	orig := newAnchorIndexLoader
+	t.Cleanup(func() { newAnchorIndexLoader = orig })
+	newAnchorIndexLoader = func([]byte) (*yaml.Loader, error) {
+		return nil, errors.New("loader failed")
+	}
+	if len(indexAnchorNames(tree, &Options{PackDir: abs})) != 0 {
+		t.Fatal("loader error should skip every file")
+	}
+}
+
+func TestAnchorHint_IndexNilBuild(t *testing.T) {
+	empty := &anchorHintPolicy{}
+	if len(empty.index()) != 0 || !empty.built {
+		t.Fatal("nil build should yield an empty index")
+	}
+	builtNil := &anchorHintPolicy{build: func() map[string][]string { return nil }}
+	if len(builtNil.index()) != 0 || !builtNil.built {
+		t.Fatal("nil index should be replaced with an empty map")
+	}
+}
+
+func TestAnchorHint_LocalMergeDoesNotIndex(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"item.yml": "defaults: &d\n  timeout: 30\nitem:\n  cfg:\n    <<: *d\n    name: x\n",
+	}, nil)
+	opts := &Options{PackDir: dir, Mode: ModeCanonical}
+	got, err := packMap(t, dir, opts)
+	assertNoError(t, err)
+	cfg := asMapShared(t, getNestedMap(t, got, "item")["cfg"])
+	if cfg["timeout"] != 30 || cfg["name"] != "x" {
+		t.Fatalf("merge = %#v", cfg)
+	}
+	if opts.anchorHint == nil || opts.anchorHint.built {
+		t.Fatal("local merge built the anchor name index")
+	}
+}

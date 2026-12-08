@@ -170,7 +170,7 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&format, "format", "f", "yaml",
 		"Output format: yaml or json (default: yaml)")
 	rootCmd.PersistentFlags().BoolVar(&enableIncludes, "enable-includes", false,
-		"Process <<include(file)>> directives (extension)")
+		"Process !include, !include-text, and <<include(file)>> (extension)")
 	rootCmd.PersistentFlags().BoolVar(&convertBooleans, "convert-booleans", false,
 		"Convert unquoted YAML 1.1 boolean values (on/off, yes/no) to true/false")
 	rootCmd.PersistentFlags().BoolVar(&enableAnchors, "enable-anchors", false,

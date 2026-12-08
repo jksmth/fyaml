@@ -354,6 +354,17 @@ func ProcessIncludeTextTag(n *yaml.Node, baseDir string, chroot string) error {
 	}, baseDir, chroot)
 }
 
+// WholeIncludeDirective reports whether s is exactly one <<include(path)>>
+// directive, the form InlineIncludes replaces. A directive token inside a
+// longer string is not a whole directive, and neither is more than one.
+func WholeIncludeDirective(s string) bool {
+	if s == "" {
+		return false
+	}
+	matches := includeRegex.FindAllStringSubmatch(s, 2)
+	return len(matches) == 1 && matches[0][0] == s
+}
+
 // MaybeIncludeFile checks if the string s is an include directive and returns
 // the file contents if so. Returns the original string if not an include.
 //

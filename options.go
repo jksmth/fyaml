@@ -47,6 +47,9 @@ type PackOptions struct {
 	MergeStrategy MergeStrategy
 
 	// EnableIncludes processes !include, !include-text, and <<include()>> directives.
+	// When false, those forms stay in the document. A warning is logged for each
+	// !include tag, !include-text tag, and scalar whose entire value is one
+	// <<include()>> directive. A nil Logger drops the warning.
 	EnableIncludes bool
 
 	// ConvertBooleans converts unquoted YAML 1.1 booleans (on/off, yes/no) to YAML 1.2 (true/false).
@@ -54,6 +57,9 @@ type PackOptions struct {
 
 	// EnableAnchors enables anchor references across different files.
 	// When enabled, anchors defined in one file can be referenced as aliases in another file.
+	// When disabled, an alias whose anchor is defined in another file fails with an
+	// error that names that file and --enable-anchors. An unknown alias that no
+	// other file defines keeps the ordinary unknown-anchor error.
 	EnableAnchors bool
 
 	// FollowExternalSymlinks packs file symlinks whose targets resolve outside

@@ -38,6 +38,21 @@ fyaml /path/to/pack
 
 **Solution:** Check the error message for the specific file path, then validate that file's YAML/JSON syntax.
 
+**"unknown anchor \"d\" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors"**
+
+- An alias refers to an anchor defined in a different file, and `--enable-anchors` is off
+- The message keeps the file, line, and column of the alias
+
+**Solution:** Re-run with `--enable-anchors`, or define the anchor in the same document. An anchor that no file defines still reports the ordinary `unknown anchor 'd' referenced` error.
+
+**"!include at m.yml:1:4 requires --enable-includes to process it"**
+
+- A file contains `!include`, `!include-text`, or a scalar whose entire value is `<<include(file)>>`, and `--enable-includes` is off
+- The pack still succeeds and the include text stays in the output
+- The same warning is written for `!include-text` and for a whole-value `<<include()>>` directive
+
+**Solution:** Re-run with `--enable-includes` to expand the include. A `<<include()>>` token inside a longer string produces no warning.
+
 **"expected a map, got a `<type>` which is not supported at this time for \"<filepath>\"**
 
 - File has top-level scalar (e.g., just `hello`) or array (e.g., `- item1`) instead of a map

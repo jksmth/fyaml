@@ -368,6 +368,10 @@ fyaml config/ --enable-anchors -o output.yml
 - Works with both alias references (`*alias`) and merge keys (`<<: *alias`)
 - Files that fail to parse won't contribute anchors to other files
 
+**When the flag is off:**
+
+An alias resolves only against anchors earlier in the same document. If the name is missing there and another file in the pack defines it, packing fails. The error names the alias, the file that uses it, the file that defines it (relative to the pack directory), and `--enable-anchors`. The alias's line and column stay in the message. When no other file defines the name, the error stays the ordinary unknown-anchor message. fyaml looks up anchor names across the pack only after an unknown alias is seen.
+
 **Mode Differences:**
 
 - **Canonical mode**: Aliases are expanded into their full content
@@ -541,7 +545,7 @@ command: <<include(scripts/hello.sh)>>
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
 - Cyclic `!include` — include cycles are detected and reported as an error
 
-**Note:** Without this flag, include directives and tags are passed through unchanged. This preserves backward compatibility and keeps the default behavior spec-compliant.
+**Note:** Without this flag, `!include`, `!include-text`, and a scalar whose entire value is a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--enable-includes` is required to process it. A `<<include()>>` token inside a longer string stays as written and produces no warning.
 
 **See also:** [Usage Guide - File Includes](usage/file-includes.md) for complete usage documentation and examples.
 
