@@ -133,7 +133,8 @@ entity:
 
 - **Requires `--enable-anchors` flag** - Cross-file anchor resolution is opt-in
 - **Files must parse successfully** - If a file fails to parse (invalid YAML or syntax errors), its anchors won't be available to other files
-- **Anchor resolution order** - Anchors are collected from all files first, then resolved. This means you can reference anchors defined in files that appear later in the directory structure
+- **Anchor resolution order** - Anchors are collected from all files first, then resolved. This means you can reference anchors defined in files that appear later in the directory structure. Within a file, an alias uses an anchor defined earlier in that document, then one from an earlier document in the same file, then the tree-wide definition (last definition wins)
+- **Leading document markers** - A comment, blank line, or `%YAML` directive before `---` is valid with `--enable-anchors`. Cross-file anchors are passed to the parser through a go-yaml alias-data plugin, and the file text is parsed as written
 - **Preserve mode behavior (YAML only)** - In preserve mode with YAML output, alias references (`*alias`) are preserved in the output rather than expanded (this is intentional to preserve the original structure). In JSON output, aliases are always expanded regardless of mode
 
 ## Preserve Mode Validation

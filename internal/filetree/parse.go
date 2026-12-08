@@ -11,7 +11,6 @@ import (
 
 	"github.com/jksmth/fyaml/internal/include"
 	"go.yaml.in/yaml/v4"
-	"go.yaml.in/yaml/v4/plugin/aliasdata"
 )
 
 // parseYAMLFile reads and parses a YAML file, applying includes and boolean conversion.
@@ -56,52 +55,25 @@ func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 	return root, nil
 }
 
-// prepareYAMLBuffer reads the file and optionally prepends anchor definitions.
-// Returns the YAML buffer and whether anchor definitions were prepended.
-func (n *Node) prepareYAMLBuffer(opts *Options) ([]byte, bool, error) {
-	buf, err := n.readPackFile(opts)
-	if err != nil {
-		return nil, false, err
-	}
-	// Non-regular targets (sockets, FIFOs, devices, directories) are skipped.
-	if buf == nil {
-		return nil, false, nil
-	}
-
-	if !opts.hasAnchors() {
-		return buf, false, nil
-	}
-
-	prepended, prependErr := prependAnchorsToYAML(buf, opts.anchorRegistry, opts)
-	if prependErr != nil {
-		// If prepending fails, try parsing without it (might work if no cross-file aliases)
-		opts.log().Debugf("Failed to prepend anchors to %s, trying without: %v", n.FullPath, prependErr)
-		return buf, false, nil
-	}
-
-	// Only mark as prepended if the buffer actually changed
-	// (prependAnchorsToYAML returns original buffer if no anchors)
-	hasPrependedAnchors := !bytes.Equal(prepended, buf)
-	return prepended, hasPrependedAnchors, nil
+// prepareYAMLBuffer reads the file bytes to parse.
+// Cross-file anchors are supplied by the alias-data plugin.
+func (n *Node) prepareYAMLBuffer(opts *Options) ([]byte, error) {
+	return n.readPackFile(opts)
 }
 
 // decodeYAMLDocuments reads and decodes all YAML documents from the file.
 // Returns a slice of document content nodes (one per document).
 func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
-	buf, hasPrependedAnchors, err := n.prepareYAMLBuffer(opts)
+	buf, err := n.prepareYAMLBuffer(opts)
 	if err != nil {
 		return nil, err
 	}
 
-	// Configure loader options for cross-document anchors if enabled
+	// With anchors enabled, one plugin resolves aliases against earlier anchors
+	// in this document, earlier documents in this file, then the tree registry.
 	loaderOpts := []yaml.Option{}
 	if opts != nil && opts.EnableAnchors {
-		// Enable stream-level anchors so anchors are retained across documents
-		aliasdataPlugin, err := aliasdata.New(aliasdata.WithStream(true))
-		if err != nil {
-			return nil, err
-		}
-		loaderOpts = append(loaderOpts, yaml.WithPlugin(aliasdataPlugin))
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPlugin(opts)))
 	}
 
 	loader, err := yaml.NewLoader(bytes.NewReader(buf), loaderOpts...)
@@ -119,22 +91,15 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 			return nil, formatYAMLError(err, n.FullPath)
 		}
 
-		// Always skip empty documents
+		// Skip documents with no content. A null scalar (an explicit empty
+		// document, for example) still has content and is rejected later as a non-map.
 		if len(doc.Content) == 0 {
 			continue
 		}
 
-		contentNode := doc.Content[0]
-
-		// Skip the first document when anchors were prepended (anchor definitions)
-		if hasPrependedAnchors {
-			hasPrependedAnchors = false
-			continue
-		}
-
-		// Keep all user documents (supports multi-document files)
-		// Note: mergeDocuments will validate that all documents are mappings
-		documents = append(documents, contentNode)
+		// Keep all user documents (supports multi-document files).
+		// mergeDocuments validates that all documents are mappings.
+		documents = append(documents, doc.Content[0])
 	}
 
 	return documents, nil

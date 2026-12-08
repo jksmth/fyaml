@@ -2,10 +2,6 @@
 package filetree
 
 import (
-	"bytes"
-	"fmt"
-	"sort"
-
 	"go.yaml.in/yaml/v4"
 )
 
@@ -48,8 +44,9 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 
 // collectAnchorsFromTree walks the file tree and collects anchors from all files.
 // Uses an incremental approach: parses files that succeed, collects their anchors,
-// then retries failed files with collected anchors prepended. Continues until no
-// progress is made, supporting any depth of cross-file anchor dependencies.
+// then retries failed files with those anchors available through the alias-data
+// plugin. Continues until no progress is made, supporting any depth of
+// cross-file anchor dependencies.
 // Files are processed in deterministic order (from filetree's sorted structure),
 // so "last wins" policy is automatic - later files replace earlier anchor definitions.
 // Files that fail to parse after all passes are logged as warnings.
@@ -127,66 +124,6 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	}
 
 	return registry, nil
-}
-
-// buildAnchorMapping constructs the anchor definitions as a yaml.Node mapping.
-// Format: anchorName: &anchorName <content>
-// Anchor names are sorted for deterministic output.
-func buildAnchorMapping(registry *anchorRegistry) *yaml.Node {
-	// Collect and sort anchor names for deterministic output
-	anchorNames := make([]string, 0, len(registry.anchors))
-	for anchorName := range registry.anchors {
-		anchorNames = append(anchorNames, anchorName)
-	}
-	sort.Strings(anchorNames)
-
-	mapping := newMapping()
-
-	for _, anchorName := range anchorNames {
-		// Deep copy the anchor node and set the anchor name
-		// yaml.v4 will resolve any aliases within anchors when parsing
-		valueNode := deepCopyNode(registry.anchors[anchorName])
-		valueNode.Anchor = anchorName
-
-		mappingSet(mapping, newScalarKey(anchorName), valueNode)
-	}
-
-	return mapping
-}
-
-// prependAnchorsToYAML prepends anchor definitions in a separate document so yaml.v4 can resolve aliases.
-// Uses document separator (---) to separate anchor definitions from user YAML.
-// yaml.v4 automatically resolves aliases across documents, so anchors defined in the first document
-// are available to aliases in subsequent documents.
-// Dumper style (indent, compact sequences, quote preference) is taken from opts to match the main pack.
-func prependAnchorsToYAML(yamlBytes []byte, registry *anchorRegistry, opts *Options) ([]byte, error) {
-	if registry == nil || len(registry.anchors) == 0 {
-		return yamlBytes, nil
-	}
-
-	anchorMapping := buildAnchorMapping(registry)
-
-	var buf bytes.Buffer
-	dumper, err := yaml.NewDumper(&buf, opts.DumperOptions()...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create dumper for anchor definitions: %w", err)
-	}
-	if err := dumper.Dump(anchorMapping); err != nil {
-		_ = dumper.Close()
-		return nil, fmt.Errorf("failed to encode anchor definitions: %w", err)
-	}
-	if err := dumper.Close(); err != nil {
-		return nil, fmt.Errorf("failed to close dumper: %w", err)
-	}
-
-	// Append document separator and original YAML
-	// Only add separator if user's YAML doesn't already start with one
-	if !bytes.HasPrefix(yamlBytes, []byte("---")) {
-		buf.WriteString("---\n")
-	}
-	buf.Write(yamlBytes)
-
-	return buf.Bytes(), nil
 }
 
 // deepCopyNode creates a deep copy of a yaml.Node.
