@@ -77,14 +77,16 @@ dockers_v2:
   - id: scratch
     images:
       - "ghcr.io/jksmth/fyaml"
-    # Version tags always. latest only for a stable release from main.
-    # release-1.x also moves the floating major tag 1, never latest.
-    # A prerelease (.Prerelease set, for example rc.1) keeps the version tag
-    # only. An empty result is omitted.
+    # Version tags always. A stable release also moves the floating major
+    # tag. One template covers both branches, so release-1.x emits 1 once
+    # (.Major is 1) and does not also emit a second copy of that tag.
+    # latest only for a stable release from main. A prerelease (.Prerelease
+    # set, for example rc.1) keeps the version tag only. An empty result
+    # is omitted.
     tags:
       - "{{ .Version }}"
       - '{{ if and (not .Prerelease) (ne (index .Env "FYAML_MAINTENANCE") "true") }}latest{{ end }}'
-      - '{{ if and (not .Prerelease) (eq (index .Env "FYAML_MAINTENANCE") "true") }}1{{ end }}'
+      - '{{ if not .Prerelease }}{{ .Major }}{{ end }}'
     platforms:
       - linux/amd64
       - linux/arm64
@@ -96,7 +98,7 @@ dockers_v2:
     tags:
       - "{{ .Version }}-alpine"
       - '{{ if and (not .Prerelease) (ne (index .Env "FYAML_MAINTENANCE") "true") }}latest-alpine{{ end }}'
-      - '{{ if and (not .Prerelease) (eq (index .Env "FYAML_MAINTENANCE") "true") }}1-alpine{{ end }}'
+      - '{{ if not .Prerelease }}{{ .Major }}-alpine{{ end }}'
     platforms:
       - linux/amd64
       - linux/arm64
