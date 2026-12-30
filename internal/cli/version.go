@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/jksmth/fyaml/internal/version"
+	"github.com/jksmth/fyaml/v2/internal/version"
 )
 
 var versionCmd = &cobra.Command{

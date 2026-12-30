@@ -19,7 +19,7 @@
 //		"fmt"
 //		"log"
 //
-//		"github.com/jksmth/fyaml"
+//		"github.com/jksmth/fyaml/v2"
 //	)
 //
 //	func main() {

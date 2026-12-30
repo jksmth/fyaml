@@ -1,4 +1,4 @@
-module github.com/jksmth/fyaml
+module github.com/jksmth/fyaml/v2
 
 go 1.25.12
 

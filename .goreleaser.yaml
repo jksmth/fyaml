@@ -19,9 +19,9 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X github.com/jksmth/fyaml/internal/version.Version={{.Version}}
-      - -X github.com/jksmth/fyaml/internal/version.Commit={{.Commit}}
-      - -X github.com/jksmth/fyaml/internal/version.Date={{.Date}}
+      - -X github.com/jksmth/fyaml/v2/internal/version.Version={{.Version}}
+      - -X github.com/jksmth/fyaml/v2/internal/version.Commit={{.Commit}}
+      - -X github.com/jksmth/fyaml/v2/internal/version.Date={{.Date}}
 
 archives:
   - id: default
