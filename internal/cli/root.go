@@ -8,9 +8,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/jksmth/fyaml"
-	"github.com/jksmth/fyaml/internal/logger"
-	"github.com/jksmth/fyaml/internal/version"
+	"github.com/jksmth/fyaml/v2"
+	"github.com/jksmth/fyaml/v2/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/version"
 )
 
 var (

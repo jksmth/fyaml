@@ -3,7 +3,7 @@ package fyaml
 import (
 	"io"
 
-	"github.com/jksmth/fyaml/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
 // Logger defines the logging interface for fyaml.

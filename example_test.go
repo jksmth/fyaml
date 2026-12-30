@@ -7,7 +7,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/jksmth/fyaml"
+	"github.com/jksmth/fyaml/v2"
 )
 
 func ExamplePack() {

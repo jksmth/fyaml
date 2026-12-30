@@ -7,7 +7,7 @@
 [![Signed Releases](https://img.shields.io/badge/releases-signed-green)](https://github.com/jksmth/fyaml#verification)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Release](https://img.shields.io/github/v/release/jksmth/fyaml?include_prereleases&sort=semver)](https://github.com/jksmth/fyaml/releases)
-[![Go Reference](https://pkg.go.dev/badge/github.com/jksmth/fyaml.svg)](https://pkg.go.dev/github.com/jksmth/fyaml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/jksmth/fyaml/v2.svg)](https://pkg.go.dev/github.com/jksmth/fyaml/v2)
 
 **Compile a folder tree of YAML files into one file.**
 
@@ -71,7 +71,7 @@ Run `fyaml config/` → produces one `config.yml` with everything merged.
 brew install jksmth/tap/fyaml
 
 # Go
-go install github.com/jksmth/fyaml@latest
+go install github.com/jksmth/fyaml/v2/cmd/fyaml@latest
 
 # Quick install script (Linux/macOS)
 curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/main/install.sh | bash
@@ -195,7 +195,7 @@ brew install jksmth/tap/fyaml
 ### Go
 
 ```bash
-go install github.com/jksmth/fyaml@latest
+go install github.com/jksmth/fyaml/v2/cmd/fyaml@latest
 ```
 
 ### Quick Install Script (Linux/macOS)
@@ -289,7 +289,7 @@ import (
     "fmt"
     "log"
 
-    "github.com/jksmth/fyaml"
+    "github.com/jksmth/fyaml/v2"
 )
 
 func main() {
@@ -303,7 +303,7 @@ func main() {
 }
 ```
 
-See [pkg.go.dev](https://pkg.go.dev/github.com/jksmth/fyaml) for complete API documentation.
+See [pkg.go.dev](https://pkg.go.dev/github.com/jksmth/fyaml/v2) for complete API documentation.
 
 ---
 
@@ -345,7 +345,7 @@ For complete documentation on all extensions, see the [Usage Guide](https://jksm
 
 - [Documentation](https://jksmth.github.io/fyaml/)
 - [Examples](https://jksmth.github.io/fyaml/examples/)
-- [API Reference](https://pkg.go.dev/github.com/jksmth/fyaml)
+- [API Reference](https://pkg.go.dev/github.com/jksmth/fyaml/v2)
 - [GitHub Repository](https://github.com/jksmth/fyaml)
 
 ---

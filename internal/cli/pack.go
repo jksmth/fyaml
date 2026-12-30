@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/jksmth/fyaml"
+	"github.com/jksmth/fyaml/v2"
 )
 
 var packCmd = &cobra.Command{

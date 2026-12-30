@@ -21,7 +21,7 @@ Split the config across a folder tree. `fyaml` compiles it back into one file.
 brew install jksmth/tap/fyaml
 
 # Go
-go install github.com/jksmth/fyaml@latest
+go install github.com/jksmth/fyaml/v2/cmd/fyaml@latest
 
 # Quick install script (Linux/macOS)
 curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/main/install.sh | bash
