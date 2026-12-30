@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.1](https://github.com/jksmth/fyaml/compare/v1.18.0...v1.18.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** update alpine:3.25 docker digest to deacde4 ([#183](https://github.com/jksmth/fyaml/issues/183)) ([0fd3bf4](https://github.com/jksmth/fyaml/commit/0fd3bf43e1c34e796928a73e3f035b9a6e6396cd))
+
 ## [1.18.0](https://github.com/jksmth/fyaml/compare/v1.17.12...v1.18.0) (2026-12-08)
 
 
