@@ -1,6 +1,6 @@
 site_name: fyaml Documentation
 site_description: Compile directory-structured YAML/JSON into a single document
-site_url: https://jksmth.github.io/fyaml
+site_url: https://jksmth.github.io/fyaml/
 repo_url: https://github.com/jksmth/fyaml
 repo_name: jksmth/fyaml
 edit_uri: edit/main/docs/
@@ -76,3 +76,4 @@ extra:
       link: https://github.com/jksmth/fyaml
   version:
     provider: mike
+    default: latest
