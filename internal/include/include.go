@@ -23,7 +23,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jksmth/fyaml/internal/yamldirective"
+	"github.com/jksmth/fyaml/v2/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 

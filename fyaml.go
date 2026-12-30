@@ -11,8 +11,8 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/internal/filetree"
-	"github.com/jksmth/fyaml/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
 // Pack compiles a directory of YAML/JSON files into a single document.

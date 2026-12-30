@@ -3,7 +3,7 @@ package filetree
 import (
 	"fmt"
 
-	"github.com/jksmth/fyaml/internal/include"
+	"github.com/jksmth/fyaml/v2/internal/include"
 	"go.yaml.in/yaml/v4"
 )
 

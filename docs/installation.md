@@ -37,7 +37,7 @@ DESTDIR=/usr/local/bin curl -sSL https://raw.githubusercontent.com/jksmth/fyaml/
 If you have Go installed, you can install fyaml directly:
 
 ```bash
-go install github.com/jksmth/fyaml@latest
+go install github.com/jksmth/fyaml/v2/cmd/fyaml@latest
 ```
 
 This installs the latest version to `$GOPATH/bin` or `$HOME/go/bin` (depending on your Go version).

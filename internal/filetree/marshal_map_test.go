@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jksmth/fyaml/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/logger"
 	"go.yaml.in/yaml/v4"
 )
 

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jksmth/fyaml"
-	"github.com/jksmth/fyaml/internal/logger"
+	"github.com/jksmth/fyaml/v2"
+	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
 func TestRootCmd_PersistentPreRun_VerboseFlag(t *testing.T) {

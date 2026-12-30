@@ -16,7 +16,7 @@ import (
     "fmt"
     "log"
 
-    "github.com/jksmth/fyaml"
+    "github.com/jksmth/fyaml/v2"
 )
 
 func main() {
@@ -694,7 +694,7 @@ opts2 := fyaml.PackOptions{
 
 ## See Also
 
-- [pkg.go.dev](https://pkg.go.dev/github.com/jksmth/fyaml) - Complete godoc documentation
+- [pkg.go.dev](https://pkg.go.dev/github.com/jksmth/fyaml/v2) - Complete godoc documentation
 - [Usage Guide](usage/index.md) - How fyaml works and common patterns
 - [Examples](examples.md) - Detailed examples with outputs
 - [Command Reference](reference.md) - CLI command and flag reference

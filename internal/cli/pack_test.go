@@ -14,8 +14,8 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml"
-	"github.com/jksmth/fyaml/internal/logger"
+	"github.com/jksmth/fyaml/v2"
+	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
 // Helper to create PackOptions for tests.

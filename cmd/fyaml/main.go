@@ -4,8 +4,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/jksmth/fyaml"
-	"github.com/jksmth/fyaml/internal/cli"
+	"github.com/jksmth/fyaml/v2"
+	"github.com/jksmth/fyaml/v2/internal/cli"
 )
 
 func main() {
