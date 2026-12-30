@@ -109,6 +109,35 @@ Cherry-pick the fix, not the changelog or manifest updates from `main`.
 
 A `v1.18.x` release is published to GitHub, Docker, and Homebrew, and it does not replace `latest`. Docker gets the version tags plus `1` and `1-alpine`. Homebrew gets a `fyaml@1` cask in `jksmth/homebrew-tap` and does not change the `fyaml` cask. Stable releases from `main` keep updating the `fyaml` cask and the Docker `latest` tags, and they also publish a floating major tag (`2` and `2-alpine` after `2.0.0`).
 
+## Documentation
+
+The docs site at https://jksmth.github.io/fyaml/ is versioned with [mike](https://github.com/jimporter/mike) and published to the `gh-pages` branch. GitHub Pages must be set to **Deploy from a branch: `gh-pages` / `(root)`**.
+
+| Source | Version | Alias | URL |
+| --- | --- | --- | --- |
+| `main` | `2.x` | `latest` | https://jksmth.github.io/fyaml/2.x/ and https://jksmth.github.io/fyaml/latest/ |
+| `release-1.x` | `1.x` | none | https://jksmth.github.io/fyaml/1.x/ |
+
+The site root redirects to `latest`, which is the `2.x` docs from `main`. `mkdocs.yml` sets `extra.version.default: latest` so Material treats that alias as the current version.
+
+Pushes to `main` that change `docs/`, `mkdocs.yml`, `docs/requirements.txt`, or `.github/workflows/docs.yml` deploy `2.x` and point `latest` at it. The same workflow on `release-1.x` deploys `1.x` and does not change `latest` or the default redirect. The `release-1.x` job runs only after that workflow file, `mkdocs.yml`, and `docs/requirements.txt` are present on `release-1.x`.
+
+Pull requests that touch those files run `mkdocs build`. They do not deploy.
+
+Preview locally:
+
+```bash
+pip install -r docs/requirements.txt
+mkdocs serve
+```
+
+To inspect the published versions after a deploy:
+
+```bash
+mike list
+mike serve
+```
+
 ## Project Philosophy
 
 fyaml is intentionally minimal and focused:
