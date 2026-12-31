@@ -68,7 +68,7 @@ fyaml [global flags] [DIR] [flags]
 - `--convert-booleans` - Convert unquoted YAML 1.1 booleans to `true`/`false`
 - `--dir string` - Explicitly specify directory to pack (avoids subcommand conflicts)
 - `--enable-anchors` - Enable anchor references across different files (extension)
-- `--enable-includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (extension)
+- `--includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (default: true; `--includes=false` leaves them unresolved). `--enable-includes` is an alias.
 - `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
 - `--indent int` - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: `2`)
@@ -140,11 +140,11 @@ All flags and behavior are identical to the main `fyaml [DIR]` command.
 ```bash
 # These are equivalent:
 fyaml config/
-fyaml config/
+fyaml pack config/
 
 # Both work with all flags:
-fyaml config/ --enable-includes
-fyaml config/ --enable-includes
+fyaml config/ --format json
+fyaml pack config/ --format json
 ```
 
 ### `fyaml version`
@@ -278,7 +278,6 @@ If your YAML files use `on`/`off` or `yes`/`no` for boolean values, they'll be t
 fyaml --convert-booleans
 
 # Combine with other flags
-fyaml --convert-booleans --enable-includes
 fyaml --convert-booleans --enable-anchors
 fyaml --convert-booleans -o output.yml
 
@@ -364,7 +363,7 @@ fyaml config/ --enable-anchors -o output.yml
 
 - Collects anchors from all files and makes them available for cross-file references
 - Resolves cross-file alias references during parsing
-- With `--enable-includes`, aliases inside `!include` files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files
+- Aliases inside `!include` files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files. Includes are on by default.
 - Supplies collected anchors to the parser through a go-yaml alias-data plugin. A comment, blank line, or `%YAML` directive before `---` keeps its place in the file, so document numbering and error line numbers stay aligned with the source
 - Works with both alias references (`*alias`) and merge keys (`<<: *alias`)
 - Files that fail to parse won't contribute anchors to other files
@@ -452,21 +451,22 @@ When using `--mode preserve` with `--enable-anchors` and `--format yaml`, fyaml 
 
 **See also:** [YAML Anchors and Aliases](usage/anchors-aliases.md) in the Usage Guide for detailed information.
 
-### `--enable-includes`
+### `--includes`
 
-Enable processing of file includes. This is an extension to the FYAML specification.
+Control processing of file includes. This is an extension to the FYAML specification. Includes are on by default. This default is a v2 breaking change from v1, where includes required `--enable-includes`. `--enable-includes` remains a CLI-only alias for `--includes`.
 
 **Usage:**
 
 ```bash
-fyaml config/ --enable-includes
+fyaml config/
+fyaml config/ --includes=false
 ```
 
-**Default:** `false` (disabled)
+**Default:** `true` (enabled). Pass `--includes=false` to leave `!include`, `!include-text`, and `<<include()>>` unresolved.
 
 **Include Mechanisms:**
 
-When enabled, fyaml processes three include mechanisms:
+When includes are enabled (the default), fyaml processes three include mechanisms:
 
 | Syntax          | Purpose                                    | Example                            |
 | --------------- | ------------------------------------------ | ---------------------------------- |
@@ -498,12 +498,15 @@ When enabled, fyaml processes three include mechanisms:
 **Examples:**
 
 ```bash
-# Process includes
-fyaml config/ --enable-includes
+# Process includes (default)
+fyaml config/
+
+# Leave includes unresolved
+fyaml config/ --includes=false
 
 # Combine with other flags
-fyaml config/ --enable-includes -o output.yml
-fyaml config/ --enable-includes --format json
+fyaml config/ -o output.yml
+fyaml config/ --format json
 ```
 
 **Example: Including YAML Structures**
@@ -549,7 +552,7 @@ run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
 - Cyclic `!include` — include cycles are detected and reported as an error
 
-**Note:** Without this flag, `!include`, `!include-text`, and any scalar that contains a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--enable-includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
+**Note:** With `--includes=false`, `!include`, `!include-text`, and any scalar that contains a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
 
 **See also:** [Usage Guide - File Includes](usage/file-includes.md) for complete usage documentation and examples.
 
@@ -578,8 +581,8 @@ Set the security/confinement boundary for includes. This allows includes from ou
 **Usage:**
 
 ```bash
-fyaml config1 --chroot . --enable-includes
-fyaml config1 --chroot /path/to/project-root --enable-includes
+fyaml config1 --chroot .
+fyaml config1 --chroot /path/to/project-root
 ```
 
 **Default:** Same as DIR (pack directory)
@@ -607,8 +610,8 @@ project-root/
 
 ```bash
 # From project-root/
-fyaml config1 --chroot . --enable-includes
-fyaml config2 --chroot . --enable-includes
+fyaml config1 --chroot .
+fyaml config2 --chroot .
 ```
 
 Both configs can reference the same `shared-includes/` directory.
@@ -623,13 +626,13 @@ Both configs can reference the same `shared-includes/` directory.
 
 ```bash
 # Default behavior (chroot = DIR)
-fyaml config/ --enable-includes
+fyaml config/
 
 # Allow includes from project root
-fyaml config/ --chroot . --enable-includes
+fyaml config/ --chroot .
 
 # Allow includes from specific directory
-fyaml config/ --chroot /path/to/project --enable-includes
+fyaml config/ --chroot /path/to/project
 ```
 
 ### `-f, --format`
@@ -908,7 +911,7 @@ fyaml -m preserve
 fyaml --mode preserve --format json -o output.json
 
 # Combine with other flags
-fyaml config/ --mode preserve --enable-includes -o output.yml
+fyaml config/ --mode preserve -o output.yml
 fyaml -m preserve --convert-booleans
 ```
 

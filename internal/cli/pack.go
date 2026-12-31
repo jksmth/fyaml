@@ -23,7 +23,8 @@ identical output, with keys sorted alphabetically.
 
 By default, output is YAML. Use --format json to output JSON instead.
 
-Use --enable-includes to process !include, !include-text, and <<include(file)>>.
+!include, !include-text, and <<include(file)>> are processed by default.
+Use --includes=false to leave those forms unresolved.
 
 This is an alias for the root command. Both 'fyaml' and 'fyaml pack' work identically.`,
 	Args: cobra.MaximumNArgs(1),

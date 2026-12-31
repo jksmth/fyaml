@@ -21,15 +21,15 @@ Pack a specific config directory with `--chroot` set to the project root:
 
 ```bash
 # From project root (examples/with-shared-includes/)
-fyaml config1 --chroot . --enable-includes
-fyaml config2 --chroot . --enable-includes
+fyaml config1 --chroot .
+fyaml config2 --chroot .
 ```
 
 Or from anywhere:
 
 ```bash
-fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes --enable-includes
-fyaml examples/with-shared-includes/config2 --chroot examples/with-shared-includes --enable-includes
+fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes
+fyaml examples/with-shared-includes/config2 --chroot examples/with-shared-includes
 ```
 
 ## Files
@@ -72,7 +72,7 @@ app:
 
 ## Expected Output
 
-When packing `config1` with `--chroot . --enable-includes`:
+When packing `config1` with `--chroot .`:
 
 ```yaml
 app:
@@ -88,7 +88,7 @@ app:
     log_level: info
 ```
 
-When packing `config2` with `--chroot . --enable-includes`:
+When packing `config2` with `--chroot .`:
 
 ```yaml
 app:
@@ -116,7 +116,7 @@ app:
 If you try to pack without `--chroot`:
 
 ```bash
-fyaml config1 --enable-includes
+fyaml config1
 ```
 
 This will fail with an error like:

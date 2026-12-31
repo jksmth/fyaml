@@ -39,6 +39,7 @@
 //   - ErrInvalidFormat
 //   - ErrInvalidMode
 //   - ErrInvalidMergeStrategy
+//   - ErrInvalidIncludes
 //   - ErrInvalidIndent
 //   - ErrCheckMismatch
 //
