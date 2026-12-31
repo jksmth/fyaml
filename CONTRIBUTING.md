@@ -88,6 +88,33 @@ This will run formatting checks, linting, and other validations before each comm
 - Add tests for new functionality
 - Keep code simple and focused (this is intentionally "boring" software)
 
+## Options and flags
+
+These rules keep the library, command line, config file and environment variables consistent.
+
+### Library options
+
+1. **Unset means default.** Leaving a field unset always gives its documented default. Don't add a `DefaultOptions()` constructor or pointer fields.
+2. **Use a bool only for an opt-in** that is off by default and that no preset changes. Name it for what `true` does. Never use `Disable*` or `No*`.
+3. **Use a named string type for any other fixed set of values,** including anything that is on by default or changed by a preset. Give every value a constant, including the default. If a feature can be off, make that one of the values, not a second option. For example, `Anchors` is `file`, `folder` or `global`.
+4. **Reject unknown values.** An empty value means unset. Any other unknown value returns that type's `ErrInvalid...` error. `Parse...` functions reject an empty string.
+5. **Use one name everywhere.** The library field is the long flag name in PascalCase (`--follow-external-symlinks` is `FollowExternalSymlinks`, `--includes` is `Includes`, `--merge` is `Merge`, `--quote` is `Quote`). The type name may differ, for example `Merge MergeStrategy`. The config key is the long flag name. The environment variable is `FYAML_` plus that name in upper case, with `-` as `_`. Flag, field, config key and environment variable are therefore the same name. For example: `--anchors`, `Anchors`, `anchors`, `FYAML_ANCHORS`. Values are spelled the same in all four.
+6. **Boolean flags may set a two-value type.** Map `true` and `false` to one named value each. For example, `--includes=false` or `--no-includes` is `IncludesOff`.
+7. **Aliases exist only on the command line.** They have no library field, config key or environment variable. Examples: `--enable-includes` for `--includes`, `--enable-anchors` for `--anchors`, `--convert-booleans` for `--yaml-version`, and `--compact-sequences` for `--indent-lists`. Setting an alias and its replacement to different values is an error.
+8. **Precedence is flag, environment, config file, preset, default.** Each option is resolved on its own, and a list replaces a lower-priority list. The CLI passes the library only what the user set. The library applies presets, then defaults.
+
+### Command-line flags
+
+9. **Names** are lower-case kebab-case and positive. Name a switch for what it turns on, and prefer naming the non-default behaviour when that keeps it short, for example `--indent-lists`, off by default, rather than `--compact-sequences`. Avoid `enable-` and `disable-` prefixes so negations read naturally (`--no-includes`). `--no-config` stays a standalone flag because `--config` is a path, not a boolean.
+10. **Short forms** are only for flags people type often: `-c`, `-f`, `-m`, `-o`, `-v`, `-V` and `-h`. New flags are long-only by default.
+11. **Help text** is one line saying what the flag does. Leave out history such as "v3 compatible". Set the real default on the flag so help prints it. Write the default in the text only when help can't print it, such as "default: same as DIR".
+12. **Fixed values** are listed and explained in the help, for example "How far anchors are shared: file, folder or global". They are lower-case and matched exactly. The error for an unknown value lists the valid ones.
+13. **Booleans** accept `--x`, `--x=false` and an automatically generated `--no-x`. Help states once that any boolean flag can be negated with `--no-`. Giving `--x` and `--no-x` together is an error. A bare `true` or `false` where a path is expected (for example `--includes false`) fails with a hint showing `--includes=false` or `--no-includes`. Config keys and environment variables always use the positive name (`includes: false`, `FYAML_INCLUDES=false`).
+14. **Aliases stay visible in help,** described as "Alias for ...". Mark a flag deprecated only when its removal is planned. It then prints a warning, and is removed in the next major version.
+15. **List flags are repeatable,** with one value each time. Don't split on commas. Use a YAML list in the config file and one item per line in the environment variable.
+16. **Register a flag only on the commands that use it.** Only `--verbose`, `--config` and `--no-config` are global. Never accept a flag or argument and silently ignore it. If a flag has no effect for some output formats, document that.
+17. **Some flags are command-line only,** because they apply to one run: `--output`, `--check`, `--dry-run`, `--force`, `--verbose`, `--version`, `--help`, `--config` and `--no-config`. They have no config key or environment variable, except `FYAML_CONFIG`.
+
 ## Submitting Changes
 
 1. Ensure all tests pass
