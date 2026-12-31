@@ -15,8 +15,8 @@ import (
 )
 
 // canonicalize rewrites a resolved tree in place into canonical YAML form: sorted
-// keys, block collections, and scalars in go-yaml's default spelling. Custom tags are
-// kept.
+// keys and block collections. Scalars and custom tags are kept as written, unless
+// opts asks for normalized values.
 func canonicalize(n *yaml.Node, opts *Options) error {
 	switch n.Kind {
 	case yaml.MappingNode:
@@ -26,6 +26,9 @@ func canonicalize(n *yaml.Node, opts *Options) error {
 		}
 		// Sort before the keys are rewritten: 1.0 is written as 1 but sorts as a float.
 		if err := sortKeys(n); err != nil {
+			return err
+		}
+		if err := spellEmptyKey(n); err != nil {
 			return err
 		}
 	case yaml.SequenceNode:
@@ -44,10 +47,29 @@ func canonicalize(n *yaml.Node, opts *Options) error {
 	return nil
 }
 
-// canonicalizeScalar normalizes how a scalar is written: 0755 becomes 493, 1.10
-// becomes 1.1, and quotes are kept only where the value needs them. A scalar with a
-// custom tag is left as written, because only the reader of the tag knows whether
-// !x 1 and !x "1" differ.
+// spellEmptyKey writes an empty null key of mapping m as null. go-yaml's writer would
+// turn it into "", which is a different key.
+func spellEmptyKey(m *yaml.Node) error {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key := m.Content[i]
+		if key.Value != "" || key.Style != 0 {
+			continue
+		}
+		id, err := scalarValue(key)
+		if err != nil {
+			return err
+		}
+		if id == nil {
+			key.Value = "null"
+		}
+	}
+	return nil
+}
+
+// canonicalizeScalar leaves a scalar as written unless opts asks for normalized
+// values: then 0755 becomes 493, 1.10 becomes 1.1, core tags are applied, and quotes
+// are kept only where the value needs them. A scalar with a custom tag is never
+// normalized, because only the reader of the tag knows whether !x 1 and !x "1" differ.
 func canonicalizeScalar(n *yaml.Node, opts *Options) error {
 	if customTag(n) != "" {
 		return nil
@@ -56,14 +78,18 @@ func canonicalizeScalar(n *yaml.Node, opts *Options) error {
 	if err != nil {
 		return err
 	}
-	switch v := value.(type) {
-	case binaryText:
+	if v, ok := value.(binaryText); ok {
 		n.Tag = tagBinary
 		// Folding turned line breaks into spaces, which base64 decoders reject.
 		if n.Style&yaml.FoldedStyle != 0 {
 			n.Value, n.Style = string(v), 0
 		}
 		return nil
+	}
+	if !opts.normalizeValues() {
+		return nil
+	}
+	switch v := value.(type) {
 	case string:
 		n.Style = 0
 		if utf8.ValidString(v) {

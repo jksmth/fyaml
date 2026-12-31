@@ -30,6 +30,9 @@ var (
 	// ErrInvalidQuote is returned when Quote is not QuoteSingle, QuoteDouble, or QuoteLegacy.
 	ErrInvalidQuote = errors.New("invalid quote")
 
+	// ErrNormalizeValuesPreserve is returned when NormalizeValues is true and Mode is ModePreserve.
+	ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
+
 	// ErrInvalidIndent is returned when Indent is outside the allowed range
 	// (YAML 2-9, JSON 1 and above). Zero means the default of 2.
 	ErrInvalidIndent = errors.New("invalid indent")

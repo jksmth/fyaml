@@ -30,6 +30,7 @@ import (
 //   - Mode defaults to ModeCanonical
 //   - Merge defaults to MergeShallow
 //   - Includes defaults to IncludesOn
+//   - NormalizeValues defaults to false
 //   - Indent defaults to 2
 //   - Quote defaults to QuoteLegacy
 //   - LineWidth defaults to 0 (no wrapping; a negative value also disables wrapping)
@@ -94,6 +95,10 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %q (must be 'on' or 'off')", ErrInvalidIncludes, opts.Includes)
 	}
 
+	if opts.NormalizeValues && opts.Mode == ModePreserve {
+		return nil, ErrNormalizeValuesPreserve
+	}
+
 	// Validate quote
 	if opts.Quote != QuoteSingle && opts.Quote != QuoteDouble && opts.Quote != QuoteLegacy {
 		return nil, fmt.Errorf("%w: %q (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, opts.Quote)
@@ -153,6 +158,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		Chroot:                 chroot,
 		PackDir:                absDir,
 		ConvertBooleans:        opts.ConvertBooleans,
+		NormalizeValues:        opts.NormalizeValues,
 		Mode:                   mode,
 		MergeStrategy:          mergeStrategy,
 		EnableAnchors:          opts.EnableAnchors,

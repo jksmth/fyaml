@@ -80,8 +80,9 @@ func (r *resolver) resolve(n *yaml.Node) (*yaml.Node, error) {
 		return r.resolve(n.Alias)
 
 	case yaml.ScalarNode:
-		// Callers handle merge keys before resolving, so "<<" here is only text.
-		if isMergeKey(n) {
+		// Callers handle merge keys before resolving, so "<<" here is only text. Without
+		// a tag (from !include-text), scalarValue would load it as a merge key.
+		if n.Tag == "" && isMergeKey(n) {
 			out.Tag = tagString
 		}
 		// Report a value that does not fit its tag (!!int abc) while the caller

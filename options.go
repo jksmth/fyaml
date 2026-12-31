@@ -18,7 +18,8 @@ type Mode string
 
 const (
 	// ModeCanonical produces canonical output with sorted keys and no comments (default).
-	// Custom tags such as !Ref are kept.
+	// Values keep the text and quotes they were written with, unless NormalizeValues is
+	// true. Custom tags such as !Ref are kept.
 	ModeCanonical Mode = "canonical"
 	// ModePreserve preserves authored key order and comments.
 	ModePreserve Mode = "preserve"
@@ -79,6 +80,12 @@ type PackOptions struct {
 	// ConvertBooleans converts unquoted YAML 1.1 booleans (on/off, yes/no) to YAML 1.2 (true/false).
 	ConvertBooleans bool
 
+	// NormalizeValues rewrites scalars in canonical YAML from their resolved value,
+	// for example 0755 as 493. The default (false) keeps values as written. JSON
+	// output always converts values to JSON types and ignores this field.
+	// NormalizeValues with ModePreserve is an error.
+	NormalizeValues bool
+
 	// EnableAnchors enables anchor references across different files.
 	// When enabled, anchors defined in one file can be referenced as aliases in another file.
 	// When disabled, an alias whose anchor is defined in another file fails with an
@@ -101,9 +108,10 @@ type PackOptions struct {
 	// nil = non-compact (false, v3-style "  - "). true = compact v4-style "- ".
 	CompactSeqIndent *bool
 
-	// Quote controls string quoting in YAML output.
+	// Quote is the style of the quotes that fyaml adds to strings in YAML output.
 	// Defaults to QuoteLegacy if empty. QuoteSingle prefers single quotes.
-	// QuoteDouble prefers double quotes. Only affects YAML output.
+	// QuoteDouble prefers double quotes. Quotes in the input are kept as written,
+	// unless NormalizeValues is true. Only affects YAML output.
 	Quote Quote
 
 	// LineWidth is the preferred column width for wrapping long plain scalars
