@@ -167,4 +167,8 @@ release:
   prerelease: auto
   # true for a stable release from main. false for release-1.x
   # (FYAML_MAINTENANCE=true) and for prereleases, so they do not move latest.
+  # GitHub still marks the release-please-created release Latest, and
+  # make_latest: false does not demote an already-published release. The
+  # release workflow restores Latest to the highest stable semver tag after
+  # a maintenance release.
   make_latest: '{{ if or .Prerelease (eq (index .Env "FYAML_MAINTENANCE") "true") }}false{{ else }}true{{ end }}'
