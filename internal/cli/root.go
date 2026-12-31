@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/jksmth/fyaml/v2"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"github.com/jksmth/fyaml/v2/internal/logger"
 	"github.com/jksmth/fyaml/v2/internal/version"
 )
@@ -153,6 +154,9 @@ func runPack(cmd *cobra.Command, args []string) error {
 	// Call the public API
 	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
+		if errors.As(err, new(*filetree.ReservedTagError)) {
+			return err
+		}
 		return fmt.Errorf("pack error: %w", err)
 	}
 

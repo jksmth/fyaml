@@ -72,10 +72,11 @@ func (o *Options) origins() *tagOrigins {
 	return o.tagOrigins
 }
 
-// reservedTagError reports a use of a tag that fyaml reserves.
-type reservedTagError struct{ tag, at string }
+// ReservedTagError reports a use of a tag that fyaml reserves. The message says where the
+// tag is and why it fails, so callers show it without the context they add to other errors.
+type ReservedTagError struct{ tag, at string }
 
-func (e *reservedTagError) Error() string {
+func (e *ReservedTagError) Error() string {
 	return fmt.Sprintf("%s at %s: this tag is reserved for a future version of fyaml", e.tag, e.at)
 }
 
@@ -87,7 +88,7 @@ func recordTags(n *yaml.Node, file string, opts *Options) error {
 	}
 	if tag := customTag(n); tag != "" {
 		if tag == hideTag {
-			return &reservedTagError{tag: tag, at: nodeAt(file, n)}
+			return &ReservedTagError{tag: tag, at: nodeAt(file, n)}
 		}
 		if origins := opts.origins(); origins != nil {
 			origins.files[n] = file

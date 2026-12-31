@@ -502,3 +502,13 @@ func TestCustomTags_JSONWarnsOnStderr(t *testing.T) {
 		t.Errorf("stderr = %q, want %q", stderr, want)
 	}
 }
+
+func TestHideTag_ErrorHasNoPrefix(t *testing.T) {
+	dir := createTestDir(t, map[string]string{"a.yml": "x: !include .h.yml\n", ".h.yml": "x: !hide 1\n"}, nil)
+	for _, args := range [][]string{{dir}, {"pack", dir, "--format", "json", "--enable-anchors"}} {
+		_, _, err := execRoot(t, args)
+		if want := "!hide at .h.yml:1:4: this tag is reserved for a future version of fyaml"; err == nil || err.Error() != want {
+			t.Errorf("%v: error = %v, want %s", args, err, want)
+		}
+	}
+}

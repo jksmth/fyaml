@@ -93,7 +93,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 
 			documents, err := fileNode.decodeYAMLDocuments(parseOpts)
 			if err != nil {
-				if errors.As(err, new(*reservedTagError)) {
+				if errors.As(err, new(*ReservedTagError)) {
 					return nil, err
 				}
 				continue // Will retry in next pass
@@ -103,7 +103,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 			if parseOpts.EnableIncludes {
 				documents, err = fileNode.processIncludesForDocuments(documents, parseOpts)
 				if err != nil {
-					if errors.As(err, new(*reservedTagError)) {
+					if errors.As(err, new(*ReservedTagError)) {
 						return nil, err
 					}
 					continue // Will retry in next pass

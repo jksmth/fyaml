@@ -189,8 +189,9 @@ func TestPack_HideTagIsReserved(t *testing.T) {
 					_, err := Pack(context.Background(), PackOptions{
 						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, EnableAnchors: tt.anchors, Logger: w,
 					})
-					if err == nil || !strings.Contains(err.Error(), tt.want+": this tag is reserved for a future version of fyaml") {
-						t.Fatalf("error = %v, want %s", err, tt.want)
+					want := tt.want + ": this tag is reserved for a future version of fyaml"
+					if err == nil || err.Error() != want {
+						t.Fatalf("error = %v, want %s", err, want)
 					}
 					if len(w.got) != 0 {
 						t.Errorf("unexpected warnings: %q", w.got)

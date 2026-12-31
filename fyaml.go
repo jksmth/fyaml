@@ -3,6 +3,7 @@ package fyaml
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -172,6 +173,10 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	// Get the marshaled data structure (avoids circular references)
 	node, err := tree.Marshal(procOpts)
 	if err != nil {
+		var reserved *filetree.ReservedTagError
+		if errors.As(err, &reserved) {
+			return nil, reserved
+		}
 		return nil, fmt.Errorf("failed to marshal tree: %w", err)
 	}
 
