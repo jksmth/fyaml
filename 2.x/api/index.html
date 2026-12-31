@@ -2055,7 +2055,7 @@
 <li><strong>CompactSeqIndent</strong> - Controls sequence indentation in YAML output. <code>nil</code> = default v3-compatible full block (<code>-</code>). <code>true</code> = compact v4 style (<code>-</code>). <code>false</code> = full block. Only affects YAML output.</li>
 <li><strong>Quote</strong> - Controls string quoting in YAML output. Empty means <code>QuoteLegacy</code>. <code>QuoteSingle</code> prefers single quotes. <code>QuoteDouble</code> prefers double quotes. <code>QuoteLegacy</code> uses mixed quoting. Unknown values return <code>ErrInvalidQuote</code>. Only affects YAML output.</li>
 <li><strong>LineWidth</strong> - Preferred column width for wrapping long plain scalars in YAML output. <code>0</code> (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as <code>WithLineWidth</code>. JSON output ignores this field, the same way <code>Quote</code> and <code>CompactSeqIndent</code> only affect YAML. Matches the <code>--line-width</code> CLI flag, which also defaults to <code>0</code>.</li>
-<li><strong>Logger</strong> - Optional logger for verbose output. If nil, no logging is performed.</li>
+<li><strong>Logger</strong> - Optional logger for warnings and verbose output. If nil, no logging is performed. fyaml writes nothing to stderr itself, so to collect warnings, pass a <code>Logger</code> whose <code>Warnf</code> keeps them.</li>
 </ul>
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nx">opts</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">fyaml</span><span class="p">.</span><span class="nx">PackOptions</span><span class="p">{</span>
@@ -2077,7 +2077,7 @@
 <p><strong>Constants:</strong></p>
 <ul>
 <li><code>FormatYAML</code> - YAML format output (default)</li>
-<li><code>FormatJSON</code> - JSON format output. <code>!!binary</code> values are JSON strings of their original base64 text (see <a href="../usage/output-format/#binary-data">Binary Data</a>)</li>
+<li><code>FormatJSON</code> - JSON format output. Custom tags such as <code>!Ref</code> are dropped with a warning for each (see <a href="../usage/output-format/#custom-tags">Custom Tags</a>). <code>!!binary</code> values are JSON strings of their original base64 text (see <a href="../usage/output-format/#binary-data">Binary Data</a>)</li>
 </ul>
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nx">opts</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">fyaml</span><span class="p">.</span><span class="nx">PackOptions</span><span class="p">{</span>
@@ -2091,7 +2091,7 @@
 </code></pre></div>
 <p><strong>Constants:</strong></p>
 <ul>
-<li><code>ModeCanonical</code> - Produces canonical output with sorted keys and no comments (default)</li>
+<li><code>ModeCanonical</code> - Produces canonical output with sorted keys and no comments (default). Custom tags are kept</li>
 <li><code>ModePreserve</code> - Preserves authored key order and comments</li>
 </ul>
 <p><strong>Example:</strong></p>

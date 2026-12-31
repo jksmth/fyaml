@@ -1148,6 +1148,21 @@
 <li>The same warning is written for <code>!include-text</code> and for a scalar that contains <code>&lt;&lt;include()&gt;&gt;</code>, including when the directive is only part of the value</li>
 </ul>
 <p><strong>Solution:</strong> Re-run without <code>--includes=false</code> to expand the include. Includes are on by default.</p>
+<p><strong>"!Ref at template.yml:6:19 was dropped because JSON has no tags"</strong></p>
+<ul>
+<li>The input has a custom tag, and the output format is JSON. The value is kept without its tag</li>
+</ul>
+<p><strong>Solution:</strong> Use YAML output if the program that reads the file needs the tag. Otherwise no action is needed. See <a href="../output-format/#custom-tags">Custom Tags</a>.</p>
+<p><strong>"!Defaults at a.yml:2:7 was dropped because &lt;&lt; copies only the entries of a map"</strong></p>
+<ul>
+<li>A map with a custom tag is merged with <code>&lt;&lt;</code>, either through an alias (<code>&lt;&lt;: *base</code>, where <code>base</code> has the tag) or directly (<code>&lt;&lt;: !Defaults {a: 1}</code>). The map that contains the <code>&lt;&lt;</code> does not get the tag</li>
+</ul>
+<p><strong>Solution:</strong> If the map that contains the <code>&lt;&lt;</code> needs the tag, write the tag on that map too. The warning stays while the merged map has a tag.</p>
+<p><strong>"!hide at a.yml:2:4: this tag is reserved for a future version of fyaml"</strong></p>
+<ul>
+<li><code>!hide</code> is reserved, so fyaml does not pass it through like other custom tags</li>
+</ul>
+<p><strong>Solution:</strong> Rename or remove the tag.</p>
 <p><strong>"expected a map, got a <code>&lt;type&gt;</code> which is not supported at this time for \"<filepath>\"</strong></p>
 <ul>
 <li>File has top-level scalar (e.g., just <code>hello</code>) or array (e.g., <code>- item1</code>) instead of a map</li>

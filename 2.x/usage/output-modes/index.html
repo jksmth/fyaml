@@ -1080,6 +1080,7 @@
 <ul>
 <li><strong>Sorted keys</strong>: All map keys are sorted alphabetically</li>
 <li><strong>No comments</strong>: Comments are removed from the output</li>
+<li><strong>Custom tags kept</strong>: Tags such as <code>!Ref</code> and <code>!!set</code> stay in the output. See <a href="../output-format/#custom-tags">Custom Tags</a></li>
 <li><strong>Deterministic output</strong></li>
 </ul>
 <p>This mode is ideal for:</p>
@@ -1141,6 +1142,7 @@
 <ul>
 <li><strong>Key order</strong>: JSON output always sorts keys alphabetically regardless of mode</li>
 <li><strong>Comments</strong>: JSON doesn't support comments, so comments are lost regardless of mode</li>
+<li><strong>Custom tags</strong>: JSON doesn't support tags, so tags such as <code>!Ref</code> and <code>!!set</code> are dropped regardless of mode, with a warning for each</li>
 <li>Both modes produce deterministic JSON output</li>
 </ul>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w">    </span><span class="c1"># Keys sorted alphabetically, comments lost</span>

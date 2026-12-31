@@ -764,6 +764,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#custom-tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom Tags
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#non-string-map-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1076,6 +1087,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#custom-tags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom Tags
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#non-string-map-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1174,6 +1196,29 @@
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"blob"</span><span class="p">:</span><span class="w"> </span><span class="s2">"aGVsbG8="</span>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="p">}</span>
 </code></pre></div>
+<h2 id="custom-tags">Custom Tags</h2>
+<p>Custom tags are tags other than the core ones listed at the end of this section. Examples are <code>!Ref</code>, <code>!vault</code>, <code>!&lt;tag:example.com,2000:x&gt;</code>, <code>!!set</code> and <code>!!omap</code>. fyaml processes only its own <code>!include</code> and <code>!include-text</code>, and keeps every other custom tag in canonical YAML:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">BucketName</span><span class="p">:</span><span class="w"> </span><span class="kt">!Ref</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">BucketParam</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nt">Policy</span><span class="p">:</span><span class="w"> </span><span class="kt">!Sub</span><span class="w"> </span><span class="s">"${Prefix}-policy"</span>
+</code></pre></div>
+<p>In canonical mode, the text and quotes of a scalar with a custom tag also stay as written, because only the program that reads the tag knows whether <code>!Ref 12</code> and <code>!Ref "12"</code> differ. Maps and lists with a custom tag are laid out like any other: map keys are sorted, and list order is kept, so <code>!!omap</code> entries stay in order.</p>
+<p>Tags starting with <code>!!</code> are written in that short form, even if the input has the full <code>!&lt;tag:yaml.org,2002:set&gt;</code>.</p>
+<p>Some YAML parsers reject tags they don't know, for example PyYAML's <code>safe_load</code>.</p>
+<p><strong>JSON output:</strong> JSON has no tags. Both modes drop them, keep the values, and print a warning with the file, line and column where each tag is written:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>[WARN] !Ref at Resources/Bucket.yml:3:15 was dropped because JSON has no tags
+</code></pre></div>
+<p>A tag is reported once even if aliases or includes repeat its value. A tag on a value that a later file replaces is not reported. A scalar with a custom tag becomes a JSON string, so <code>!Ref 12</code> is <code>"12"</code>.</p>
+<p><strong>Merging in canonical mode:</strong></p>
+<ul>
+<li>A value that replaces another brings its own tag, or none.</li>
+<li>When two maps are merged, the result has the later map's tag. If the later map has no custom tag, the earlier one stays.</li>
+<li>A tag on the top-level map of a file goes to the map that the file fills: <code>!Role</code> at the top of <code>roles/admin.yml</code> tags the value of <code>admin</code>. In an <code>@</code> file or a root-level file, that is the parent map.</li>
+<li>A tag does not make a different key. <code>!x a</code> and <code>a</code> are duplicates in one map, and are merged across files. The merged key follows the same rule as merged maps.</li>
+<li>A YAML merge (<code>&lt;&lt;: *base</code>) copies the entries of <code>base</code> with their tags, but not a custom tag on <code>base</code> itself. Canonical YAML and JSON warn about this for each <code>&lt;&lt;</code>. <code>base</code> keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in <code>&lt;&lt;: !Defaults {a: 1}</code>.</li>
+</ul>
+<p>Preserve mode YAML also keeps custom tags, with two exceptions: it drops a tag on the top-level map of a file, and when maps or keys are merged it keeps only the earlier file's tag.</p>
+<p><strong>Reserved tag:</strong> <code>!hide</code> is reserved for a future version of fyaml. Using it anywhere is an error.</p>
+<p><strong>Core tags</strong> are not custom tags. They are <code>!!str</code>, <code>!!int</code>, <code>!!float</code>, <code>!!bool</code>, <code>!!null</code>, <code>!!timestamp</code>, <code>!!binary</code>, <code>!!map</code>, <code>!!seq</code> and <code>!!merge</code>. In canonical mode and in JSON they are applied to the value and not written, except for <code>!!binary</code> in YAML. A core tag on the wrong kind of value, such as <code>!!str {a: 1}</code>, is ignored.</p>
 <h2 id="non-string-map-keys">Non-String Map Keys</h2>
 <p>YAML allows map keys to be non-string types (numbers, booleans, etc.). <strong>fyaml preserves these key types for YAML output</strong> but normalizes them to strings for JSON output (JSON format requirement).</p>
 <ul>
@@ -1181,19 +1226,19 @@
 <li><strong>JSON output</strong> (both modes): Non-string keys are converted to strings. For example, <code>123: value</code> becomes <code>"123": value</code>.</li>
 </ul>
 <p><strong>Example:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Input file</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="s">"numeric</span><span class="nv"> </span><span class="s">key"</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="s">"boolean</span><span class="nv"> </span><span class="s">key"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Input file</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="s">"numeric</span><span class="nv"> </span><span class="s">key"</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="s">"boolean</span><span class="nv"> </span><span class="s">key"</span>
 </code></pre></div>
 <p><strong>YAML output (canonical or preserve mode):</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">numeric key</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boolean key</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">numeric key</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boolean key</span>
 </code></pre></div>
 <p><strong>JSON output (canonical or preserve mode):</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p">{</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">"123"</span><span class="p">:</span><span class="w"> </span><span class="s2">"numeric key"</span><span class="p">,</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="nt">"true"</span><span class="p">:</span><span class="w"> </span><span class="s2">"boolean key"</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="p">{</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="nt">"123"</span><span class="p">:</span><span class="w"> </span><span class="s2">"numeric key"</span><span class="p">,</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">  </span><span class="nt">"true"</span><span class="p">:</span><span class="w"> </span><span class="s2">"boolean key"</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="p">}</span>
 </code></pre></div>
 <p><strong>Sort order:</strong> Canonical mode sorts booleans and numbers first by value (<code>false</code> counts as 0 and <code>true</code> as 1), then null, then strings, then dates, then <code>!!binary</code> keys. In strings, digits sort by number, so <code>item2</code> comes before <code>item10</code>.</p>
 <p><strong>Keys that become the same JSON string:</strong> <code>1</code> and <code>"1"</code> are different keys in YAML but the same key in JSON. When a map has both, JSON output keeps the value of the one that comes last in the merged map, before sorting.</p>
@@ -1212,30 +1257,30 @@
 <p>If your YAML files use <code>on</code>/<code>off</code> or <code>yes</code>/<code>no</code> for boolean values, fyaml will treat them as strings by default. This can cause issues if your tools expect actual boolean values.</p>
 <p><strong>The Problem:</strong></p>
 <p>If your source file contains:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">on</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yes</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">on</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yes</span>
 </code></pre></div>
 <p>The output will be:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="s">"yes"</span><span class="w"> </span><span class="c1"># String, not boolean</span>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="s">"on"</span><span class="w"> </span><span class="c1"># String, not boolean</span>
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="s">"yes"</span><span class="w"> </span><span class="c1"># String, not boolean</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="s">"on"</span><span class="w"> </span><span class="c1"># String, not boolean</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
 </code></pre></div>
 <p>This can cause validation errors or unexpected behavior in tools that expect boolean values.</p>
 <p><strong>The Solution:</strong></p>
 <p>Use the <code>--convert-booleans</code> flag to automatically convert these values:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>fyaml<span class="w"> </span>--convert-booleans
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>fyaml<span class="w"> </span>--convert-booleans
 </code></pre></div>
 <p>Now the output will be:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Boolean, not string</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Boolean, not string</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Boolean, not string</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Boolean, not string</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
 </code></pre></div>
 <p><strong>What Gets Converted:</strong></p>
 <p>The flag converts unquoted values to booleans:</p>
@@ -1294,11 +1339,11 @@
 </table>
 <p><strong>Best Practice:</strong></p>
 <p>For new files, use <code>true</code>/<code>false</code> directly in your source files. This avoids the need for the conversion flag:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Recommended: use true/false directly</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Recommended: use true/false directly</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </code></pre></div>
 <p><strong>Technical Note:</strong> fyaml outputs YAML 1.2 format, which only recognizes <code>true</code>/<code>false</code> as booleans. Values like <code>on</code>/<code>off</code> and <code>yes</code>/<code>no</code> were valid booleans in YAML 1.1 but are treated as strings in YAML 1.2. The <code>--convert-booleans</code> flag converts these legacy values to their YAML 1.2 equivalents.</p>
 

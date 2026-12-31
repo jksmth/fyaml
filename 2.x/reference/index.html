@@ -2248,7 +2248,7 @@
 <li>Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"</li>
 <li>Cyclic <code>!include</code> — include cycles are detected and reported as an error</li>
 </ul>
-<p><strong>Note:</strong> With <code>--includes=false</code>, <code>!include</code>, <code>!include-text</code>, and any scalar that contains a <code>&lt;&lt;include(file)&gt;&gt;</code> directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that <code>--includes</code> is required to process it. One warning is written per scalar, including when the directive is only part of the value.</p>
+<p><strong>Note:</strong> With <code>--includes=false</code>, <code>!include</code>, <code>!include-text</code>, and any scalar that contains a <code>&lt;&lt;include(file)&gt;&gt;</code> directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that <code>--includes</code> is required to process it. One warning is written per scalar, including when the directive is only part of the value. JSON output also warns that it dropped each <code>!include</code> and <code>!include-text</code> tag.</p>
 <p><strong>See also:</strong> <a href="../usage/file-includes/">Usage Guide - File Includes</a> for complete usage documentation and examples.</p>
 <h3 id="-follow-external-symlinks"><code>--follow-external-symlinks</code></h3>
 <p>Pack file symlinks whose targets resolve outside the pack directory.</p>
@@ -2316,6 +2316,7 @@
 <li><code>yaml</code> - Outputs YAML format (default)</li>
 <li><code>json</code> - Outputs JSON format with 2-space indentation</li>
 <li><code>!!binary</code> values are JSON strings of the original base64 text (whitespace removed). See <a href="../usage/output-format/#binary-data">Binary Data</a></li>
+<li>Custom tags such as <code>!Ref</code> and <code>!!set</code> are kept in YAML. JSON drops them, keeps the values, and prints a warning for each. See <a href="../usage/output-format/#custom-tags">Custom Tags</a></li>
 <li>Empty output behavior differs by format (see below)</li>
 </ul>
 <p><strong>Examples:</strong></p>
@@ -2485,6 +2486,7 @@
 <ul>
 <li>All map keys are sorted alphabetically</li>
 <li>Comments are removed from output</li>
+<li>Custom tags such as <code>!Ref</code> and <code>!!set</code> are kept</li>
 <li>Deterministic output</li>
 <li>Ideal for tools that don't care about key ordering or comments, and when sorted keys make diffs more readable</li>
 </ul>
@@ -2500,6 +2502,7 @@
 <ul>
 <li><strong>Key order</strong>: JSON output always sorts keys alphabetically regardless of mode (Go's JSON encoder behavior)</li>
 <li><strong>Comments</strong>: JSON doesn't support comments, so comments are lost regardless of mode</li>
+<li><strong>Custom tags</strong>: JSON doesn't support tags, so they are dropped regardless of mode, with a warning for each</li>
 <li>Both modes produce deterministic JSON output</li>
 </ul>
 <p><strong>Examples:</strong></p>
