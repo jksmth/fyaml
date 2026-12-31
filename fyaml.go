@@ -29,11 +29,11 @@ import (
 //   - Format defaults to FormatYAML
 //   - Mode defaults to ModeCanonical
 //   - MergeStrategy defaults to MergeShallow
+//   - Includes defaults to IncludesOn
 //   - Indent defaults to 2
 //   - LineWidth defaults to 0 (no wrapping; a negative value also disables wrapping)
 //   - Logger defaults to a no-op logger if nil
 //   - FollowExternalSymlinks defaults to false (outside file symlinks fail the pack)
-//   - DisableIncludes defaults to false (!include, !include-text, and <<include()>> are processed)
 //
 // Returns the packed document as bytes, or an error if packing fails.
 func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
@@ -56,6 +56,9 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 	if opts.MergeStrategy == "" {
 		opts.MergeStrategy = MergeShallow
+	}
+	if opts.Includes == "" {
+		opts.Includes = IncludesOn
 	}
 	if opts.Indent == 0 {
 		opts.Indent = 2
@@ -85,6 +88,11 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	// Validate merge strategy
 	if opts.MergeStrategy != MergeShallow && opts.MergeStrategy != MergeDeep {
 		return nil, fmt.Errorf("%w: %s (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, opts.MergeStrategy)
+	}
+
+	// Validate includes
+	if opts.Includes != IncludesOn && opts.Includes != IncludesOff {
+		return nil, fmt.Errorf("%w: %s (must be 'on' or 'off')", ErrInvalidIncludes, opts.Includes)
 	}
 
 	// Check for context cancellation before I/O operations
@@ -132,7 +140,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 
 	// Create processing options
 	procOpts := &filetree.Options{
-		EnableIncludes:         !opts.DisableIncludes,
+		EnableIncludes:         opts.Includes == IncludesOn,
 		Chroot:                 chroot,
 		PackDir:                absDir,
 		ConvertBooleans:        opts.ConvertBooleans,

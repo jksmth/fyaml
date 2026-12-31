@@ -24,6 +24,9 @@ var (
 	// ErrInvalidMergeStrategy is returned when MergeStrategy is not MergeShallow or MergeDeep.
 	ErrInvalidMergeStrategy = errors.New("invalid merge strategy")
 
+	// ErrInvalidIncludes is returned when Includes is not IncludesOn or IncludesOff.
+	ErrInvalidIncludes = errors.New("invalid includes setting")
+
 	// ErrInvalidQuotePreference is returned when QuotePreference is not 'single', 'double', or 'legacy'.
 	ErrInvalidQuotePreference = errors.New("invalid quote preference")
 

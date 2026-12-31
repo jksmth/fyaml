@@ -32,6 +32,18 @@ const (
 	MergeDeep MergeStrategy = "deep"
 )
 
+// Includes controls whether include directives are processed.
+type Includes string
+
+const (
+	// IncludesOn processes !include, !include-text, and <<include()>> (default).
+	IncludesOn Includes = "on"
+	// IncludesOff leaves those forms in the document. A warning is logged for each
+	// !include tag, !include-text tag, and scalar that contains one or more
+	// <<include()>> directives. A nil Logger drops the warning.
+	IncludesOff Includes = "off"
+)
+
 // PackOptions configures how a directory is packed into a single document.
 type PackOptions struct {
 	// Dir is the directory to pack (required).
@@ -46,17 +58,9 @@ type PackOptions struct {
 	// MergeStrategy controls merge behavior. Defaults to MergeShallow if empty.
 	MergeStrategy MergeStrategy
 
-	// DisableIncludes leaves !include, !include-text, and <<include()>> unresolved.
-	// The zero value (false) processes those forms. Set DisableIncludes to true to
-	// keep them in the document. A warning is then logged for each !include tag,
-	// !include-text tag, and scalar that contains one or more <<include()>>
-	// directives. A nil Logger drops the warning.
-	//
-	// Includes are on by default, so a plain bool named EnableIncludes cannot
-	// express that default: its zero value would mean off. DisableIncludes keeps
-	// the zero value of PackOptions as the default (includes on) and makes turning
-	// them off an explicit field.
-	DisableIncludes bool
+	// Includes controls whether !include, !include-text, and <<include()>> are
+	// processed. Defaults to IncludesOn if empty.
+	Includes Includes
 
 	// ConvertBooleans converts unquoted YAML 1.1 booleans (on/off, yes/no) to YAML 1.2 (true/false).
 	ConvertBooleans bool

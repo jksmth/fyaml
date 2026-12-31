@@ -31,7 +31,7 @@ See [docs/usage.md#output-format](docs/usage.md#output-format) and [docs/referen
 ## File Includes
 
 **Status:** Extension
-**Default:** On. Pass `--enable-includes=false` (library: `PackOptions.DisableIncludes`) to turn includes off.
+**Default:** On. Pass `--enable-includes=false` (library: `Includes: fyaml.IncludesOff`) to turn includes off.
 
 Process include directives to include content from other files. Supports three mechanisms: `!include` (parsed YAML structures), `!include-text` (raw text content), and `<<include()>>` (backward-compatible alias for `!include-text`). Includes stay confined by `--chroot`.
 

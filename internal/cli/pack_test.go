@@ -29,12 +29,19 @@ func testOpts(dir, format string, enableIncludes, convertBooleans bool, mode ...
 	return fyaml.PackOptions{
 		Dir:             dir,
 		Format:          fyaml.Format(format),
-		DisableIncludes: !enableIncludes,
+		Includes:        includesSetting(enableIncludes),
 		ConvertBooleans: convertBooleans,
 		Indent:          2, // Default indent for tests
 		Mode:            fyaml.Mode(m),
 		MergeStrategy:   fyaml.MergeShallow, // Default merge strategy
 	}
+}
+
+func includesSetting(enabled bool) fyaml.Includes {
+	if enabled {
+		return fyaml.IncludesOn
+	}
+	return fyaml.IncludesOff
 }
 
 // Helper to create PackOptions with merge strategy
@@ -53,7 +60,7 @@ func testOptsWithIndent(dir, format string, enableIncludes, convertBooleans bool
 	return fyaml.PackOptions{
 		Dir:             dir,
 		Format:          fyaml.Format(format),
-		DisableIncludes: !enableIncludes,
+		Includes:        includesSetting(enableIncludes),
 		ConvertBooleans: convertBooleans,
 		Indent:          indent,
 		Mode:            fyaml.ModeCanonical,
@@ -681,7 +688,7 @@ steps:
       command: <<include(scripts/hello.sh)>>`,
 	}, nil)
 
-	// Default (DisableIncludes unset) resolves the directive.
+	// Default (Includes unset) resolves the directive.
 	result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: tmpDir})
 	assertNoError(t, err)
 	resultStr := string(result)
@@ -697,7 +704,7 @@ steps:
 	assertNoError(t, err)
 	resultStr = string(result)
 	if !strings.Contains(resultStr, "<<include(scripts/hello.sh)>>") {
-		t.Error("pack() with DisableIncludes should preserve include directive")
+		t.Error("pack() with IncludesOff should preserve include directive")
 	}
 }
 

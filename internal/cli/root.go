@@ -106,13 +106,18 @@ Examples:
 			}
 		}
 
+		includes := fyaml.IncludesOn
+		if !enableIncludes {
+			includes = fyaml.IncludesOff
+		}
+
 		// Build PackOptions from flags
 		opts := fyaml.PackOptions{
 			Dir:                    targetDir,
 			Format:                 parsedFormat,
 			Mode:                   parsedMode,
 			MergeStrategy:          parsedMergeStrategy,
-			DisableIncludes:        !enableIncludes,
+			Includes:               includes,
 			ConvertBooleans:        convertBooleans,
 			EnableAnchors:          enableAnchors,
 			FollowExternalSymlinks: followExternalSymlinks,

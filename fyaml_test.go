@@ -15,12 +15,19 @@ func testOpts(dir string, format Format, enableIncludes, convertBooleans bool, m
 	return PackOptions{
 		Dir:             dir,
 		Format:          format,
-		DisableIncludes: !enableIncludes,
+		Includes:        includesSetting(enableIncludes),
 		ConvertBooleans: convertBooleans,
 		Indent:          2,
 		Mode:            mode,
 		MergeStrategy:   mergeStrategy,
 	}
+}
+
+func includesSetting(enabled bool) Includes {
+	if enabled {
+		return IncludesOn
+	}
+	return IncludesOff
 }
 
 // Helper to create a test directory with files.
@@ -326,26 +333,36 @@ retries: 3`,
   config: !include ../shared/defaults.yml`,
 	})
 
-	result, err := Pack(context.Background(), PackOptions{Dir: dir})
-	if err != nil {
-		t.Fatalf("Pack() error = %v", err)
+	tests := []struct {
+		name     string
+		includes Includes
+		want     string
+	}{
+		{"unset", "", "config:\n        timeout: 30\n        retries: 3"},
+		{"on", IncludesOn, "config:\n        timeout: 30\n        retries: 3"},
+		{"off", IncludesOff, "config: !include ../shared/defaults.yml"},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve, Includes: tt.includes})
+			if err != nil {
+				t.Fatalf("Pack() error = %v", err)
+			}
+			if !strings.Contains(string(result), tt.want) {
+				t.Errorf("output missing %q, got:\n%s", tt.want, result)
+			}
+		})
+	}
+}
 
-	resultStr := string(result)
-	// Include should be processed by default
-	if strings.Contains(resultStr, "!include") {
-		t.Error("Include directive should be processed, not left as literal")
-	}
-	if !strings.Contains(resultStr, "timeout:") || !strings.Contains(resultStr, "retries:") {
-		t.Error("Included content should be present in output")
-	}
-
-	disabled, err := Pack(context.Background(), PackOptions{Dir: dir, DisableIncludes: true, Mode: ModePreserve})
-	if err != nil {
-		t.Fatalf("Pack() with DisableIncludes error = %v", err)
-	}
-	if !strings.Contains(string(disabled), "!include") {
-		t.Errorf("DisableIncludes should leave !include unresolved, got:\n%s", disabled)
+func TestPack_InvalidIncludes(t *testing.T) {
+	for _, value := range []Includes{"invalid", "false", "ON"} {
+		t.Run(string(value), func(t *testing.T) {
+			_, err := Pack(context.Background(), PackOptions{Dir: t.TempDir(), Includes: value})
+			if !errors.Is(err, ErrInvalidIncludes) {
+				t.Errorf("error = %v, want ErrInvalidIncludes", err)
+			}
+		})
 	}
 }
 
