@@ -1141,13 +1141,13 @@
 <li>The message keeps the file, line, and column of the alias</li>
 </ul>
 <p><strong>Solution:</strong> Re-run with <code>--enable-anchors</code>, or define the anchor in the same document. An anchor that no file defines still reports the ordinary <code>unknown anchor 'd' referenced</code> error.</p>
-<p><strong>"!include at m.yml:1:4 requires --enable-includes to process it"</strong></p>
+<p><strong>"!include at m.yml:1:4 requires --includes to process it"</strong></p>
 <ul>
-<li>A file contains <code>!include</code>, <code>!include-text</code>, or a <code>&lt;&lt;include(file)&gt;&gt;</code> directive, and <code>--enable-includes</code> is off</li>
+<li>A file contains <code>!include</code>, <code>!include-text</code>, or a <code>&lt;&lt;include(file)&gt;&gt;</code> directive, and includes were turned off with <code>--includes=false</code></li>
 <li>The pack still succeeds and the include text stays in the output</li>
 <li>The same warning is written for <code>!include-text</code> and for a scalar that contains <code>&lt;&lt;include()&gt;&gt;</code>, including when the directive is only part of the value</li>
 </ul>
-<p><strong>Solution:</strong> Re-run with <code>--enable-includes</code> to expand the include.</p>
+<p><strong>Solution:</strong> Re-run without <code>--includes=false</code> to expand the include. Includes are on by default.</p>
 <p><strong>"expected a map, got a <code>&lt;type&gt;</code> which is not supported at this time for \"<filepath>\"</strong></p>
 <ul>
 <li>File has top-level scalar (e.g., just <code>hello</code>) or array (e.g., <code>- item1</code>) instead of a map</li>
@@ -1246,7 +1246,7 @@
 <li>Verify root-level files are merging as expected</li>
 </ol>
 <p><strong>Verify includes are working:</strong></p>
-<p>If using <code>--enable-includes</code>, check:</p>
+<p>If includes should have been expanded, check:</p>
 <ul>
 <li>Include paths are relative to the file containing the include</li>
 <li>Included files exist and are within the chroot boundary (defaults to pack directory, or set via <code>--chroot</code>)</li>

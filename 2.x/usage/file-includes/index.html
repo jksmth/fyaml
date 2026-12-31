@@ -798,10 +798,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#flag-off" class="md-nav__link">
+  <a href="#turning-includes-off" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Flag off
+        Turning includes off
       
     </span>
   </a>
@@ -1165,10 +1165,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#flag-off" class="md-nav__link">
+  <a href="#turning-includes-off" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Flag off
+        Turning includes off
       
     </span>
   </a>
@@ -1362,7 +1362,7 @@
 
 
 <h1 id="file-includes">File Includes</h1>
-<p>fyaml supports including content from other files using the <code>--enable-includes</code> flag. This is an extension to the FYAML specification. See <a href="https://github.com/jksmth/fyaml/blob/main/EXTENSIONS.md">EXTENSIONS.md</a> for information about extensions.</p>
+<p>fyaml includes content from other files by default. This is an extension to the FYAML specification. See <a href="https://github.com/jksmth/fyaml/blob/main/EXTENSIONS.md">EXTENSIONS.md</a> for information about extensions. Enabling includes by default is a v2 breaking change: v1 required <code>--enable-includes</code>.</p>
 <p>This feature is useful for:</p>
 <ul>
 <li>Sharing common configuration across multiple files</li>
@@ -1399,8 +1399,8 @@
 </tr>
 </tbody>
 </table>
-<h2 id="flag-off">Flag off</h2>
-<p>With <code>--enable-includes</code> omitted, those three forms stay in the packed document and fyaml exits 0. Each <code>!include</code> tag, <code>!include-text</code> tag, and scalar that contains a <code>&lt;&lt;include(file)&gt;&gt;</code> directive produces a warning on stderr. The warning names the file and location and states that <code>--enable-includes</code> is required to process it. One warning is written per scalar, including when the directive is only part of the value.</p>
+<h2 id="turning-includes-off">Turning includes off</h2>
+<p>Pass <code>--includes=false</code> to leave those three forms in the packed document. The command still exits 0. Each <code>!include</code> tag, <code>!include-text</code> tag, and scalar that contains a <code>&lt;&lt;include(file)&gt;&gt;</code> directive produces a warning on stderr. The warning names the file and location and states that <code>--includes</code> is required to process it. One warning is written per scalar, including when the directive is only part of the value.</p>
 <h2 id="security">Security</h2>
 <p>All includes are confined to the chroot boundary (security boundary):</p>
 <ul>
@@ -1433,7 +1433,7 @@
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nt">tags</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
 </code></pre></div>
-<p>Running <code>fyaml config/ --enable-includes</code>:</p>
+<p>Running <code>fyaml config/</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">entities</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
@@ -1470,7 +1470,7 @@
 <a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Greeting</span>
 <a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">        </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="kt">!include-text</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scripts/hello.sh</span>
 </code></pre></div>
-<p>Running <code>fyaml config/ --enable-includes</code>:</p>
+<p>Running <code>fyaml config/</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">entities</span><span class="p">:</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
@@ -1551,7 +1551,7 @@
 <a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="kt">!include-text</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">script.sh</span><span class="w"> </span><span class="c1"># script.sh content is loaded as-is, even if it contains &lt;&lt;include()&gt;&gt;</span>
 </code></pre></div>
 <h2 id="includes-and-anchors">Includes and Anchors</h2>
-<p><code>--enable-anchors</code> and <code>--enable-includes</code> work together. An alias inside a <code>!include</code> file resolves against the anchors collected from the pack, including when that file sits outside the pack directory and is reached only through the include, and when the alias is nested inside another <code>!include</code>. An anchor defined in an included file can be referenced from a packed file.</p>
+<p><code>--enable-anchors</code> works with includes, which are on by default. An alias inside a <code>!include</code> file resolves against the anchors collected from the pack, including when that file sits outside the pack directory and is reached only through the include, and when the alias is nested inside another <code>!include</code>. An anchor defined in an included file can be referenced from a packed file.</p>
 <p>Without <code>--enable-anchors</code>, each included file resolves only the anchors defined in that file. An alias to an anchor defined elsewhere fails with <code>unknown anchor</code>.</p>
 <p>A comment, blank line, or <code>%YAML</code> directive before <code>---</code> is valid in the packed file and in the included file. In preserve mode, a header comment stays in the output.</p>
 <h2 id="json-file-support">JSON File Support</h2>
@@ -1614,8 +1614,8 @@
 </code></pre></div>
 <p><strong>Usage:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1"># From project-root/</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.<span class="w"> </span>--enable-includes
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>fyaml<span class="w"> </span>config2<span class="w"> </span>--chroot<span class="w"> </span>.<span class="w"> </span>--enable-includes
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>fyaml<span class="w"> </span>config2<span class="w"> </span>--chroot<span class="w"> </span>.
 </code></pre></div>
 <p><strong>Key Points:</strong></p>
 <ul>
@@ -1642,7 +1642,7 @@
 <a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="kt">!include</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../shared-includes/common.yaml</span>
 <a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Another App</span>
 </code></pre></div>
-<p>Running <code>fyaml config1 --chroot . --enable-includes</code> produces:</p>
+<p>Running <code>fyaml config1 --chroot .</code> produces:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">app</span><span class="p">:</span>
 <a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">app1</span>
 <a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span>

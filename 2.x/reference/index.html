@@ -1047,10 +1047,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#-enable-includes" class="md-nav__link">
+  <a href="#-includes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        --enable-includes
+        --includes
       
     </span>
   </a>
@@ -1507,10 +1507,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#-enable-includes" class="md-nav__link">
+  <a href="#-includes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        --enable-includes
+        --includes
       
     </span>
   </a>
@@ -1831,7 +1831,7 @@
 <li><code>--convert-booleans</code> - Convert unquoted YAML 1.1 booleans to <code>true</code>/<code>false</code></li>
 <li><code>--dir string</code> - Explicitly specify directory to pack (avoids subcommand conflicts)</li>
 <li><code>--enable-anchors</code> - Enable anchor references across different files (extension)</li>
-<li><code>--enable-includes</code> - Process file includes (<code>!include</code>, <code>!include-text</code>, <code>&lt;&lt;include()&gt;&gt;</code>) (extension)</li>
+<li><code>--includes</code> - Process file includes (<code>!include</code>, <code>!include-text</code>, <code>&lt;&lt;include()&gt;&gt;</code>) (default: true; <code>--includes=false</code> leaves them unresolved). <code>--enable-includes</code> is an alias.</li>
 <li><code>--follow-external-symlinks</code> - Pack file symlinks that resolve outside the pack directory (default: false)</li>
 <li><code>-f, --format string</code> - Output format: <code>yaml</code> or <code>json</code> (default: <code>yaml</code>)</li>
 <li><code>--indent int</code> - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: <code>2</code>)</li>
@@ -1892,11 +1892,11 @@
 <p><strong>Examples:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># These are equivalent:</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>fyaml<span class="w"> </span>config/
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>fyaml<span class="w"> </span>config/
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>fyaml<span class="w"> </span>pack<span class="w"> </span>config/
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
 <a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1"># Both work with all flags:</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-includes
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-includes
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>fyaml<span class="w"> </span>pack<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <h3 id="fyaml-version"><code>fyaml version</code></h3>
 <p>Print version information. Both <code>fyaml version</code> (subcommand) and <code>fyaml --version</code> or <code>fyaml -V</code> (flag) work identically.</p>
@@ -2014,12 +2014,11 @@
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>fyaml<span class="w"> </span>--convert-booleans
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
 <a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># Combine with other flags</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>fyaml<span class="w"> </span>--convert-booleans<span class="w"> </span>--enable-includes
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>fyaml<span class="w"> </span>--convert-booleans<span class="w"> </span>--enable-anchors
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>fyaml<span class="w"> </span>--convert-booleans<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>
-<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="c1"># Pack specific directory with conversion</span>
-<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--convert-booleans
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>fyaml<span class="w"> </span>--convert-booleans<span class="w"> </span>--enable-anchors
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>fyaml<span class="w"> </span>--convert-booleans<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="c1"># Pack specific directory with conversion</span>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--convert-booleans
 </code></pre></div>
 <p><strong>Example transformation:</strong></p>
 <p>Input (<code>config/settings.yml</code>):</p>
@@ -2075,7 +2074,7 @@
 <ul>
 <li>Collects anchors from all files and makes them available for cross-file references</li>
 <li>Resolves cross-file alias references during parsing</li>
-<li>With <code>--enable-includes</code>, aliases inside <code>!include</code> files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files</li>
+<li>Aliases inside <code>!include</code> files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files. Includes are on by default.</li>
 <li>Supplies collected anchors to the parser through a go-yaml alias-data plugin. A comment, blank line, or <code>%YAML</code> directive before <code>---</code> keeps its place in the file, so document numbering and error line numbers stay aligned with the source</li>
 <li>Works with both alias references (<code>*alias</code>) and merge keys (<code>&lt;&lt;: *alias</code>)</li>
 <li>Files that fail to parse won't contribute anchors to other files</li>
@@ -2148,14 +2147,15 @@
 <li>In preserve mode with YAML output, invalid YAML (aliases before anchors) will cause an error</li>
 </ul>
 <p><strong>See also:</strong> <a href="../usage/anchors-aliases/">YAML Anchors and Aliases</a> in the Usage Guide for detailed information.</p>
-<h3 id="-enable-includes"><code>--enable-includes</code></h3>
-<p>Enable processing of file includes. This is an extension to the FYAML specification.</p>
+<h3 id="-includes"><code>--includes</code></h3>
+<p>Control processing of file includes. This is an extension to the FYAML specification. Includes are on by default. This default is a v2 breaking change from v1, where includes required <code>--enable-includes</code>. <code>--enable-includes</code> remains a CLI-only alias for <code>--includes</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-includes
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>fyaml<span class="w"> </span>config/
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--includes<span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
-<p><strong>Default:</strong> <code>false</code> (disabled)</p>
+<p><strong>Default:</strong> <code>true</code> (enabled). Pass <code>--includes=false</code> to leave <code>!include</code>, <code>!include-text</code>, and <code>&lt;&lt;include()&gt;&gt;</code> unresolved.</p>
 <p><strong>Include Mechanisms:</strong></p>
-<p>When enabled, fyaml processes three include mechanisms:</p>
+<p>When includes are enabled (the default), fyaml processes three include mechanisms:</p>
 <table>
 <thead>
 <tr>
@@ -2204,12 +2204,15 @@
 <li><strong><code>&lt;&lt;include()&gt;&gt;</code> replacement</strong>: Each <code>&lt;&lt;include(path)&gt;&gt;</code> in a scalar is replaced with that file's contents. Surrounding text stays, and one value may hold several directives. Replacement uses the matches in the original scalar, so included text is copied through unchanged. A missing file is an error. The same replacement applies to a JSON string.</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1"># Process includes</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-includes
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1"># Process includes (default)</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>fyaml<span class="w"> </span>config/
 <a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># Combine with other flags</span>
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-includes<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-includes<span class="w"> </span>--format<span class="w"> </span>json
+<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># Leave includes unresolved</span>
+<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--includes<span class="o">=</span><span class="nb">false</span>
+<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>
+<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="c1"># Combine with other flags</span>
+<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p><strong>Example: Including YAML Structures</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># entities/item1.yml</span>
@@ -2245,7 +2248,7 @@
 <li>Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"</li>
 <li>Cyclic <code>!include</code> — include cycles are detected and reported as an error</li>
 </ul>
-<p><strong>Note:</strong> Without this flag, <code>!include</code>, <code>!include-text</code>, and any scalar that contains a <code>&lt;&lt;include(file)&gt;&gt;</code> directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that <code>--enable-includes</code> is required to process it. One warning is written per scalar, including when the directive is only part of the value.</p>
+<p><strong>Note:</strong> With <code>--includes=false</code>, <code>!include</code>, <code>!include-text</code>, and any scalar that contains a <code>&lt;&lt;include(file)&gt;&gt;</code> directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that <code>--includes</code> is required to process it. One warning is written per scalar, including when the directive is only part of the value.</p>
 <p><strong>See also:</strong> <a href="../usage/file-includes/">Usage Guide - File Includes</a> for complete usage documentation and examples.</p>
 <h3 id="-follow-external-symlinks"><code>--follow-external-symlinks</code></h3>
 <p>Pack file symlinks whose targets resolve outside the pack directory.</p>
@@ -2259,8 +2262,8 @@
 <h3 id="-chroot"><code>--chroot</code></h3>
 <p>Set the security/confinement boundary for includes. This allows includes from outside the pack directory but within the specified chroot boundary.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.<span class="w"> </span>--enable-includes
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project-root<span class="w"> </span>--enable-includes
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project-root
 </code></pre></div>
 <p><strong>Default:</strong> Same as DIR (pack directory)</p>
 <p><strong>Behavior:</strong></p>
@@ -2281,8 +2284,8 @@
 <a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a>    app.yaml  # !include ../shared-includes/common.yaml
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1"># From project-root/</span>
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.<span class="w"> </span>--enable-includes
-<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>fyaml<span class="w"> </span>config2<span class="w"> </span>--chroot<span class="w"> </span>.<span class="w"> </span>--enable-includes
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>fyaml<span class="w"> </span>config2<span class="w"> </span>--chroot<span class="w"> </span>.
 </code></pre></div>
 <p>Both configs can reference the same <code>shared-includes/</code> directory.</p>
 <p><strong>Security:</strong></p>
@@ -2293,13 +2296,13 @@
 </ul>
 <p><strong>Examples:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="c1"># Default behavior (chroot = DIR)</span>
-<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-includes
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>fyaml<span class="w"> </span>config/
 <a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>
 <a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="c1"># Allow includes from project root</span>
-<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>.<span class="w"> </span>--enable-includes
+<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>.
 <a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>
 <a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a><span class="c1"># Allow includes from specific directory</span>
-<a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project<span class="w"> </span>--enable-includes
+<a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project
 </code></pre></div>
 <h3 id="-f-format"><code>-f, --format</code></h3>
 <p>Specify the output format. Valid values: <code>yaml</code> or <code>json</code>.</p>
@@ -2512,7 +2515,7 @@
 <a id="__codelineno-45-10" name="__codelineno-45-10" href="#__codelineno-45-10"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>-o<span class="w"> </span>output.json
 <a id="__codelineno-45-11" name="__codelineno-45-11" href="#__codelineno-45-11"></a>
 <a id="__codelineno-45-12" name="__codelineno-45-12" href="#__codelineno-45-12"></a><span class="c1"># Combine with other flags</span>
-<a id="__codelineno-45-13" name="__codelineno-45-13" href="#__codelineno-45-13"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--enable-includes<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-45-13" name="__codelineno-45-13" href="#__codelineno-45-13"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>-o<span class="w"> </span>output.yml
 <a id="__codelineno-45-14" name="__codelineno-45-14" href="#__codelineno-45-14"></a>fyaml<span class="w"> </span>-m<span class="w"> </span>preserve<span class="w"> </span>--convert-booleans
 </code></pre></div>
 <p><strong>When to Use Each Mode:</strong></p>
