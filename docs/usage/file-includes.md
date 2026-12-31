@@ -24,7 +24,7 @@ fyaml supports three include mechanisms:
 
 ## Turning includes off
 
-Pass `--includes=false` to leave those three forms in the packed document. The command still exits 0. Each `!include` tag, `!include-text` tag, and scalar that contains a `<<include(file)>>` directive produces a warning on stderr. The warning names the file and location and states that `--includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
+Pass `--includes=false` to leave those three forms in the packed document. The command still exits 0. Each `!include` tag, `!include-text` tag, and scalar that contains a `<<include(file)>>` directive produces a warning on stderr. The warning names the file and location and states that `--includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value. JSON has no tags, so JSON output keeps only the path and also warns that it dropped each tag.
 
 ## Security
 

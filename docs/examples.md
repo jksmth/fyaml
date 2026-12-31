@@ -165,6 +165,12 @@ The following examples demonstrate individual concepts. Each has a corresponding
   fyaml examples/alert-rules/rules --chroot examples/alert-rules --mode preserve
   ```
 
+- **[Custom Tags Example](https://github.com/jksmth/fyaml/tree/main/examples/with-custom-tags)** - A CloudFormation template split into files, with `!Ref`, `!Sub` and `!GetAtt` kept in the output
+  ```bash
+  fyaml examples/with-custom-tags
+  ```
+  See [Custom Tags](usage/output-format.md#custom-tags) for details.
+
 - **[Basic Example](https://github.com/jksmth/fyaml/tree/main/examples/basic)** - Simple directory structure
   ```bash
   fyaml examples/basic

@@ -53,6 +53,18 @@ fyaml /path/to/pack
 
 **Solution:** Re-run without `--includes=false` to expand the include. Includes are on by default.
 
+**"!Ref at template.yml:6:19 was dropped because JSON has no tags"**
+
+- The input has a custom tag, and the output format is JSON. The value is kept without its tag
+
+**Solution:** Use YAML output if the program that reads the file needs the tag. Otherwise no action is needed. See [Custom Tags](output-format.md#custom-tags).
+
+**"!hide at a.yml:2:4: this tag is reserved for a future version of fyaml"**
+
+- `!hide` is reserved, so fyaml does not pass it through like other custom tags
+
+**Solution:** Rename or remove the tag.
+
 **"expected a map, got a `<type>` which is not supported at this time for \"<filepath>\"**
 
 - File has top-level scalar (e.g., just `hello`) or array (e.g., `- item1`) instead of a map

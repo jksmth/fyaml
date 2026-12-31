@@ -8,6 +8,7 @@ Canonical mode is the default and provides:
 
 - **Sorted keys**: All map keys are sorted alphabetically
 - **No comments**: Comments are removed from the output
+- **Custom tags kept**: Tags such as `!Ref` stay in the output. See [Custom Tags](output-format.md#custom-tags)
 - **Deterministic output**
 
 This mode is ideal for:
@@ -88,6 +89,7 @@ When using JSON output format:
 
 - **Key order**: JSON output always sorts keys alphabetically regardless of mode
 - **Comments**: JSON doesn't support comments, so comments are lost regardless of mode
+- **Custom tags**: JSON doesn't support tags, so tags such as `!Ref` are dropped regardless of mode, with a warning for each
 - Both modes produce deterministic JSON output
 
 ```bash

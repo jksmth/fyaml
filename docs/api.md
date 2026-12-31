@@ -302,7 +302,7 @@ type PackOptions struct {
 - **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = default v3-compatible full block (`-`). `true` = compact v4 style (`-`). `false` = full block. Only affects YAML output.
 - **Quote** - Controls string quoting in YAML output. Empty means `QuoteLegacy`. `QuoteSingle` prefers single quotes. `QuoteDouble` prefers double quotes. `QuoteLegacy` uses mixed quoting. Unknown values return `ErrInvalidQuote`. Only affects YAML output.
 - **LineWidth** - Preferred column width for wrapping long plain scalars in YAML output. `0` (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as `WithLineWidth`. JSON output ignores this field, the same way `Quote` and `CompactSeqIndent` only affect YAML. Matches the `--line-width` CLI flag, which also defaults to `0`.
-- **Logger** - Optional logger for verbose output. If nil, no logging is performed.
+- **Logger** - Optional logger for warnings and verbose output. If nil, no logging is performed. fyaml writes nothing to stderr itself, so to collect warnings, pass a `Logger` whose `Warnf` keeps them.
 
 **Example:**
 
@@ -331,7 +331,7 @@ type Format string
 **Constants:**
 
 - `FormatYAML` - YAML format output (default)
-- `FormatJSON` - JSON format output. `!!binary` values are JSON strings of their original base64 text (see [Binary Data](usage/output-format.md#binary-data))
+- `FormatJSON` - JSON format output. Custom tags such as `!Ref` are dropped with a warning for each (see [Custom Tags](usage/output-format.md#custom-tags)). `!!binary` values are JSON strings of their original base64 text (see [Binary Data](usage/output-format.md#binary-data))
 
 **Example:**
 
@@ -352,7 +352,7 @@ type Mode string
 
 **Constants:**
 
-- `ModeCanonical` - Produces canonical output with sorted keys and no comments (default)
+- `ModeCanonical` - Produces canonical output with sorted keys and no comments (default). Custom tags are kept
 - `ModePreserve` - Preserves authored key order and comments
 
 **Example:**
