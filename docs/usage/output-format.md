@@ -93,7 +93,13 @@ true: boolean key
 }
 ```
 
-**Note:** When non-string keys are present, canonical mode sorts them in type order: booleans first, then numbers (sorted numerically), then strings (sorted alphabetically).
+**Sort order:** Canonical mode sorts booleans and numbers first by value (`false` counts as 0 and `true` as 1), then null, then strings, then dates, then `!!binary` keys. In strings, digits sort by number, so `item2` comes before `item10`.
+
+**Keys that become the same JSON string:** `1` and `"1"` are different keys in YAML but the same key in JSON. When a map has both, JSON output keeps the value of the one that comes last in the merged map, before sorting.
+
+**Merged keys:** In canonical YAML and in JSON, keys that arrive through a merge (`<<: *base`) keep their type, just like keys written in the map itself. `0x10: a` merged into another map is the number `16` there too, not the string `"0x10"`.
+
+A plain `<<` is a merge only as a map key. As a value it is the string `"<<"`.
 
 ## Empty Output
 

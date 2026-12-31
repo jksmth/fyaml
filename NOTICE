@@ -23,3 +23,13 @@ This project also implements the FYAML specification:
   https://github.com/CircleCI-Public/fyaml
 
 The FYAML specification is licensed under the MIT License.
+
+The canonical key order in internal/filetree/canonical.go is adapted from the
+go-yaml project (internal/libyaml/representer.go, v4.0.0):
+
+  https://github.com/yaml/go-yaml
+
+Original copyright: Copyright 2011-2019 Canonical Ltd
+                    Copyright 2025 The go-yaml Project Contributors
+Original license: Apache License, Version 2.0
+                  https://www.apache.org/licenses/LICENSE-2.0

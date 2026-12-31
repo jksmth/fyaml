@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // Test helpers - shared across test files
@@ -14,6 +16,10 @@ import (
 func asMapShared(t *testing.T, v interface{}) map[interface{}]interface{} {
 	t.Helper()
 	switch m := v.(type) {
+	case *yaml.Node:
+		var loaded interface{}
+		assertNoError(t, m.Load(&loaded))
+		return asMapShared(t, loaded)
 	case map[interface{}]interface{}:
 		return m
 	case map[string]interface{}:
@@ -80,13 +86,9 @@ func createTreeAndMarshal(t *testing.T, dir string) map[interface{}]interface{} 
 	t.Helper()
 	tree, err := NewTree(dir)
 	assertNoError(t, err)
-	result, err := tree.MarshalYAML()
+	result, err := tree.Marshal(nil)
 	assertNoError(t, err)
-	resultMap, ok := result.(map[interface{}]interface{})
-	if !ok {
-		t.Fatalf("MarshalYAML() returned %T, want map[interface{}]interface{}", result)
-	}
-	return resultMap
+	return asMapShared(t, result)
 }
 
 // findNodeByName recursively searches the tree for a node with the matching name.
@@ -152,13 +154,13 @@ func TestNewTree_JSONFiles(t *testing.T) {
 	entityMap := asMapShared(t, item1Map["entity"])
 
 	if entityMap["id"] != "example1" {
-		t.Errorf("MarshalYAML() JSON content id not parsed correctly. Got: %v", entityMap["id"])
+		t.Errorf("Marshal() JSON content id not parsed correctly. Got: %v", entityMap["id"])
 	}
 
 	attributesMap := asMapShared(t, entityMap["attributes"])
 
 	if attributesMap["name"] != "sample name" {
-		t.Errorf("MarshalYAML() JSON content name not parsed correctly. Got: %v", attributesMap["name"])
+		t.Errorf("Marshal() JSON content name not parsed correctly. Got: %v", attributesMap["name"])
 	}
 }
 
@@ -173,10 +175,10 @@ func TestNewTree_JSONSpecialCase(t *testing.T) {
 
 	timeout := entitiesMap["timeout"]
 	if timeout != 30 && timeout != float64(30) {
-		t.Errorf("MarshalYAML() @common.json content not merged into entities map. Got timeout: %v (type: %T)", timeout, timeout)
+		t.Errorf("Marshal() @common.json content not merged into entities map. Got timeout: %v (type: %T)", timeout, timeout)
 	}
 	if entitiesMap["item1"] == nil {
-		t.Error("MarshalYAML() item1.yml not found in entities map")
+		t.Error("Marshal() item1.yml not found in entities map")
 	}
 }
 

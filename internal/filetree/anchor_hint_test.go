@@ -107,7 +107,7 @@ func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
 	assertNoError(t, err)
 	result, err := tree.Marshal(pres)
 	assertNoError(t, err)
-	out := dumpNode(t, result.(*yaml.Node))
+	out := dumpNode(t, result)
 	if !strings.Contains(out, "&d") || !strings.Contains(out, "*d") {
 		t.Fatalf("preserve output changed:\n%s", out)
 	}
@@ -137,7 +137,7 @@ func TestAnchorHint_AnchorsOnUnchanged(t *testing.T) {
 	assertNoError(t, err)
 	result, err := tree.Marshal(pres)
 	assertNoError(t, err)
-	out := dumpNode(t, result.(*yaml.Node))
+	out := dumpNode(t, result)
 	if !strings.Contains(out, "&d") || !strings.Contains(out, "*d") || !strings.Contains(out, "timeout: 30") {
 		t.Fatalf("anchors-on preserve output:\n%s", out)
 	}
