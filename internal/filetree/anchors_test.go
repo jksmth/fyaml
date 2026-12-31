@@ -112,7 +112,7 @@ func TestDeepCopyNode(t *testing.T) {
 		},
 	}
 
-	copy := deepCopyNode(original)
+	copy := deepCopyNode(original, nil)
 
 	if copy == original {
 		t.Error("deepCopyNode returned the same pointer")

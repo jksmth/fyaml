@@ -2,6 +2,8 @@
 package filetree
 
 import (
+	"errors"
+
 	"go.yaml.in/yaml/v4"
 )
 
@@ -34,7 +36,7 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 				node.Anchor, ctx.filePath)
 		}
 
-		ctx.registry.anchors[node.Anchor] = deepCopyNode(node)
+		ctx.registry.anchors[node.Anchor] = deepCopyNode(node, ctx.opts.files())
 	}
 
 	for _, child := range node.Content {
@@ -49,7 +51,8 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 // cross-file anchor dependencies.
 // Files are processed in deterministic order (from filetree's sorted structure),
 // so "last wins" policy is automatic - later files replace earlier anchor definitions.
-// Files that fail to parse after all passes are logged as warnings.
+// Files that fail to parse after all passes are logged as warnings, except that a
+// reserved tag fails at once: a missing anchor would otherwise hide the reason.
 func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) {
 	registry := &anchorRegistry{
 		anchors: make(map[string]*yaml.Node),
@@ -68,6 +71,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		PackDir:                opts.PackDir,
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
 		anchorRegistry:         registry,
+		tagFiles:               opts.files(),
 		Indent:                 opts.Indent,
 		CompactSeqIndent:       opts.CompactSeqIndent,
 		QuotePreference:        opts.QuotePreference,
@@ -89,6 +93,9 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 
 			documents, err := fileNode.decodeYAMLDocuments(parseOpts)
 			if err != nil {
+				if errors.As(err, new(*reservedTagError)) {
+					return nil, err
+				}
 				continue // Will retry in next pass
 			}
 
@@ -96,6 +103,9 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 			if parseOpts.EnableIncludes {
 				documents, err = fileNode.processIncludesForDocuments(documents, parseOpts)
 				if err != nil {
+					if errors.As(err, new(*reservedTagError)) {
+						return nil, err
+					}
 					continue // Will retry in next pass
 				}
 			}
@@ -127,20 +137,21 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	return registry, nil
 }
 
-// deepCopyNode creates a deep copy of a yaml.Node.
-func deepCopyNode(node *yaml.Node) *yaml.Node {
+// deepCopyNode creates a deep copy of a yaml.Node. files is updated for the copy.
+func deepCopyNode(node *yaml.Node, files tagFiles) *yaml.Node {
 	if node == nil {
 		return nil
 	}
 
 	// Shallow copy all fields (Alias pointer is copied as-is; will be resolved by yaml.v4)
 	copy := *node
+	files.copy(&copy, node)
 
 	// Deep copy content, preserving nil vs empty slice distinction
 	if node.Content != nil {
 		copy.Content = make([]*yaml.Node, len(node.Content))
 		for i, child := range node.Content {
-			copy.Content[i] = deepCopyNode(child)
+			copy.Content[i] = deepCopyNode(child, files)
 		}
 	}
 

@@ -34,8 +34,9 @@ type keyID func(key *yaml.Node) any
 func keyText(key *yaml.Node) any { return key.Value }
 
 // keyValue identifies a key by type and value, so 1 and "1" are different keys and
-// 1 and 0x1 are the same key. The key must come from a resolved tree, where an
-// unreadable scalar has already been reported.
+// 1 and 0x1 are the same key. A custom tag does not count: !x a and a are the same
+// key. The key must come from a resolved tree, where an unreadable scalar has already
+// been reported.
 func keyValue(key *yaml.Node) any {
 	value, err := scalarValue(key)
 	if err != nil {
@@ -70,12 +71,19 @@ func newScalarKey(s string) *yaml.Node {
 
 // mergeMapping merges src mapping node into dst mapping node.
 // Later (src) values overwrite earlier (dst) values - "later wins" semantics.
-func mergeMapping(dst, src *yaml.Node, strategy MergeStrategy, id keyID) {
+// A custom tag on a key or a mapping is overwritten only by another custom tag, except
+// in preserve YAML, which keeps the key and tag of dst.
+func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 	if src == nil || dst == nil {
 		return
 	}
 	if dst.Kind != yaml.MappingNode || src.Kind != yaml.MappingNode {
 		return
+	}
+
+	mergeTags := opts.canonical() || opts.JSON
+	if mergeTags {
+		mergeTag(dst, src, opts)
 	}
 
 	// Build index of dst keys -> key node position
@@ -98,11 +106,15 @@ func mergeMapping(dst, src *yaml.Node, strategy MergeStrategy, id keyID) {
 			continue
 		}
 
+		if mergeTags && customTag(srcKey) != "" {
+			dst.Content[dstKeyPos] = srcKey
+		}
+
 		// Existing key - deep merge if both are maps, otherwise replace
-		if strategy == MergeDeep {
+		if opts.deepMerge() {
 			dstVal := dst.Content[dstKeyPos+1]
 			if dstVal.Kind == yaml.MappingNode && srcVal.Kind == yaml.MappingNode {
-				mergeMapping(dstVal, srcVal, strategy, id)
+				mergeMapping(dstVal, srcVal, opts, id)
 				continue
 			}
 		}
@@ -117,7 +129,7 @@ func (n *Node) marshalLeafNode(opts *Options) (*yaml.Node, error) {
 	if err != nil || node == nil || !opts.canonical() {
 		return node, err
 	}
-	resolved, err := resolveNode(node)
+	resolved, err := resolveNode(node, opts.files())
 	if err != nil {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
@@ -127,12 +139,6 @@ func (n *Node) marshalLeafNode(opts *Options) (*yaml.Node, error) {
 // marshalParentNode returns the merged content of a directory.
 func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 	subtree := newMapping()
-
-	// Get merge strategy from options (default to shallow)
-	strategy := MergeShallow
-	if opts != nil && opts.MergeStrategy == MergeDeep {
-		strategy = MergeDeep
-	}
 
 	id := keyText
 	if opts.canonical() {
@@ -154,7 +160,7 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 		}
 
 		if child.rootFile() || child.specialCaseDirectory() || child.specialCase() {
-			mergeMapping(subtree, c, strategy, id)
+			mergeMapping(subtree, c, opts, id)
 			continue
 		}
 
@@ -168,7 +174,7 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 			// under its name. Preserve mode keeps the earlier value.
 			*dv = *newMapping()
 		}
-		mergeMapping(dv, c, strategy, id)
+		mergeMapping(dv, c, opts, id)
 	}
 
 	if len(subtree.Content) == 0 {

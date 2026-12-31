@@ -160,6 +160,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		CompactSeqIndent:       opts.CompactSeqIndent,
 		QuotePreference:        string(opts.Quote),
 		LineWidth:              opts.LineWidth,
+		JSON:                   opts.Format == FormatJSON,
 		Logger:                 log,
 	}
 

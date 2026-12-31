@@ -1,0 +1,26 @@
+# Replaced as a whole by secrets.yml
+db: !vault |
+  $ANSIBLE_VAULT;1.1;AES256
+  3635
+settings: !defaults
+  timeout: 30
+!key tagged: value # A tag on a key
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketParam # A tag on a scalar
+      VersionCount: !Ref 12
+      QuotedCount: !Ref "12"
+      Policy: !Sub '${Prefix}-policy'
+      Tags: !If [HasTags, !Ref Tags, !Ref "AWS::NoValue"]
+      Role: !<tag:example.com,2026:lookup> {name: role, id: !!str 7}
+  Queue:
+    Type: AWS::SQS::Queue
+    Properties: &props !Sub
+      QueueName: !GetAtt Other.Name
+      Count: !!int "3"
+    DeadLetter: *props
+    Extra:
+      <<: *props
+      Count: 4

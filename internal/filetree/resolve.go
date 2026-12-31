@@ -30,9 +30,10 @@ const (
 const quotedStyles = yaml.SingleQuotedStyle | yaml.DoubleQuotedStyle | yaml.LiteralStyle | yaml.FoldedStyle
 
 // resolveNode returns a resolved copy of n. n is not modified, and no node in the
-// result is shared, so callers can merge into it and sort it in place.
-func resolveNode(n *yaml.Node) (*yaml.Node, error) {
-	r := &resolver{limits: loaderlimits.New(), expanding: map[*yaml.Node]bool{}}
+// result is shared, so callers can merge into it and sort it in place. files is
+// updated for the copies.
+func resolveNode(n *yaml.Node, files tagFiles) (*yaml.Node, error) {
+	r := &resolver{files: files, limits: loaderlimits.New(), expanding: map[*yaml.Node]bool{}}
 	out, err := r.resolve(n)
 	if err != nil {
 		return nil, err
@@ -44,6 +45,7 @@ func resolveNode(n *yaml.Node) (*yaml.Node, error) {
 }
 
 type resolver struct {
+	files      tagFiles
 	limits     *loaderlimits.Plugin
 	expanding  map[*yaml.Node]bool // anchored nodes currently being expanded
 	aliasDepth int
@@ -67,6 +69,7 @@ func (r *resolver) resolve(n *yaml.Node) (*yaml.Node, error) {
 	}
 
 	out := &yaml.Node{Kind: n.Kind, Tag: n.Tag, Value: n.Value, Style: n.Style, Line: n.Line, Column: n.Column}
+	r.files.copy(out, n)
 	switch n.Kind {
 	case yaml.AliasNode:
 		if err := r.enterAlias(n); err != nil {

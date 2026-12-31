@@ -111,6 +111,11 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	if err != nil {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
+	for _, doc := range documents {
+		if err := recordTags(doc, n.packRelPath(opts), opts); err != nil {
+			return nil, err
+		}
+	}
 	return documents, nil
 }
 
@@ -149,7 +154,8 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		if opts.EnableAnchors {
 			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
 		}
-		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, loadOpts...); err != nil {
+		included := func(node *yaml.Node, file string) error { return recordTags(node, file, opts) }
+		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, included, loadOpts...); err != nil {
 			return nil, fmt.Errorf("failed to process includes in document %d of %s: %w", i+1, n.FullPath, err)
 		}
 		if len(doc.Content) == 0 {
@@ -170,12 +176,6 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 		return nil, nil
 	}
 
-	// Get merge strategy from options (default to shallow)
-	strategy := MergeShallow
-	if opts != nil && opts.MergeStrategy == MergeDeep {
-		strategy = MergeDeep
-	}
-
 	// Validate and merge all documents in a single loop
 	merged := documents[0]
 	for i, doc := range documents {
@@ -183,7 +183,7 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 			return nil, fmt.Errorf("expected map for document %d, got %v in %s", i+1, doc.Kind, n.FullPath)
 		}
 		if i > 0 {
-			mergeMapping(merged, doc, strategy, keyText)
+			mergeMapping(merged, doc, opts, keyText)
 		}
 	}
 

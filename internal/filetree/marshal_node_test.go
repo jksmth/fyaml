@@ -49,7 +49,7 @@ func TestMergeMapping(t *testing.T) {
 	mappingSet(src, newScalarKey("key1"), &yaml.Node{Kind: yaml.ScalarNode, Value: "value1_updated"})
 	mappingSet(src, newScalarKey("key2"), &yaml.Node{Kind: yaml.ScalarNode, Value: "value2"})
 
-	mergeMapping(dst, src, MergeShallow, keyText)
+	mergeMapping(dst, src, nil, keyText)
 
 	val1, ok := mappingGet(dst, "key1", keyText)
 	if !ok {
@@ -91,14 +91,14 @@ func TestIsEmptyNode(t *testing.T) {
 }
 
 func TestMergeMapping_NilInputs(t *testing.T) {
-	mergeMapping(nil, newMapping(), MergeShallow, keyText)
+	mergeMapping(nil, newMapping(), nil, keyText)
 
 	dst := newMapping()
-	mergeMapping(dst, nil, MergeShallow, keyText)
+	mergeMapping(dst, nil, nil, keyText)
 
 	scalar := &yaml.Node{Kind: yaml.ScalarNode, Value: "test"}
-	mergeMapping(dst, scalar, MergeShallow, keyText)
-	mergeMapping(scalar, dst, MergeShallow, keyText)
+	mergeMapping(dst, scalar, nil, keyText)
+	mergeMapping(scalar, dst, nil, keyText)
 }
 
 func TestMappingGet_EdgeCases(t *testing.T) {

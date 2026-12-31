@@ -210,6 +210,11 @@ func HandleCustomTag(n *yaml.Node, tag string, fn TagProcessor, baseDir string, 
 	return nil
 }
 
+// IncludedFunc is called when n has been replaced with the content of an included
+// file, before the includes in that content are processed. file is relative to the
+// pack directory. An error stops the pack.
+type IncludedFunc func(n *yaml.Node, file string) error
+
 // includeChain is the set of files currently being expanded by !include,
 // kept in entry order. Paths are cleaned absolute paths, so self.yml,
 // ./self.yml, and sub/../self.yml compare equal. A file is entered before
@@ -220,6 +225,7 @@ type includeChain struct {
 	in       map[string]struct{}
 	relBase  string        // directory cycle paths are shown relative to (the pack directory)
 	loadOpts []yaml.Option // plugins applied when parsing included YAML
+	included IncludedFunc  // called for each !include, may be nil
 }
 
 func newIncludeChain(relBase string) *includeChain {
@@ -328,16 +334,17 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 			return err
 		}
 
-		// Paths inside the fragment are resolved relative to the included file,
-		// not the file that included it. Process those includes before replacing
-		// the node so !include, !include-text, and <<include()>> are all expanded.
-		if err := processIncludes(fragment, filepath.Dir(absInclude), chroot, chain); err != nil {
-			return err
+		*n = *fragment
+		if chain.included != nil {
+			if err := chain.included(n, chain.rel(absInclude)); err != nil {
+				return err
+			}
 		}
 
-		// Replace the node with the (now fully processed) fragment content
-		*n = *fragment
-		return nil
+		// Paths inside the fragment are resolved relative to the included file,
+		// not the file that included it. Process those includes while that file is
+		// on the chain so !include, !include-text, and <<include()>> are all expanded.
+		return processIncludes(n, filepath.Dir(absInclude), chroot, chain)
 	}, baseDir, chroot)
 }
 
@@ -455,19 +462,21 @@ func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
 // itself is reported as a cycle on the first hop. relBase is the directory cycle
 // paths are shown relative to (the pack directory). An empty relBase uses chroot.
 func ProcessIncludesInFile(node *yaml.Node, filePath, baseDir, chroot, relBase string) error {
-	return ProcessIncludesInFileWithOptions(node, filePath, baseDir, chroot, relBase)
+	return ProcessIncludesInFileWithOptions(node, filePath, baseDir, chroot, relBase, nil)
 }
 
 // ProcessIncludesInFileWithOptions is ProcessIncludesInFile with loader options
 // applied when parsing included YAML. Pass yaml.WithPlugin so aliases in those
 // fragments resolve against the caller's anchor policy. Nested includes use the
-// same options. Cycle detection and chroot checks are unchanged.
-func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, loadOpts ...yaml.Option) error {
+// same options. included, if not nil, is called for each included file. Cycle
+// detection and chroot checks are unchanged.
+func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, included IncludedFunc, loadOpts ...yaml.Option) error {
 	if relBase == "" {
 		relBase = chroot
 	}
 	chain := newIncludeChain(relBase)
 	chain.loadOpts = loadOpts
+	chain.included = included
 	if filePath != "" {
 		absFile, err := filepath.Abs(filePath)
 		if err != nil {

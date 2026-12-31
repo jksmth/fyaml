@@ -19,7 +19,7 @@ func parseContent(t *testing.T, src string) *yaml.Node {
 // canonicalOf returns src resolved and written as canonical YAML and as JSON.
 func canonicalOf(t *testing.T, src string, opts *Options) (yamlOut, jsonOut string) {
 	t.Helper()
-	resolved, err := resolveNode(parseContent(t, src))
+	resolved, err := resolveNode(parseContent(t, src), nil)
 	assertNoError(t, err)
 	j, err := EncodeJSON(resolved, opts)
 	assertNoError(t, err)
@@ -107,7 +107,7 @@ func TestResolveNode_Errors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := resolveNode(parseContent(t, tt.src))
+			_, err := resolveNode(parseContent(t, tt.src), nil)
 			for _, want := range tt.want {
 				assertErrorContains(t, err, want)
 			}
@@ -131,7 +131,7 @@ func TestResolveNode_ExcessiveAliasing(t *testing.T) {
 			for i := 1; i < levels; i++ {
 				src += level(i)
 			}
-			_, err := resolveNode(parseContent(t, src))
+			_, err := resolveNode(parseContent(t, src), nil)
 			assertErrorContains(t, err, "document contains excessive aliasing")
 		})
 	}
@@ -141,7 +141,7 @@ func TestResolveNode_ExcessiveAliasing(t *testing.T) {
 		for i := range 5000 {
 			src += fmt.Sprintf("k%d:\n  <<: *base\n", i)
 		}
-		_, err := resolveNode(parseContent(t, src))
+		_, err := resolveNode(parseContent(t, src), nil)
 		assertNoError(t, err)
 	})
 }
@@ -150,7 +150,7 @@ func TestResolveNode_ExcessiveAliasing(t *testing.T) {
 func TestResolveNode_DoesNotModifyInput(t *testing.T) {
 	const src = "x: &x\n  z: 0x10 # comment\n  a: !!binary |-\n    aGVs\n    bG8=\ny:\n  <<: *x\n  copy: *x\n"
 	node := parseContent(t, src)
-	resolved, err := resolveNode(node)
+	resolved, err := resolveNode(node, nil)
 	assertNoError(t, err)
 	_, err = EncodeYAML(resolved, nil)
 	assertNoError(t, err)
@@ -162,7 +162,7 @@ func TestResolveNode_DoesNotModifyInput(t *testing.T) {
 func TestScalarValue_UntaggedUsesText(t *testing.T) {
 	tests := map[string]any{"123": 123, "true": true, "": nil, "<<": "<<", "hello\n": "hello\n"}
 	for text, want := range tests {
-		resolved, err := resolveNode(&yaml.Node{Kind: yaml.ScalarNode, Value: text})
+		resolved, err := resolveNode(&yaml.Node{Kind: yaml.ScalarNode, Value: text}, nil)
 		assertNoError(t, err)
 		got, err := scalarValue(resolved)
 		assertNoError(t, err)

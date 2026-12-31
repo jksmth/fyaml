@@ -66,7 +66,7 @@ func TestMissingEnableIncludes_Repro(t *testing.T) {
 			name:    "include canonical",
 			body:    "x: !include nope.yml\n",
 			mode:    "canonical",
-			wantOut: "x: nope.yml\n",
+			wantOut: "x: !include nope.yml\n",
 			warn:    "!include at m.yml:",
 		},
 		{
@@ -80,7 +80,7 @@ func TestMissingEnableIncludes_Repro(t *testing.T) {
 			name:    "include-text canonical",
 			body:    "x: !include-text nope.txt\n",
 			mode:    "canonical",
-			wantOut: "x: nope.txt\n",
+			wantOut: "x: !include-text nope.txt\n",
 			warn:    "!include-text at m.yml:",
 		},
 		{
@@ -487,4 +487,18 @@ func restorePackFlags(t *testing.T) {
 		set("indent", strconv.Itoa(origIndent))
 		set("line-width", strconv.Itoa(origLineWidth))
 	})
+}
+
+func TestCustomTags_JSONWarnsOnStderr(t *testing.T) {
+	dir := createTestDir(t, map[string]string{"m.yml": "x: !Ref y\n"}, nil)
+	stdout, stderr, err := execRoot(t, []string{dir, "--format", "json"})
+	if err != nil {
+		t.Fatalf("exit error = %v, want success", err)
+	}
+	if want := "{\n  \"x\": \"y\"\n}"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+	if want := "[WARN] !Ref at m.yml:1:4 was dropped because JSON has no tags\n"; stderr != want {
+		t.Errorf("stderr = %q, want %q", stderr, want)
+	}
 }

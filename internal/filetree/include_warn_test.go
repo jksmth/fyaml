@@ -28,7 +28,7 @@ func TestWarnDisabledIncludes_Repro(t *testing.T) {
 			name:    "include canonical",
 			body:    "x: !include nope.yml\n",
 			mode:    ModeCanonical,
-			wantOut: "x: nope.yml\n",
+			wantOut: "x: !include nope.yml\n",
 			wantLog: "[WARN] !include at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
@@ -42,7 +42,7 @@ func TestWarnDisabledIncludes_Repro(t *testing.T) {
 			name:    "include-text canonical",
 			body:    "x: !include-text nope.txt\n",
 			mode:    ModeCanonical,
-			wantOut: "x: nope.txt\n",
+			wantOut: "x: !include-text nope.txt\n",
 			wantLog: "[WARN] !include-text at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
@@ -196,8 +196,8 @@ func TestWarnDisabledIncludes_Direct(t *testing.T) {
 	if strings.Count(got, "[WARN]") != 5 {
 		t.Fatalf("warnings = %q", got)
 	}
-	if includeAt("m.yml", nil) != "m.yml" || includeAt("m.yml", &yaml.Node{}) != "m.yml" {
-		t.Fatal("includeAt dropped a file with no position")
+	if nodeAt("m.yml", nil) != "m.yml" || nodeAt("m.yml", &yaml.Node{}) != "m.yml" {
+		t.Fatal("nodeAt dropped a file with no position")
 	}
 }
 
