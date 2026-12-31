@@ -117,16 +117,17 @@ func (o *Options) DumperOptions() []yaml.Option {
 	return opts
 }
 
-// MarshalYAML serializes the tree into YAML.
-// Implements yaml.Marshaler (used by yaml.Dump and Dumper.Dump).
-func (n *Node) MarshalYAML() (interface{}, error) {
-	return n.Marshal(nil)
+// canonical reports whether canonical mode is selected. Safe to call on nil receiver.
+func (o *Options) canonical() bool {
+	return o == nil || o.Mode != ModePreserve
 }
 
-// Marshal serializes the tree into YAML with processing options.
+// Marshal merges the tree into one node, or nil if there is no content.
 // If opts is nil, processing features are disabled and canonical mode is used.
-// Returns *yaml.Node for preserve mode, interface{} for canonical mode.
-func (n *Node) Marshal(opts *Options) (interface{}, error) {
+//
+// In preserve mode the node keeps the authored aliases, merge keys, and comments.
+// In canonical mode those are resolved; EncodeYAML then sorts the keys.
+func (n *Node) Marshal(opts *Options) (*yaml.Node, error) {
 	// Phase 1: Collect anchors from all files if cross-file anchors are enabled
 	if opts != nil && opts.EnableAnchors && opts.anchorRegistry == nil {
 		registry, err := collectAnchorsFromTree(n.root(), opts)
@@ -143,22 +144,8 @@ func (n *Node) Marshal(opts *Options) (interface{}, error) {
 		opts.anchorHint = newAnchorHint(n.root(), opts)
 	}
 
-	mode := ModeCanonical
-	if opts != nil && opts.Mode == ModePreserve {
-		mode = ModePreserve
-	}
-
 	if len(n.Children) == 0 {
-		// Leaf node
-		if mode == ModePreserve {
-			return n.marshalLeafNode(opts)
-		}
-		return n.marshalLeafMap(opts)
+		return n.marshalLeafNode(opts)
 	}
-
-	// Parent node
-	if mode == ModePreserve {
-		return n.marshalParentNode(opts)
-	}
-	return n.marshalParentMap(opts)
+	return n.marshalParentNode(opts)
 }

@@ -205,14 +205,8 @@ func TestCrossFileAnchors_PreserveMode(t *testing.T) {
 		Logger:        nil,
 	}
 
-	result, err := tree.Marshal(opts)
+	resultNode, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	// In preserve mode, result is a *yaml.Node
-	resultNode, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node in preserve mode, got %T", result)
-	}
 
 	// Marshal to YAML string to check alias is preserved
 	var buf bytes.Buffer

@@ -3,7 +3,6 @@ package fyaml
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -152,13 +151,13 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 
 	// Get the marshaled data structure (avoids circular references)
-	marshaledData, err := tree.Marshal(procOpts)
+	node, err := tree.Marshal(procOpts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal tree: %w", err)
 	}
 
 	// Marshal based on format
-	result, err := marshalToFormat(marshaledData, opts.Format, procOpts)
+	result, err := marshalToFormat(node, opts.Format, procOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -195,51 +194,15 @@ func handleEmptyOutput(dir string, format Format, log Logger) ([]byte, error) {
 	return []byte{}, nil
 }
 
-// marshalToFormat marshals data to the specified format.
-// data can be *yaml.Node (preserve mode) or interface{} (canonical mode).
-// styleOpts provides indent, compactSeqIndent, quotePreference, and lineWidth.
-// Only indent applies to JSON. Line width, quoting, and sequence style are YAML-only.
-func marshalToFormat(data interface{}, format Format, styleOpts *filetree.Options) ([]byte, error) {
+// marshalToFormat encodes the node returned by filetree's Marshal.
+// styleOpts provides the mode, indent, compactSeqIndent, quotePreference, and lineWidth.
+// Only the mode and indent apply to JSON. Line width, quoting, and sequence style are YAML-only.
+func marshalToFormat(node *yaml.Node, format Format, styleOpts *filetree.Options) ([]byte, error) {
 	switch format {
 	case FormatJSON:
-		// JSON doesn't support comments or binary tags. Preserve mode still
-		// holds a yaml.Node here; decode it without turning !!binary into raw
-		// bytes (encoding/json would replace non-UTF-8 with U+FFFD).
-		jsonData := data
-		if node, ok := data.(*yaml.Node); ok {
-			// Handle nil node (can happen in preserve mode with empty trees)
-			if node == nil {
-				jsonData = nil
-			} else {
-				decoded, err := filetree.DecodePreservingBinary(node)
-				if err != nil {
-					return nil, fmt.Errorf("failed to decode node for JSON: %w", err)
-				}
-				jsonData = decoded
-			}
-		}
-		// JSON only supports string keys, so normalize any non-string keys
-		normalizedData := normalizeKeys(jsonData)
-		indentStr := strings.Repeat(" ", styleOpts.EffectiveIndent())
-		return json.MarshalIndent(normalizedData, "", indentStr)
+		return filetree.EncodeJSON(node, styleOpts)
 	case FormatYAML:
-		var buf bytes.Buffer
-		dumper, err := yaml.NewDumper(&buf, styleOpts.DumperOptions()...)
-		if err != nil {
-			return nil, err
-		}
-		toEncode := data
-		if node, ok := data.(*yaml.Node); ok {
-			toEncode = node
-		}
-		if err := dumper.Dump(toEncode); err != nil {
-			_ = dumper.Close()
-			return nil, err
-		}
-		if err := dumper.Close(); err != nil {
-			return nil, err
-		}
-		return buf.Bytes(), nil
+		return filetree.EncodeYAML(node, styleOpts)
 	default:
 		// Should never happen due to early validation, but be safe
 		return nil, fmt.Errorf("%w: %s", ErrInvalidFormat, format)
@@ -300,38 +263,4 @@ func Check(generated []byte, expected []byte, opts CheckOptions) error {
 		return ErrCheckMismatch
 	}
 	return nil
-}
-
-// normalizeKeys recursively converts all map keys to strings.
-// This is required for JSON output because JSON only supports string keys.
-// YAML allows non-string keys (numbers, booleans, etc.), so this function
-// converts them using fmt.Sprintf("%v", key).
-//
-// !!binary values are left as-is. Their String method supplies the base64
-// text when one is used as a key, and MarshalJSON writes that text for values.
-//
-// Example: map[interface{}]interface{}{123: "value"} becomes map[string]interface{}{"123": "value"}
-func normalizeKeys(v interface{}) interface{} {
-	switch val := v.(type) {
-	case map[interface{}]interface{}:
-		result := make(map[string]interface{})
-		for k, v := range val {
-			result[fmt.Sprintf("%v", k)] = normalizeKeys(v)
-		}
-		return result
-	case map[string]interface{}:
-		result := make(map[string]interface{})
-		for k, v := range val {
-			result[k] = normalizeKeys(v)
-		}
-		return result
-	case []interface{}:
-		result := make([]interface{}, len(val))
-		for i, elem := range val {
-			result[i] = normalizeKeys(elem)
-		}
-		return result
-	default:
-		return v
-	}
 }

@@ -7,8 +7,8 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// marshal_node.go contains preserve mode marshaling implementations (works with yaml.Node)
-// and yaml.Node utility functions.
+// marshal_node.go builds the yaml.Node tree for files and directories, and contains
+// yaml.Node utility functions.
 
 // isEmptyNode checks if a yaml.Node is nil or an empty mapping.
 func isEmptyNode(node *yaml.Node) bool {
@@ -26,14 +26,32 @@ func newMapping() *yaml.Node {
 	return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 }
 
-// mappingGet finds a key in a mapping node and returns its value node.
-func mappingGet(m *yaml.Node, key string) (val *yaml.Node, ok bool) {
+// keyID returns a comparable value that identifies a mapping key when mappings are
+// merged. Two keys with the same ID are the same key.
+type keyID func(key *yaml.Node) any
+
+// keyText identifies a key by its text alone, so 1 and "1" are the same key.
+func keyText(key *yaml.Node) any { return key.Value }
+
+// keyValue identifies a key by type and value, so 1 and "1" are different keys and
+// 1 and 0x1 are the same key. The key must come from a resolved tree, where an
+// unreadable scalar has already been reported.
+func keyValue(key *yaml.Node) any {
+	value, err := scalarValue(key)
+	if err != nil {
+		return key.Value
+	}
+	return value
+}
+
+// mappingGet finds a string key in a mapping node and returns its value node.
+func mappingGet(m *yaml.Node, key string, id keyID) (val *yaml.Node, ok bool) {
 	if m == nil || m.Kind != yaml.MappingNode {
 		return nil, false
 	}
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		k := m.Content[i]
-		if k.Kind == yaml.ScalarNode && k.Value == key {
+		if k.Kind == yaml.ScalarNode && id(k) == any(key) {
 			return m.Content[i+1], true
 		}
 	}
@@ -52,7 +70,7 @@ func newScalarKey(s string) *yaml.Node {
 
 // mergeMapping merges src mapping node into dst mapping node.
 // Later (src) values overwrite earlier (dst) values - "later wins" semantics.
-func mergeMapping(dst, src *yaml.Node, strategy MergeStrategy) {
+func mergeMapping(dst, src *yaml.Node, strategy MergeStrategy, id keyID) {
 	if src == nil || dst == nil {
 		return
 	}
@@ -61,16 +79,16 @@ func mergeMapping(dst, src *yaml.Node, strategy MergeStrategy) {
 	}
 
 	// Build index of dst keys -> key node position
-	dstIndex := make(map[string]int, len(dst.Content)/2)
+	dstIndex := make(map[any]int, len(dst.Content)/2)
 	for i := 0; i+1 < len(dst.Content); i += 2 {
-		dstIndex[dst.Content[i].Value] = i
+		dstIndex[id(dst.Content[i])] = i
 	}
 
 	// Walk src in authored order
 	for i := 0; i+1 < len(src.Content); i += 2 {
 		srcKey := src.Content[i]
 		srcVal := src.Content[i+1]
-		k := srcKey.Value
+		k := id(srcKey)
 
 		dstKeyPos, exists := dstIndex[k]
 		if !exists {
@@ -84,7 +102,7 @@ func mergeMapping(dst, src *yaml.Node, strategy MergeStrategy) {
 		if strategy == MergeDeep {
 			dstVal := dst.Content[dstKeyPos+1]
 			if dstVal.Kind == yaml.MappingNode && srcVal.Kind == yaml.MappingNode {
-				mergeMapping(dstVal, srcVal, strategy)
+				mergeMapping(dstVal, srcVal, strategy, id)
 				continue
 			}
 		}
@@ -92,12 +110,21 @@ func mergeMapping(dst, src *yaml.Node, strategy MergeStrategy) {
 	}
 }
 
-// marshalLeafNode marshals a leaf node in preserve mode (returns *yaml.Node).
+// marshalLeafNode returns the content of a file. In canonical mode the content is
+// resolved here, so that errors name the file.
 func (n *Node) marshalLeafNode(opts *Options) (*yaml.Node, error) {
-	return n.parseYAMLFile(opts)
+	node, err := n.parseYAMLFile(opts)
+	if err != nil || node == nil || !opts.canonical() {
+		return node, err
+	}
+	resolved, err := resolveNode(node)
+	if err != nil {
+		return nil, formatYAMLError(err, n.FullPath)
+	}
+	return resolved, nil
 }
 
-// marshalParentNode marshals a parent node in preserve mode (returns *yaml.Node).
+// marshalParentNode returns the merged content of a directory.
 func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 	subtree := newMapping()
 
@@ -107,18 +134,16 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 		strategy = MergeDeep
 	}
 
+	id := keyText
+	if opts.canonical() {
+		id = keyValue
+	}
+
 	for _, child := range n.Children {
 		// Use child.Marshal() to ensure anchor registry is available and processing is consistent
-		// This matches the approach in canonical mode (marshalParentMap)
-		marshaled, err := child.Marshal(opts)
+		c, err := child.Marshal(opts)
 		if err != nil {
 			return nil, err
-		}
-
-		// In preserve mode, Marshal returns *yaml.Node
-		c, ok := marshaled.(*yaml.Node)
-		if !ok {
-			return nil, fmt.Errorf("expected *yaml.Node in preserve mode, got %T for \"%s\"", marshaled, child.FullPath)
 		}
 
 		if isEmptyNode(c) {
@@ -129,16 +154,21 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 		}
 
 		if child.rootFile() || child.specialCaseDirectory() || child.specialCase() {
-			mergeMapping(subtree, c, strategy)
-		} else {
-			childName := child.name()
-			dv, ok := mappingGet(subtree, childName)
-			if !ok {
-				dv = newMapping()
-				mappingSet(subtree, newScalarKey(childName), dv)
-			}
-			mergeMapping(dv, c, strategy)
+			mergeMapping(subtree, c, strategy, id)
+			continue
 		}
+
+		childName := child.name()
+		dv, ok := mappingGet(subtree, childName, id)
+		if !ok {
+			dv = newMapping()
+			mappingSet(subtree, newScalarKey(childName), dv)
+		} else if opts.canonical() && dv.Kind != yaml.MappingNode {
+			// The file or directory replaces a scalar or list that an earlier file set
+			// under its name. Preserve mode keeps the earlier value.
+			*dv = *newMapping()
+		}
+		mergeMapping(dv, c, strategy, id)
 	}
 
 	if len(subtree.Content) == 0 {

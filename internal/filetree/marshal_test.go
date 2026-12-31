@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/jksmth/fyaml/v2/internal/logger"
-	"go.yaml.in/yaml/v4"
 )
 
 // marshal_test.go contains tests for shared marshaling code (marshal.go).
@@ -59,7 +58,7 @@ func TestOptions_Log(t *testing.T) {
 
 func TestMarshal_DefaultsToCanonical(t *testing.T) {
 	tmpDir := createTestDir(t, map[string]string{
-		"config.yml": `key: value`,
+		"config.yml": "z: 1 # comment\na: 2\n",
 	}, nil)
 
 	tree, err := NewTree(tmpDir)
@@ -73,15 +72,16 @@ func TestMarshal_DefaultsToCanonical(t *testing.T) {
 	result, err := tree.Marshal(opts)
 	assertNoError(t, err)
 
-	_, isNode := result.(*yaml.Node)
-	if isNode {
-		t.Error("Default mode should be canonical (interface{}), not preserve (*yaml.Node)")
+	out, err := EncodeYAML(result, opts)
+	assertNoError(t, err)
+	if string(out) != "a: 2\nz: 1\n" {
+		t.Errorf("Default mode should be canonical, got:\n%s", out)
 	}
 }
 
 func TestMarshal_NilOptsDefaultsToCanonical(t *testing.T) {
 	tmpDir := createTestDir(t, map[string]string{
-		"config.yml": `key: value`,
+		"config.yml": "z: 1 # comment\na: 2\n",
 	}, nil)
 
 	tree, err := NewTree(tmpDir)
@@ -90,9 +90,10 @@ func TestMarshal_NilOptsDefaultsToCanonical(t *testing.T) {
 	result, err := tree.Marshal(nil)
 	assertNoError(t, err)
 
-	_, isNode := result.(*yaml.Node)
-	if isNode {
-		t.Error("nil opts should default to canonical mode")
+	out, err := EncodeYAML(result, nil)
+	assertNoError(t, err)
+	if string(out) != "a: 2\nz: 1\n" {
+		t.Errorf("nil opts should default to canonical mode, got:\n%s", out)
 	}
 }
 
@@ -204,12 +205,7 @@ func TestMarshal_WithIncludes_ErrorCases(t *testing.T) {
 				t.Fatal("Could not find test.yml node")
 			}
 
-			var err2 error
-			if tt.mode == ModePreserve {
-				_, err2 = testNode.marshalLeafNode(opts)
-			} else {
-				_, err2 = testNode.marshalLeafMap(opts)
-			}
+			_, err2 := testNode.marshalLeafNode(opts)
 			assertErrorContains(t, err2, "could not open")
 		})
 	}
@@ -253,12 +249,7 @@ func TestMarshal_FileReadError(t *testing.T) {
 				Logger:   logger.Nop(),
 			}
 
-			var err2 error
-			if tt.mode == ModePreserve {
-				_, err2 = testNode.marshalLeafNode(opts)
-			} else {
-				_, err2 = testNode.marshalLeafMap(opts)
-			}
+			_, err2 := testNode.marshalLeafNode(opts)
 			assertErrorContains(t, err2, "failed to read file")
 		})
 	}

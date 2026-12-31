@@ -217,18 +217,11 @@ func TestWarnDisabledIncludes_JSONDirective(t *testing.T) {
 	}
 }
 
-func dumpResult(t *testing.T, result interface{}, opts *Options) string {
+func dumpResult(t *testing.T, result *yaml.Node, opts *Options) string {
 	t.Helper()
-	var buf bytes.Buffer
-	dumper, err := yaml.NewDumper(&buf, opts.DumperOptions()...)
+	out, err := EncodeYAML(result, opts)
 	if err != nil {
-		t.Fatalf("NewDumper: %v", err)
+		t.Fatalf("EncodeYAML: %v", err)
 	}
-	if err := dumper.Dump(result); err != nil {
-		t.Fatalf("Dump: %v", err)
-	}
-	if err := dumper.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	return buf.String()
+	return string(out)
 }

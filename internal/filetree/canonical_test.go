@@ -9,86 +9,6 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// marshal_map_test.go contains tests for canonical mode marshaling (works with interface{} maps)
-// and interface{} map utility functions.
-
-// --- interface{} map utility function tests ---
-
-func TestIsEmptyContent(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    interface{}
-		expected bool
-	}{
-		{"nil", nil, true},
-		{"empty map[string]interface{}", map[string]interface{}{}, true},
-		{"empty map[interface{}]interface{}", map[interface{}]interface{}{}, true},
-		{"non-empty map[string]interface{}", map[string]interface{}{"key": "value"}, false},
-		{"non-empty map[interface{}]interface{}", map[interface{}]interface{}{"key": "value"}, false},
-		{"string", "not empty", false},
-		{"int", 42, false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := isEmptyContent(tt.input)
-			if result != tt.expected {
-				t.Errorf("isEmptyContent(%v) = %v, want %v", tt.input, result, tt.expected)
-			}
-		})
-	}
-}
-
-func TestMergeTree_InvalidInput(t *testing.T) {
-	tests := []struct {
-		name        string
-		input       interface{}
-		expectError bool
-		errorSubstr string
-		validate    func(t *testing.T, result map[interface{}]interface{})
-	}{
-		{
-			name:        "channel",
-			input:       make(chan int),
-			expectError: true,
-			errorSubstr: "expected map",
-		},
-		{
-			name:        "function",
-			input:       func() {},
-			expectError: true,
-			errorSubstr: "expected map",
-		},
-		{
-			name:        "nil",
-			input:       nil,
-			expectError: false,
-			validate: func(t *testing.T, result map[interface{}]interface{}) {
-				if result == nil {
-					t.Error("mergeTree() returned nil result for nil input")
-				}
-				if len(result) != 0 {
-					t.Errorf("mergeTree() result should be empty for nil input, got %v", result)
-				}
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result, err := mergeTree(nil, tt.input, MergeShallow)
-			if tt.expectError {
-				assertErrorContains(t, err, tt.errorSubstr)
-			} else {
-				assertNoError(t, err)
-				if tt.validate != nil {
-					tt.validate(t, result)
-				}
-			}
-		})
-	}
-}
-
 // --- canonical mode marshaling tests ---
 
 func TestMarshalCanonical_WithIncludes(t *testing.T) {
@@ -113,7 +33,7 @@ func TestMarshalCanonical_WithIncludes(t *testing.T) {
 		t.Fatal("Could not find item1.yml node")
 	}
 
-	result, err := testNode.marshalLeafMap(opts)
+	result, err := testNode.marshalLeafNode(opts)
 	assertNoError(t, err)
 
 	resultMap := asMapShared(t, result)
@@ -122,14 +42,14 @@ func TestMarshalCanonical_WithIncludes(t *testing.T) {
 
 	commandVal, ok := attributesMap["command"].(string)
 	if !ok {
-		t.Fatalf("marshalLeafMap() command value is %T, want string", attributesMap["command"])
+		t.Fatalf("marshalLeafNode() command value is %T, want string", attributesMap["command"])
 	}
 
 	if !strings.Contains(commandVal, "echo 'test'") {
-		t.Errorf("marshalLeafMap() should contain included content. Got: %q", commandVal)
+		t.Errorf("marshalLeafNode() should contain included content. Got: %q", commandVal)
 	}
 	if strings.Contains(commandVal, "<<include") {
-		t.Error("marshalLeafMap() should not contain include directive after processing")
+		t.Error("marshalLeafNode() should not contain include directive after processing")
 	}
 }
 
@@ -208,13 +128,13 @@ func TestMarshalCanonical_WithEmptyMaps(t *testing.T) {
 	resultMap := createTreeAndMarshal(t, tmpDir)
 
 	if _, ok := resultMap["empty1"]; ok {
-		t.Error("MarshalYAML() should not contain 'empty1' key")
+		t.Error("Marshal() should not contain 'empty1' key")
 	}
 	if _, ok := resultMap["empty2"]; ok {
-		t.Error("MarshalYAML() should not contain 'empty2' key")
+		t.Error("Marshal() should not contain 'empty2' key")
 	}
 	if _, ok := resultMap["has_content"]; !ok {
-		t.Error("MarshalYAML() should contain 'has_content' key")
+		t.Error("Marshal() should contain 'has_content' key")
 	}
 }
 
@@ -278,12 +198,7 @@ m: 3`,
 	result, err := tree.Marshal(opts)
 	assertNoError(t, err)
 
-	_, isNode := result.(*yaml.Node)
-	if isNode {
-		t.Fatal("Canonical mode should return interface{}, not *yaml.Node")
-	}
-
-	out, err := yaml.Dump(result)
+	out, err := EncodeYAML(result, opts)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -314,10 +229,10 @@ func TestMarshal_RendersToYAML(t *testing.T) {
 	}
 
 	if _, ok := resultMap["sub_dir"]; !ok {
-		t.Error("MarshalYAML() result missing 'sub_dir' key")
+		t.Error("Marshal() result missing 'sub_dir' key")
 	}
 	if _, ok := resultMap["empty_dir"]; ok {
-		t.Error("MarshalYAML() result should not contain 'empty_dir' key (empty directories are ignored)")
+		t.Error("Marshal() result should not contain 'empty_dir' key (empty directories are ignored)")
 	}
 }
 
@@ -333,28 +248,28 @@ func TestMarshal_AtDirectory(t *testing.T) {
 	entitiesMap := asMapShared(t, resultMap["entities"])
 
 	if entitiesMap["item1"] == nil {
-		t.Error("MarshalYAML() item1.yml from @group1 not found in entities map")
+		t.Error("Marshal() item1.yml from @group1 not found in entities map")
 	}
 	if entitiesMap["item2"] == nil {
-		t.Error("MarshalYAML() item2.yml from @group1 not found in entities map")
+		t.Error("Marshal() item2.yml from @group1 not found in entities map")
 	}
 	if entitiesMap["item3"] == nil {
-		t.Error("MarshalYAML() item3.yml from @group2 not found in entities map")
+		t.Error("Marshal() item3.yml from @group2 not found in entities map")
 	}
 	if entitiesMap["item4"] == nil {
-		t.Error("MarshalYAML() item4.yml not found in entities map")
+		t.Error("Marshal() item4.yml not found in entities map")
 	}
 	if entitiesMap["@group1"] != nil {
-		t.Error("MarshalYAML() @group1 should not be a key in entities map")
+		t.Error("Marshal() @group1 should not be a key in entities map")
 	}
 	if entitiesMap["@group2"] != nil {
-		t.Error("MarshalYAML() @group2 should not be a key in entities map")
+		t.Error("Marshal() @group2 should not be a key in entities map")
 	}
 	if entitiesMap["group1"] != nil {
-		t.Error("MarshalYAML() group1 (without @) should not be a key in entities map")
+		t.Error("Marshal() group1 (without @) should not be a key in entities map")
 	}
 	if entitiesMap["group2"] != nil {
-		t.Error("MarshalYAML() group2 (without @) should not be a key in entities map")
+		t.Error("Marshal() group2 (without @) should not be a key in entities map")
 	}
 }
 
@@ -367,13 +282,13 @@ func TestMarshal_EmptyAtDirectory(t *testing.T) {
 	entitiesMap := asMapShared(t, resultMap["entities"])
 
 	if entitiesMap["@group1"] != nil {
-		t.Error("MarshalYAML() empty @group1 directory should not create a key")
+		t.Error("Marshal() empty @group1 directory should not create a key")
 	}
 	if entitiesMap["group1"] != nil {
-		t.Error("MarshalYAML() empty @group1 directory should not create a 'group1' key")
+		t.Error("Marshal() empty @group1 directory should not create a 'group1' key")
 	}
 	if entitiesMap["item1"] == nil {
-		t.Error("MarshalYAML() item1.yml not found in entities map")
+		t.Error("Marshal() item1.yml not found in entities map")
 	}
 }
 
@@ -388,25 +303,25 @@ func TestMarshal_NestedAtDirectories(t *testing.T) {
 	entitiesMap := asMapShared(t, resultMap["entities"])
 
 	if entitiesMap["item1"] == nil {
-		t.Error("MarshalYAML() item1.yml from @group1/@group2 not found in entities map")
+		t.Error("Marshal() item1.yml from @group1/@group2 not found in entities map")
 	}
 	if entitiesMap["item2"] == nil {
-		t.Error("MarshalYAML() item2.yml from @group1/@group2 not found in entities map")
+		t.Error("Marshal() item2.yml from @group1/@group2 not found in entities map")
 	}
 	if entitiesMap["item3"] == nil {
-		t.Error("MarshalYAML() item3.yml from @group1 not found in entities map")
+		t.Error("Marshal() item3.yml from @group1 not found in entities map")
 	}
 	if entitiesMap["@group1"] != nil {
-		t.Error("MarshalYAML() @group1 should not be a key in entities map")
+		t.Error("Marshal() @group1 should not be a key in entities map")
 	}
 	if entitiesMap["@group2"] != nil {
-		t.Error("MarshalYAML() @group2 should not be a key in entities map")
+		t.Error("Marshal() @group2 should not be a key in entities map")
 	}
 	if entitiesMap["group1"] != nil {
-		t.Error("MarshalYAML() group1 (without @) should not be a key in entities map")
+		t.Error("Marshal() group1 (without @) should not be a key in entities map")
 	}
 	if entitiesMap["group2"] != nil {
-		t.Error("MarshalYAML() group2 (without @) should not be a key in entities map")
+		t.Error("Marshal() group2 (without @) should not be a key in entities map")
 	}
 }
 
@@ -449,10 +364,10 @@ func TestMarshalCanonical_AtFiles(t *testing.T) {
 
 	// Verify @common.yml content is merged
 	if entitiesMap["timeout"] == nil {
-		t.Error("MarshalYAML() @common.yml content not merged into entities map")
+		t.Error("Marshal() @common.yml content not merged into entities map")
 	}
 	if entitiesMap["item1"] == nil {
-		t.Error("MarshalYAML() item1.yml not found in entities map")
+		t.Error("Marshal() item1.yml not found in entities map")
 	}
 }
 
@@ -603,69 +518,69 @@ func TestMarshalCanonical_DeepMerge(t *testing.T) {
 	}
 }
 
-// TestYAMLEncoderSortsBoolIntString verifies that the yaml.v4 encoder sorts mixed-type keys
-// in a deterministic order: bool < int < string. This test will catch any changes in yaml.v4
-// encoder behavior that would break our assumption about key sorting.
-func TestYAMLEncoderSortsBoolIntString(t *testing.T) {
-	m := map[interface{}]interface{}{
-		"zebra": 1,
-		100:     2,
-		true:    3,
-		5:       4,
-		"apple": 5,
-	}
-
-	out, err := yaml.Dump(m)
+// marshalCanonical packs files in canonical mode and returns YAML and JSON.
+func marshalCanonical(t *testing.T, files map[string]string, strategy MergeStrategy) (yamlOut, jsonOut string) {
+	t.Helper()
+	tree, err := NewTree(createTestDir(t, files, nil))
 	assertNoError(t, err)
+	opts := &Options{Mode: ModeCanonical, MergeStrategy: strategy}
+	node, err := tree.Marshal(opts)
+	assertNoError(t, err)
+	j, err := EncodeJSON(node, opts)
+	assertNoError(t, err)
+	y, err := EncodeYAML(node, opts)
+	assertNoError(t, err)
+	return string(y), string(j)
+}
 
-	outStr := string(out)
-
-	// Find positions of each key in output
-	trueIdx := strings.Index(outStr, "true:")
-	fiveIdx := strings.Index(outStr, "5:")
-	hundredIdx := strings.Index(outStr, "100:")
-	appleIdx := strings.Index(outStr, "apple:")
-	zebraIdx := strings.Index(outStr, "zebra:")
-
-	if trueIdx == -1 || fiveIdx == -1 || hundredIdx == -1 || appleIdx == -1 || zebraIdx == -1 {
-		t.Fatalf("Could not find all keys in output:\n%s", outStr)
+func TestMarshalCanonical_KeyIdentityAcrossFiles(t *testing.T) {
+	tests := []struct {
+		name       string
+		files      map[string]string
+		want       string
+		wantInJSON string
+	}{
+		{"number and string keys stay apart",
+			map[string]string{"@a.yml": "1: int\n", "@b.yml": "\"1\": string\n"},
+			"1: int\n\"1\": string\n", `"1": "string"`},
+		{"two spellings of a number are one key",
+			map[string]string{"@a.yml": "16: {a: 1}\n", "@b.yml": "0x10: {b: 2}\n"},
+			"16:\n  a: 1\n  b: 2\n", `"16": {`},
+		{"a file name is a string key",
+			map[string]string{"dir/@a.yml": "1: {a: int}\n", "dir/1.yml": "b: file\n"},
+			"dir:\n  1:\n    a: int\n  \"1\":\n    b: file\n", `"a": "int"`},
+		{"quoting does not make another binary key",
+			map[string]string{"@a.yml": "!!binary aGk=: 1\n", "@b.yml": "!!binary \"aGk=\": 2\n"},
+			"!!binary aGk=: 2\n", `"aGk=": 2`},
+		{"a file replaces a scalar under its name",
+			map[string]string{"@a.yml": "foo: 1\n", "foo/x.yml": "a: 1\n"},
+			"foo:\n  x:\n    a: 1\n", `"x": {`},
 	}
-
-	// Verify order: bool < int (sorted numerically) < string (sorted alphabetically)
-	// Expected: true, 5, 100, apple, zebra
-	if trueIdx >= fiveIdx {
-		t.Errorf("Expected bool before int: true should come before 5\n%s", outStr)
-	}
-	if fiveIdx >= hundredIdx {
-		t.Errorf("Expected ints sorted numerically: 5 should come before 100\n%s", outStr)
-	}
-	if hundredIdx >= appleIdx {
-		t.Errorf("Expected int before string: 100 should come before apple\n%s", outStr)
-	}
-	if appleIdx >= zebraIdx {
-		t.Errorf("Expected strings sorted alphabetically: apple should come before zebra\n%s", outStr)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, gotJSON := marshalCanonical(t, tt.files, MergeDeep)
+			if got != tt.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
+			}
+			if !strings.Contains(gotJSON, tt.wantInJSON) {
+				t.Errorf("JSON should contain %s, got:\n%s", tt.wantInJSON, gotJSON)
+			}
+		})
 	}
 }
 
-// TestYAMLEncoderDeterministic verifies that the yaml.v4 encoder produces identical output
-// for the same input across multiple runs. This test will catch any changes in yaml.v4
-// encoder behavior that would break deterministic output.
-func TestYAMLEncoderDeterministic(t *testing.T) {
-	m := map[interface{}]interface{}{
-		"z": 1, "a": 2, 100: 3, 5: 4, true: 5, false: 6,
-	}
-
-	var outputs []string
-	for i := 0; i < 10; i++ {
-		out, err := yaml.Dump(m)
-		assertNoError(t, err)
-		outputs = append(outputs, string(out))
-	}
-
-	// All outputs should be identical
-	for i := 1; i < len(outputs); i++ {
-		if outputs[i] != outputs[0] {
-			t.Errorf("Output not deterministic:\nRun 0:\n%s\nRun %d:\n%s", outputs[0], i, outputs[i])
-		}
+func TestMarshalCanonical_ErrorsNameTheFile(t *testing.T) {
+	for name, content := range map[string]string{
+		"duplicate key": "a: 1\na: 2\n",
+		"bad value":     "a: !!int abc\n",
+		"map key":       "? {a: 1}\n: 2\n",
+		"alias cycle":   "a: &a\n  b: *a\n  blob: !!binary gIGC\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			tree, err := NewTree(createTestDir(t, map[string]string{"ok.yml": "a: 1\n", "sub/bad.yml": content}, nil))
+			assertNoError(t, err)
+			_, err = tree.Marshal(nil)
+			assertErrorContains(t, err, filepath.Join("sub", "bad.yml"))
+		})
 	}
 }
