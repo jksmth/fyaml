@@ -4,7 +4,7 @@ Complete reference for all fyaml commands, flags, and options.
 
 ## Global Flags
 
-These flags apply to all commands:
+These flags apply to all commands. Pack flags are registered only on `fyaml` and `fyaml pack`. Any boolean flag can be negated with `--no-`. `--x` together with `--no-x` is an error.
 
 ### `-v, --verbose`
 
@@ -59,7 +59,7 @@ fyaml [global flags] [DIR] [flags]
 
 **Arguments:**
 
-- `DIR` - Directory to pack (default: current directory)
+- `DIR` - Directory to pack (default: current directory). Extra positional arguments are an error. `--dir` with a positional directory is also an error.
 
 **Flags:**
 
@@ -71,13 +71,13 @@ fyaml [global flags] [DIR] [flags]
 - `--includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (default: true; `--includes=false` leaves them unresolved). `--enable-includes` is an alias.
 - `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
-- `--indent int` - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: `2`)
+- `--indent int` - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: `2`). fyaml validates the YAML range itself.
 - `--line-width int` - Wrap long plain YAML scalars at N columns. `0` (default) or a negative value disables wrapping. Ignored for JSON
 - `--compact-sequences` - Use compact sequence style (`-`) instead of full block (`-`). Default: false (full block, v3 compatible)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
-- `-o, --output string` - Write output to file, or `-` for stdin when used with `--check` (default: stdout)
-- `--quote string` - String quoting style: `single` ('x'), `double` ("x"), or `legacy` (mixed, v3 compatible). Default: `legacy`
+- `-o, --output string` - Write output to file. `-` writes to stdout, or reads stdin when used with `--check` (default: stdout)
+- `--quote string` - String quoting style: `single`, `double`, or `legacy` (default: `legacy`). An empty value is rejected.
 - `-V, --version` - Print version information and exit
 
 **Examples:**
@@ -315,7 +315,7 @@ entity:
 
 ### `--dir`
 
-Explicitly specify the directory to pack. This flag takes precedence over positional arguments and is useful for avoiding conflicts when a directory has the same name as a subcommand (e.g., `pack` or `version`).
+Explicitly specify the directory to pack. This is useful when a directory has the same name as a subcommand (e.g., `pack` or `version`). A positional directory together with `--dir` is an error.
 
 **Usage:**
 
@@ -326,8 +326,8 @@ fyaml --dir pack
 
 **Behavior:**
 
-- Takes precedence over positional arguments
-- If both `--dir` and a positional argument are provided, `--dir` is used
+- Takes precedence over a missing positional argument
+- If both `--dir` and a positional argument are provided, the extra argument is an error
 - Useful for packing directories named `pack` or `version` without ambiguity
 
 **Examples:**
@@ -339,8 +339,8 @@ fyaml --dir pack
 # Pack directory named "version"
 fyaml --dir version
 
-# --dir takes precedence over positional argument
-fyaml --dir config/ other/  # Uses config/, ignores other/
+# --dir with a positional argument is an error
+fyaml --dir config/ other/
 ```
 
 **See also:** [Usage Guide - Subcommand and Directory Name Conflicts](usage/troubleshooting.md#subcommand-and-directory-name-conflicts) for more details.
@@ -694,9 +694,9 @@ fyaml config/ --indent 4
 **Behavior:**
 
 - Applies to both YAML and JSON output formats
-- Must be a positive integer (values < 1 produce an error: "must be at least 1")
-- **YAML:** go-yaml v4 requires 2-9 spaces. Values outside that range (e.g. 1 or 10) produce an error from the library.
-- **JSON:** any positive integer is accepted
+- **YAML:** fyaml rejects values outside 2-9, including 1 and 10
+- **JSON:** any integer of 1 or more is accepted
+- `--indent 0` is rejected on the command line. In the library, `Indent: 0` means the default of 2
 - YAML output uses the specified indent spacing (when within 2-9)
 - JSON output uses the specified indent spacing
 
@@ -948,6 +948,7 @@ fyaml --output /path/to/output.yml
 - File permissions are set to `0644`
 - If the file exists, it's overwritten
 - Parent directories are not created automatically (must exist)
+- `-` writes to stdout when `--check` is not set. With `--check`, `-` reads the expected content from stdin
 
 **Examples:**
 
@@ -1063,6 +1064,16 @@ A `%YAML 1.x` directive is accepted and does not appear in the packed output. Wi
 - Invalid `--format` value
 - Use `yaml` or `json` only
 
+**"invalid quote: <value> (must be 'single', 'double', or 'legacy')"**
+
+- Invalid or empty `--quote` value
+- Use `single`, `double`, or `legacy`
+
+**"invalid indent: <n> (must be 2-9 for YAML)"**
+
+- YAML `--indent` is outside 2-9
+- JSON `--indent` must be 1 or more
+
 **"--check requires --output to be specified"**
 
 - `--check` flag used without `--output`
@@ -1099,7 +1110,7 @@ fyaml --dir pack
 fyaml --dir version
 ```
 
-The `--dir` flag takes precedence over positional arguments and avoids any ambiguity. See [Usage Guide - Subcommand and Directory Name Conflicts](usage/troubleshooting.md#subcommand-and-directory-name-conflicts) for more details.
+Use `--dir` to pack that directory. A positional argument together with `--dir` is an error. See [Usage Guide - Subcommand and Directory Name Conflicts](usage/troubleshooting.md#subcommand-and-directory-name-conflicts) for more details.
 
 ## See Also
 

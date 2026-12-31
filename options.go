@@ -32,6 +32,18 @@ const (
 	MergeDeep MergeStrategy = "deep"
 )
 
+// Quote controls string quoting in YAML output.
+type Quote string
+
+const (
+	// QuoteLegacy uses mixed quoting (default).
+	QuoteLegacy Quote = "legacy"
+	// QuoteSingle prefers single quotes.
+	QuoteSingle Quote = "single"
+	// QuoteDouble prefers double quotes.
+	QuoteDouble Quote = "double"
+)
+
 // Includes controls whether include directives are processed.
 type Includes string
 
@@ -55,8 +67,8 @@ type PackOptions struct {
 	// Mode controls output behavior. Defaults to ModeCanonical if empty.
 	Mode Mode
 
-	// MergeStrategy controls merge behavior. Defaults to MergeShallow if empty.
-	MergeStrategy MergeStrategy
+	// Merge controls merge behavior. Defaults to MergeShallow if empty.
+	Merge MergeStrategy
 
 	// Includes controls whether !include, !include-text, and <<include()>> are
 	// processed. Defaults to IncludesOn if empty.
@@ -80,17 +92,17 @@ type PackOptions struct {
 	FollowExternalSymlinks bool
 
 	// Indent is the number of spaces for indentation. Defaults to 2 if zero.
-	// For YAML, the value is passed to go-yaml v4 which requires 2-9; values outside
-	// that range produce an error from the library. For JSON, any value >= 1 is accepted.
+	// For YAML, the value must be 2-9. For JSON, any value >= 1 is accepted.
 	Indent int
 
 	// CompactSeqIndent controls sequence indentation in YAML output.
 	// nil = non-compact (false, v3-style "  - "). true = compact v4-style "- ".
 	CompactSeqIndent *bool
 
-	// QuotePreference controls string quoting in YAML output.
-	// "" = legacy (default, v3-compatible). "single" = QuoteSingle. "double" = QuoteDouble.
-	QuotePreference string
+	// Quote controls string quoting in YAML output.
+	// Defaults to QuoteLegacy if empty. QuoteSingle prefers single quotes.
+	// QuoteDouble prefers double quotes. Only affects YAML output.
+	Quote Quote
 
 	// LineWidth is the preferred column width for wrapping long plain scalars
 	// in YAML output. 0 (the default) and any negative value disable wrapping.
@@ -149,17 +161,18 @@ func ParseMergeStrategy(s string) (MergeStrategy, error) {
 	}
 }
 
-// ParseQuotePreference parses a quote preference string for YAML output.
-// Accepted values: "" (empty, defaults to legacy), "single", "double", "legacy". Returns an error otherwise.
-func ParseQuotePreference(s string) (string, error) {
-	if s == "" {
-		return "", nil // Empty string is valid, defaults to legacy in DumperOptions
-	}
+// ParseQuote parses a quote style string for YAML output.
+// Accepted values: "single", "double", "legacy". An empty string is rejected.
+func ParseQuote(s string) (Quote, error) {
 	switch s {
-	case "single", "double", "legacy":
-		return s, nil
+	case "single":
+		return QuoteSingle, nil
+	case "double":
+		return QuoteDouble, nil
+	case "legacy":
+		return QuoteLegacy, nil
 	default:
-		return "", fmt.Errorf("%w: %s (must be 'single', 'double', or 'legacy')", ErrInvalidQuotePreference, s)
+		return "", fmt.Errorf("%w: %s (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, s)
 	}
 }
 

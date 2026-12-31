@@ -2,38 +2,39 @@ package fyaml
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
-func TestParseQuotePreference(t *testing.T) {
+func TestParseQuote(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   string
-		want    string
+		want    Quote
 		wantErr bool
 	}{
 		{
-			name:    "empty string defaults to legacy",
+			name:    "empty string is rejected",
 			input:   "",
 			want:    "",
-			wantErr: false,
+			wantErr: true,
 		},
 		{
 			name:    "single is valid",
 			input:   "single",
-			want:    "single",
+			want:    QuoteSingle,
 			wantErr: false,
 		},
 		{
 			name:    "double is valid",
 			input:   "double",
-			want:    "double",
+			want:    QuoteDouble,
 			wantErr: false,
 		},
 		{
 			name:    "legacy is valid",
 			input:   "legacy",
-			want:    "legacy",
+			want:    QuoteLegacy,
 			wantErr: false,
 		},
 		{
@@ -52,16 +53,24 @@ func TestParseQuotePreference(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseQuotePreference(tt.input)
+			got, err := ParseQuote(tt.input)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("ParseQuotePreference() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("ParseQuote() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
-			if err != nil && !errors.Is(err, ErrInvalidQuotePreference) {
-				t.Errorf("ParseQuotePreference() error should wrap ErrInvalidQuotePreference, got: %v", err)
+			if err != nil && !errors.Is(err, ErrInvalidQuote) {
+				t.Errorf("ParseQuote() error should wrap ErrInvalidQuote, got: %v", err)
+			}
+			if err != nil {
+				for _, want := range []string{"single", "double", "legacy"} {
+					if !strings.Contains(err.Error(), want) {
+						t.Errorf("ParseQuote() error should list valid values, got: %v", err)
+						break
+					}
+				}
 			}
 			if got != tt.want {
-				t.Errorf("ParseQuotePreference() = %v, want %v", got, tt.want)
+				t.Errorf("ParseQuote() = %v, want %v", got, tt.want)
 			}
 		})
 	}

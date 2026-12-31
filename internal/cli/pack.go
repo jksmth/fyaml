@@ -24,19 +24,11 @@ identical output, with keys sorted alphabetically.
 By default, output is YAML. Use --format json to output JSON instead.
 
 !include, !include-text, and <<include(file)>> are processed by default.
-Use --includes=false to leave those forms unresolved.
+Use --includes=false or --no-includes to leave those forms unresolved.
 
 This is an alias for the root command. Both 'fyaml' and 'fyaml pack' work identically.`,
-	Args: cobra.MaximumNArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		// Simply delegate to rootCmd - it has all the logic and flags
-		return rootCmd.RunE(rootCmd, args)
-	},
-}
-
-func init() {
-	// Flags are defined as persistent flags on rootCmd, so they're automatically
-	// available to packCmd. No need to define them here.
+	Args: packArgs,
+	RunE: runPack,
 }
 
 // handleCheck compares the generated output with an existing file or stdin.
@@ -87,7 +79,7 @@ func handleCheck(output string, result []byte, format string) error {
 
 // writeOutput writes the result to a file (atomically) or stdout.
 func writeOutput(output string, result []byte) error {
-	if output == "" {
+	if output == "" || output == "-" {
 		_, err := os.Stdout.Write(result)
 		return err
 	}

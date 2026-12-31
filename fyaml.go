@@ -27,9 +27,10 @@ import (
 // PackOptions.Dir is required. All other options have sensible defaults:
 //   - Format defaults to FormatYAML
 //   - Mode defaults to ModeCanonical
-//   - MergeStrategy defaults to MergeShallow
+//   - Merge defaults to MergeShallow
 //   - Includes defaults to IncludesOn
 //   - Indent defaults to 2
+//   - Quote defaults to QuoteLegacy
 //   - LineWidth defaults to 0 (no wrapping; a negative value also disables wrapping)
 //   - Logger defaults to a no-op logger if nil
 //   - FollowExternalSymlinks defaults to false (outside file symlinks fail the pack)
@@ -53,19 +54,17 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	if opts.Mode == "" {
 		opts.Mode = ModeCanonical
 	}
-	if opts.MergeStrategy == "" {
-		opts.MergeStrategy = MergeShallow
+	if opts.Merge == "" {
+		opts.Merge = MergeShallow
 	}
 	if opts.Includes == "" {
 		opts.Includes = IncludesOn
 	}
+	if opts.Quote == "" {
+		opts.Quote = QuoteLegacy
+	}
 	if opts.Indent == 0 {
 		opts.Indent = 2
-	}
-
-	// Validate indent (after defaults applied, must be positive)
-	if opts.Indent < 1 {
-		return nil, fmt.Errorf("%w: %d (must be positive)", ErrInvalidIndent, opts.Indent)
 	}
 
 	// Use no-op logger if not provided
@@ -85,13 +84,23 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 
 	// Validate merge strategy
-	if opts.MergeStrategy != MergeShallow && opts.MergeStrategy != MergeDeep {
-		return nil, fmt.Errorf("%w: %s (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, opts.MergeStrategy)
+	if opts.Merge != MergeShallow && opts.Merge != MergeDeep {
+		return nil, fmt.Errorf("%w: %s (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, opts.Merge)
 	}
 
 	// Validate includes
 	if opts.Includes != IncludesOn && opts.Includes != IncludesOff {
 		return nil, fmt.Errorf("%w: %s (must be 'on' or 'off')", ErrInvalidIncludes, opts.Includes)
+	}
+
+	// Validate quote
+	if opts.Quote != QuoteSingle && opts.Quote != QuoteDouble && opts.Quote != QuoteLegacy {
+		return nil, fmt.Errorf("%w: %s (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, opts.Quote)
+	}
+
+	// Validate indent after defaults. YAML is 2-9; JSON is 1 and above.
+	if err := validateIndent(opts.Format, opts.Indent); err != nil {
+		return nil, err
 	}
 
 	// Check for context cancellation before I/O operations
@@ -133,7 +142,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 
 	mergeStrategy := filetree.MergeShallow
-	if opts.MergeStrategy == MergeDeep {
+	if opts.Merge == MergeDeep {
 		mergeStrategy = filetree.MergeDeep
 	}
 
@@ -149,7 +158,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
 		Indent:                 opts.Indent,
 		CompactSeqIndent:       opts.CompactSeqIndent,
-		QuotePreference:        opts.QuotePreference,
+		QuotePreference:        string(opts.Quote),
 		LineWidth:              opts.LineWidth,
 		Logger:                 log,
 	}
@@ -192,6 +201,19 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 
 	return result, nil
+}
+
+func validateIndent(format Format, indent int) error {
+	if format == FormatJSON {
+		if indent < 1 {
+			return fmt.Errorf("%w: %d (must be at least 1)", ErrInvalidIndent, indent)
+		}
+		return nil
+	}
+	if indent < 2 || indent > 9 {
+		return fmt.Errorf("%w: %d (must be 2-9 for YAML)", ErrInvalidIndent, indent)
+	}
+	return nil
 }
 
 // handleEmptyOutput returns the appropriate empty output for the given format.

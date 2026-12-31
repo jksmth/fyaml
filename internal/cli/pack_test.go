@@ -33,7 +33,7 @@ func testOpts(dir, format string, enableIncludes, convertBooleans bool, mode ...
 		ConvertBooleans: convertBooleans,
 		Indent:          2, // Default indent for tests
 		Mode:            fyaml.Mode(m),
-		MergeStrategy:   fyaml.MergeShallow, // Default merge strategy
+		Merge:           fyaml.MergeShallow, // Default merge strategy
 	}
 }
 
@@ -48,9 +48,9 @@ func includesSetting(enabled bool) fyaml.Includes {
 func testOptsWithMerge(dir, format string, enableIncludes, convertBooleans bool, mergeStrategy string, mode ...string) fyaml.PackOptions {
 	opts := testOpts(dir, format, enableIncludes, convertBooleans, mode...)
 	if mergeStrategy == "deep" {
-		opts.MergeStrategy = fyaml.MergeDeep
+		opts.Merge = fyaml.MergeDeep
 	} else {
-		opts.MergeStrategy = fyaml.MergeShallow
+		opts.Merge = fyaml.MergeShallow
 	}
 	return opts
 }
@@ -64,7 +64,7 @@ func testOptsWithIndent(dir, format string, enableIncludes, convertBooleans bool
 		ConvertBooleans: convertBooleans,
 		Indent:          indent,
 		Mode:            fyaml.ModeCanonical,
-		MergeStrategy:   fyaml.MergeShallow,
+		Merge:           fyaml.MergeShallow,
 	}
 }
 
@@ -964,7 +964,7 @@ func TestPack_CompactSequences(t *testing.T) {
 
 func TestPack_SingleQuote(t *testing.T) {
 	opts := testOpts("../../testdata/simple/input", "yaml", false, false, "canonical")
-	opts.QuotePreference = "single"
+	opts.Quote = fyaml.QuoteSingle
 	result, err := fyaml.Pack(context.Background(), opts)
 	assertNoError(t, err)
 	// Just verify it doesn't error - actual quoting behavior depends on whether strings need quoting
@@ -975,7 +975,7 @@ func TestPack_SingleQuote(t *testing.T) {
 
 func TestPack_DoubleQuote(t *testing.T) {
 	opts := testOpts("../../testdata/simple/input", "yaml", false, false, "canonical")
-	opts.QuotePreference = "double"
+	opts.Quote = fyaml.QuoteDouble
 	result, err := fyaml.Pack(context.Background(), opts)
 	assertNoError(t, err)
 	// Just verify it doesn't error - actual quoting behavior depends on whether strings need quoting
@@ -1185,17 +1185,17 @@ func TestPack_WithLogger(t *testing.T) {
 
 func TestPack_Indent_YAML(t *testing.T) {
 	// Test indent values for YAML (default and custom).
-	// go-yaml v4 requires 2-9 for YAML; we pass indent through and rely on the library's validation.
+	// fyaml itself requires 2-9 for YAML.
 	tests := []struct {
 		name        string
 		indent      int
-		expectError bool // true when go-yaml rejects (e.g. 1 or 10)
+		expectError bool
 	}{
 		{"default (2 spaces)", 2, false},
-		{"1 space (rejected by go-yaml)", 1, true},
+		{"1 space (rejected)", 1, true},
 		{"4 spaces", 4, false},
 		{"8 spaces", 8, false},
-		{"10 spaces (rejected by go-yaml)", 10, true},
+		{"10 spaces (rejected)", 10, true},
 	}
 
 	for _, tt := range tests {
@@ -1203,10 +1203,10 @@ func TestPack_Indent_YAML(t *testing.T) {
 			result, err := fyaml.Pack(context.Background(), testOptsWithIndent("../../testdata/simple/input", "yaml", false, false, tt.indent))
 			if tt.expectError {
 				if err == nil {
-					t.Fatalf("pack() expected error for indent %d with YAML (go-yaml requires 2-9)", tt.indent)
+					t.Fatalf("pack() expected error for indent %d with YAML (must be 2-9)", tt.indent)
 				}
-				if !strings.Contains(err.Error(), "indent") {
-					t.Errorf("pack() error should be from go-yaml about indent, got: %v", err)
+				if !errors.Is(err, fyaml.ErrInvalidIndent) {
+					t.Errorf("pack() error should be ErrInvalidIndent, got: %v", err)
 				}
 				return
 			}
@@ -1299,7 +1299,7 @@ func TestPack_LongPlainScalarNotWrapped(t *testing.T) {
 func TestPack_LineWidth(t *testing.T) {
 	restorePackFlags(t)
 
-	flag := rootCmd.PersistentFlags().Lookup("line-width")
+	flag := rootCmd.Flags().Lookup("line-width")
 	if flag == nil {
 		t.Fatal("line-width flag should exist")
 	}

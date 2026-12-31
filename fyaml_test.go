@@ -19,7 +19,7 @@ func testOpts(dir string, format Format, enableIncludes, convertBooleans bool, m
 		ConvertBooleans: convertBooleans,
 		Indent:          2,
 		Mode:            mode,
-		MergeStrategy:   mergeStrategy,
+		Merge:           mergeStrategy,
 	}
 }
 
@@ -146,7 +146,7 @@ func TestPack_InvalidMode(t *testing.T) {
 func TestPack_InvalidMergeStrategy(t *testing.T) {
 	dir := t.TempDir()
 	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.MergeStrategy = MergeStrategy("invalid")
+	opts.Merge = MergeStrategy("invalid")
 
 	_, err := Pack(context.Background(), opts)
 	if err == nil {
@@ -168,6 +168,66 @@ func TestPack_InvalidIndent(t *testing.T) {
 	}
 	if !errors.Is(err, ErrInvalidIndent) {
 		t.Errorf("error should be ErrInvalidIndent, got: %v", err)
+	}
+}
+
+func TestPack_YAMLIndentRange(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"test.yml": "key: value",
+	})
+	for _, indent := range []int{1, 10} {
+		opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+		opts.Indent = indent
+		_, err := Pack(context.Background(), opts)
+		if err == nil {
+			t.Errorf("Pack() should reject YAML indent %d", indent)
+			continue
+		}
+		if !errors.Is(err, ErrInvalidIndent) {
+			t.Errorf("YAML indent %d: error should be ErrInvalidIndent, got: %v", indent, err)
+		}
+		if !strings.Contains(err.Error(), "2-9") {
+			t.Errorf("YAML indent %d: error should mention 2-9, got: %v", indent, err)
+		}
+	}
+
+	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts.Indent = 9
+	if _, err := Pack(context.Background(), opts); err != nil {
+		t.Errorf("Pack() should accept YAML indent 9, got: %v", err)
+	}
+}
+
+func TestPack_JSONIndentRange(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"test.yml": "key: value",
+	})
+	for _, indent := range []int{1, 10} {
+		opts := testOpts(dir, FormatJSON, false, false, ModeCanonical, MergeShallow)
+		opts.Indent = indent
+		if _, err := Pack(context.Background(), opts); err != nil {
+			t.Errorf("Pack() should accept JSON indent %d, got: %v", indent, err)
+		}
+	}
+}
+
+func TestPack_InvalidQuote(t *testing.T) {
+	dir := t.TempDir()
+	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts.Quote = Quote("bogus")
+
+	_, err := Pack(context.Background(), opts)
+	if err == nil {
+		t.Fatal("Pack() should return error for invalid quote")
+	}
+	if !errors.Is(err, ErrInvalidQuote) {
+		t.Errorf("error should be ErrInvalidQuote, got: %v", err)
+	}
+	for _, want := range []string{"single", "double", "legacy"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error should list valid quote values, got: %v", err)
+			break
+		}
 	}
 }
 

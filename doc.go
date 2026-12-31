@@ -40,6 +40,7 @@
 //   - ErrInvalidMode
 //   - ErrInvalidMergeStrategy
 //   - ErrInvalidIncludes
+//   - ErrInvalidQuote
 //   - ErrInvalidIndent
 //   - ErrCheckMismatch
 //

@@ -27,10 +27,11 @@ var (
 	// ErrInvalidIncludes is returned when Includes is not IncludesOn or IncludesOff.
 	ErrInvalidIncludes = errors.New("invalid includes setting")
 
-	// ErrInvalidQuotePreference is returned when QuotePreference is not 'single', 'double', or 'legacy'.
-	ErrInvalidQuotePreference = errors.New("invalid quote preference")
+	// ErrInvalidQuote is returned when Quote is not QuoteSingle, QuoteDouble, or QuoteLegacy.
+	ErrInvalidQuote = errors.New("invalid quote")
 
-	// ErrInvalidIndent is returned when Indent is less than 1.
+	// ErrInvalidIndent is returned when Indent is outside the allowed range
+	// (YAML 2-9, JSON 1 and above). Zero means the default of 2.
 	ErrInvalidIndent = errors.New("invalid indent")
 
 	// ErrCheckMismatch is returned when Check() finds differences between
