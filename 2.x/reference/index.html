@@ -1783,7 +1783,7 @@
 <h1 id="command-reference">Command Reference</h1>
 <p>Complete reference for all fyaml commands, flags, and options.</p>
 <h2 id="global-flags">Global Flags</h2>
-<p>These flags apply to all commands:</p>
+<p>These flags apply to all commands. Pack flags are registered only on <code>fyaml</code> and <code>fyaml pack</code>. Any boolean flag can be negated with <code>--no-</code>. <code>--x</code> together with <code>--no-x</code> is an error.</p>
 <h3 id="-v-verbose"><code>-v, --verbose</code></h3>
 <p>Show debug output. All verbose output is written to stderr, so it doesn't interfere with piped stdout.</p>
 <p><strong>Usage:</strong></p>
@@ -1822,7 +1822,7 @@
 </code></pre></div>
 <p><strong>Arguments:</strong></p>
 <ul>
-<li><code>DIR</code> - Directory to pack (default: current directory)</li>
+<li><code>DIR</code> - Directory to pack (default: current directory). Extra positional arguments are an error. <code>--dir</code> with a positional directory is also an error.</li>
 </ul>
 <p><strong>Flags:</strong></p>
 <ul>
@@ -1834,13 +1834,13 @@
 <li><code>--includes</code> - Process file includes (<code>!include</code>, <code>!include-text</code>, <code>&lt;&lt;include()&gt;&gt;</code>) (default: true; <code>--includes=false</code> leaves them unresolved). <code>--enable-includes</code> is an alias.</li>
 <li><code>--follow-external-symlinks</code> - Pack file symlinks that resolve outside the pack directory (default: false)</li>
 <li><code>-f, --format string</code> - Output format: <code>yaml</code> or <code>json</code> (default: <code>yaml</code>)</li>
-<li><code>--indent int</code> - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: <code>2</code>)</li>
+<li><code>--indent int</code> - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: <code>2</code>). fyaml validates the YAML range itself.</li>
 <li><code>--line-width int</code> - Wrap long plain YAML scalars at N columns. <code>0</code> (default) or a negative value disables wrapping. Ignored for JSON</li>
 <li><code>--compact-sequences</code> - Use compact sequence style (<code>-</code>) instead of full block (<code>-</code>). Default: false (full block, v3 compatible)</li>
 <li><code>--merge string</code> - Merge strategy: <code>shallow</code> (last wins) or <code>deep</code> (recursive) (default: <code>shallow</code>)</li>
 <li><code>-m, --mode string</code> - Output mode: <code>canonical</code> (sorted keys, no comments) or <code>preserve</code> (authored order and comments) (default: <code>canonical</code>)</li>
-<li><code>-o, --output string</code> - Write output to file, or <code>-</code> for stdin when used with <code>--check</code> (default: stdout)</li>
-<li><code>--quote string</code> - String quoting style: <code>single</code> ('x'), <code>double</code> ("x"), or <code>legacy</code> (mixed, v3 compatible). Default: <code>legacy</code></li>
+<li><code>-o, --output string</code> - Write output to file. <code>-</code> writes to stdout, or reads stdin when used with <code>--check</code> (default: stdout)</li>
+<li><code>--quote string</code> - String quoting style: <code>single</code>, <code>double</code>, or <code>legacy</code> (default: <code>legacy</code>). An empty value is rejected.</li>
 <li><code>-V, --version</code> - Print version information and exit</li>
 </ul>
 <p><strong>Examples:</strong></p>
@@ -2040,15 +2040,15 @@
 <p><strong>Note:</strong> fyaml always outputs YAML 1.2 format where only <code>true</code> and <code>false</code> are booleans.</p>
 <p><strong>See also:</strong> <a href="../usage/output-format/#converting-yaml-11-booleans">Usage Guide - Converting YAML 1.1 Booleans</a> for more details and examples.</p>
 <h3 id="-dir"><code>--dir</code></h3>
-<p>Explicitly specify the directory to pack. This flag takes precedence over positional arguments and is useful for avoiding conflicts when a directory has the same name as a subcommand (e.g., <code>pack</code> or <code>version</code>).</p>
+<p>Explicitly specify the directory to pack. This is useful when a directory has the same name as a subcommand (e.g., <code>pack</code> or <code>version</code>). A positional directory together with <code>--dir</code> is an error.</p>
 <p><strong>Usage:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/
 <a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
 </code></pre></div>
 <p><strong>Behavior:</strong></p>
 <ul>
-<li>Takes precedence over positional arguments</li>
-<li>If both <code>--dir</code> and a positional argument are provided, <code>--dir</code> is used</li>
+<li>Takes precedence over a missing positional argument</li>
+<li>If both <code>--dir</code> and a positional argument are provided, the extra argument is an error</li>
 <li>Useful for packing directories named <code>pack</code> or <code>version</code> without ambiguity</li>
 </ul>
 <p><strong>Examples:</strong></p>
@@ -2058,8 +2058,8 @@
 <a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="c1"># Pack directory named "version"</span>
 <a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
 <a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="c1"># --dir takes precedence over positional argument</span>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/<span class="w"> </span>other/<span class="w">  </span><span class="c1"># Uses config/, ignores other/</span>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="c1"># --dir with a positional argument is an error</span>
+<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/<span class="w"> </span>other/
 </code></pre></div>
 <p><strong>See also:</strong> <a href="../usage/troubleshooting/#subcommand-and-directory-name-conflicts">Usage Guide - Subcommand and Directory Name Conflicts</a> for more details.</p>
 <h3 id="-enable-anchors"><code>--enable-anchors</code></h3>
@@ -2347,9 +2347,9 @@
 <p><strong>Behavior:</strong></p>
 <ul>
 <li>Applies to both YAML and JSON output formats</li>
-<li>Must be a positive integer (values &lt; 1 produce an error: "must be at least 1")</li>
-<li><strong>YAML:</strong> go-yaml v4 requires 2-9 spaces. Values outside that range (e.g. 1 or 10) produce an error from the library.</li>
-<li><strong>JSON:</strong> any positive integer is accepted</li>
+<li><strong>YAML:</strong> fyaml rejects values outside 2-9, including 1 and 10</li>
+<li><strong>JSON:</strong> any integer of 1 or more is accepted</li>
+<li><code>--indent 0</code> is rejected on the command line. In the library, <code>Indent: 0</code> means the default of 2</li>
 <li>YAML output uses the specified indent spacing (when within 2-9)</li>
 <li>JSON output uses the specified indent spacing</li>
 </ul>
@@ -2547,6 +2547,7 @@
 <li>File permissions are set to <code>0644</code></li>
 <li>If the file exists, it's overwritten</li>
 <li>Parent directories are not created automatically (must exist)</li>
+<li><code>-</code> writes to stdout when <code>--check</code> is not set. With <code>--check</code>, <code>-</code> reads the expected content from stdin</li>
 </ul>
 <p><strong>Examples:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="c1"># Write to current directory</span>
@@ -2657,6 +2658,16 @@
 <li>Invalid <code>--format</code> value</li>
 <li>Use <code>yaml</code> or <code>json</code> only</li>
 </ul>
+<p><strong>"invalid quote: <value> (must be 'single', 'double', or 'legacy')"</strong></p>
+<ul>
+<li>Invalid or empty <code>--quote</code> value</li>
+<li>Use <code>single</code>, <code>double</code>, or <code>legacy</code></li>
+</ul>
+<p><strong>"invalid indent: <n> (must be 2-9 for YAML)"</strong></p>
+<ul>
+<li>YAML <code>--indent</code> is outside 2-9</li>
+<li>JSON <code>--indent</code> must be 1 or more</li>
+</ul>
 <p><strong>"--check requires --output to be specified"</strong></p>
 <ul>
 <li><code>--check</code> flag used without <code>--output</code></li>
@@ -2688,7 +2699,7 @@
 <a id="__codelineno-52-4" name="__codelineno-52-4" href="#__codelineno-52-4"></a><span class="c1"># Pack directory named "version"</span>
 <a id="__codelineno-52-5" name="__codelineno-52-5" href="#__codelineno-52-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
 </code></pre></div>
-<p>The <code>--dir</code> flag takes precedence over positional arguments and avoids any ambiguity. See <a href="../usage/troubleshooting/#subcommand-and-directory-name-conflicts">Usage Guide - Subcommand and Directory Name Conflicts</a> for more details.</p>
+<p>Use <code>--dir</code> to pack that directory. A positional argument together with <code>--dir</code> is an error. See <a href="../usage/troubleshooting/#subcommand-and-directory-name-conflicts">Usage Guide - Subcommand and Directory Name Conflicts</a> for more details.</p>
 <h2 id="see-also">See Also</h2>
 <ul>
 <li><a href="../usage/">Usage Guide</a> - Common usage patterns and limitations</li>
