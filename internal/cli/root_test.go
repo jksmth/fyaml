@@ -136,8 +136,8 @@ func TestRootCmd_InvalidFormat(t *testing.T) {
 	if !errors.Is(err, fyaml.ErrInvalidFormat) {
 		t.Errorf("expected ErrInvalidFormat, got: %v", err)
 	}
-	if !strings.Contains(err.Error(), "xml") {
-		t.Errorf("error should mention invalid value 'xml', got: %v", err)
+	if !strings.Contains(err.Error(), `"xml"`) {
+		t.Errorf("error should quote invalid value \"xml\", got: %v", err)
 	}
 }
 
@@ -165,8 +165,8 @@ func TestRootCmd_InvalidMode(t *testing.T) {
 	if !errors.Is(err, fyaml.ErrInvalidMode) {
 		t.Errorf("expected ErrInvalidMode, got: %v", err)
 	}
-	if !strings.Contains(err.Error(), "invalid") {
-		t.Errorf("error should mention invalid value, got: %v", err)
+	if !strings.Contains(err.Error(), `"invalid"`) {
+		t.Errorf("error should quote the invalid value, got: %v", err)
 	}
 }
 
@@ -196,6 +196,9 @@ func TestRootCmd_InvalidMergeStrategy(t *testing.T) {
 	}
 	if !errors.Is(err, fyaml.ErrInvalidMergeStrategy) {
 		t.Errorf("expected ErrInvalidMergeStrategy, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), `"invalid"`) {
+		t.Errorf("error should quote the invalid value, got: %v", err)
 	}
 }
 

@@ -2,6 +2,7 @@ package fyaml
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -62,6 +63,9 @@ func TestParseQuote(t *testing.T) {
 				t.Errorf("ParseQuote() error should wrap ErrInvalidQuote, got: %v", err)
 			}
 			if err != nil {
+				if !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+					t.Errorf("ParseQuote() error should quote the value, got: %v", err)
+				}
 				for _, want := range []string{"single", "double", "legacy"} {
 					if !strings.Contains(err.Error(), want) {
 						t.Errorf("ParseQuote() error should list valid values, got: %v", err)

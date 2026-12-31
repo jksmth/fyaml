@@ -75,27 +75,27 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 
 	// Validate format
 	if opts.Format != FormatYAML && opts.Format != FormatJSON {
-		return nil, fmt.Errorf("%w: %s (must be 'yaml' or 'json')", ErrInvalidFormat, opts.Format)
+		return nil, fmt.Errorf("%w: %q (must be 'yaml' or 'json')", ErrInvalidFormat, opts.Format)
 	}
 
 	// Validate mode
 	if opts.Mode != ModeCanonical && opts.Mode != ModePreserve {
-		return nil, fmt.Errorf("%w: %s (must be 'canonical' or 'preserve')", ErrInvalidMode, opts.Mode)
+		return nil, fmt.Errorf("%w: %q (must be 'canonical' or 'preserve')", ErrInvalidMode, opts.Mode)
 	}
 
 	// Validate merge strategy
 	if opts.Merge != MergeShallow && opts.Merge != MergeDeep {
-		return nil, fmt.Errorf("%w: %s (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, opts.Merge)
+		return nil, fmt.Errorf("%w: %q (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, opts.Merge)
 	}
 
 	// Validate includes
 	if opts.Includes != IncludesOn && opts.Includes != IncludesOff {
-		return nil, fmt.Errorf("%w: %s (must be 'on' or 'off')", ErrInvalidIncludes, opts.Includes)
+		return nil, fmt.Errorf("%w: %q (must be 'on' or 'off')", ErrInvalidIncludes, opts.Includes)
 	}
 
 	// Validate quote
 	if opts.Quote != QuoteSingle && opts.Quote != QuoteDouble && opts.Quote != QuoteLegacy {
-		return nil, fmt.Errorf("%w: %s (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, opts.Quote)
+		return nil, fmt.Errorf("%w: %q (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, opts.Quote)
 	}
 
 	// Validate indent after defaults. YAML is 2-9; JSON is 1 and above.

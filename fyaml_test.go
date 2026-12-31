@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,6 +128,9 @@ func TestPack_InvalidFormat(t *testing.T) {
 	if !errors.Is(err, ErrInvalidFormat) {
 		t.Errorf("error should be ErrInvalidFormat, got: %v", err)
 	}
+	if !strings.Contains(err.Error(), `"invalid"`) {
+		t.Errorf("error should quote the invalid format, got: %v", err)
+	}
 }
 
 func TestPack_InvalidMode(t *testing.T) {
@@ -141,6 +145,9 @@ func TestPack_InvalidMode(t *testing.T) {
 	if !errors.Is(err, ErrInvalidMode) {
 		t.Errorf("error should be ErrInvalidMode, got: %v", err)
 	}
+	if !strings.Contains(err.Error(), `"invalid"`) {
+		t.Errorf("error should quote the invalid mode, got: %v", err)
+	}
 }
 
 func TestPack_InvalidMergeStrategy(t *testing.T) {
@@ -154,6 +161,9 @@ func TestPack_InvalidMergeStrategy(t *testing.T) {
 	}
 	if !errors.Is(err, ErrInvalidMergeStrategy) {
 		t.Errorf("error should be ErrInvalidMergeStrategy, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), `"invalid"`) {
+		t.Errorf("error should quote the invalid merge strategy, got: %v", err)
 	}
 }
 
@@ -222,6 +232,9 @@ func TestPack_InvalidQuote(t *testing.T) {
 	}
 	if !errors.Is(err, ErrInvalidQuote) {
 		t.Errorf("error should be ErrInvalidQuote, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), `"bogus"`) {
+		t.Errorf("error should quote the invalid quote, got: %v", err)
 	}
 	for _, want := range []string{"single", "double", "legacy"} {
 		if !strings.Contains(err.Error(), want) {
@@ -422,6 +435,9 @@ func TestPack_InvalidIncludes(t *testing.T) {
 			if !errors.Is(err, ErrInvalidIncludes) {
 				t.Errorf("error = %v, want ErrInvalidIncludes", err)
 			}
+			if err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", value)) {
+				t.Errorf("error should quote the invalid includes value, got: %v", err)
+			}
 		})
 	}
 }
@@ -509,6 +525,9 @@ func TestParseFormat(t *testing.T) {
 			if tt.wantErr && !errors.Is(err, tt.errType) {
 				t.Errorf("ParseFormat() error = %v, want %v", err, tt.errType)
 			}
+			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+				t.Errorf("ParseFormat() error should quote the value, got: %v", err)
+			}
 		})
 	}
 }
@@ -540,6 +559,9 @@ func TestParseMode(t *testing.T) {
 			if tt.wantErr && !errors.Is(err, tt.errType) {
 				t.Errorf("ParseMode() error = %v, want %v", err, tt.errType)
 			}
+			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+				t.Errorf("ParseMode() error should quote the value, got: %v", err)
+			}
 		})
 	}
 }
@@ -570,6 +592,9 @@ func TestParseMergeStrategy(t *testing.T) {
 			}
 			if tt.wantErr && !errors.Is(err, tt.errType) {
 				t.Errorf("ParseMergeStrategy() error = %v, want %v", err, tt.errType)
+			}
+			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+				t.Errorf("ParseMergeStrategy() error should quote the value, got: %v", err)
 			}
 		})
 	}

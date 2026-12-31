@@ -72,6 +72,9 @@ func TestCLI_EmptyQuoteRejected(t *testing.T) {
 	if !errors.Is(err, fyaml.ErrInvalidQuote) {
 		t.Errorf("error = %v, want ErrInvalidQuote", err)
 	}
+	if !strings.Contains(err.Error(), `invalid quote: ""`) {
+		t.Errorf("error should quote the empty value, got %v", err)
+	}
 	for _, want := range []string{"single", "double", "legacy"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error should list valid quote values, got %v", err)
@@ -89,6 +92,9 @@ func TestCLI_UnknownQuoteRejected(t *testing.T) {
 	}
 	if !errors.Is(err, fyaml.ErrInvalidQuote) {
 		t.Errorf("error = %v, want ErrInvalidQuote", err)
+	}
+	if !strings.Contains(err.Error(), `"bogus"`) {
+		t.Errorf("error should quote the invalid value, got %v", err)
 	}
 }
 

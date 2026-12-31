@@ -131,7 +131,7 @@ func ParseFormat(s string) (Format, error) {
 	case "json":
 		return FormatJSON, nil
 	default:
-		return "", fmt.Errorf("%w: %s (must be 'yaml' or 'json')", ErrInvalidFormat, s)
+		return "", fmt.Errorf("%w: %q (must be 'yaml' or 'json')", ErrInvalidFormat, s)
 	}
 }
 
@@ -144,7 +144,7 @@ func ParseMode(s string) (Mode, error) {
 	case "preserve":
 		return ModePreserve, nil
 	default:
-		return "", fmt.Errorf("%w: %s (must be 'canonical' or 'preserve')", ErrInvalidMode, s)
+		return "", fmt.Errorf("%w: %q (must be 'canonical' or 'preserve')", ErrInvalidMode, s)
 	}
 }
 
@@ -157,7 +157,7 @@ func ParseMergeStrategy(s string) (MergeStrategy, error) {
 	case "deep":
 		return MergeDeep, nil
 	default:
-		return "", fmt.Errorf("%w: %s (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, s)
+		return "", fmt.Errorf("%w: %q (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, s)
 	}
 }
 
@@ -172,7 +172,7 @@ func ParseQuote(s string) (Quote, error) {
 	case "legacy":
 		return QuoteLegacy, nil
 	default:
-		return "", fmt.Errorf("%w: %s (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, s)
+		return "", fmt.Errorf("%w: %q (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, s)
 	}
 }
 
