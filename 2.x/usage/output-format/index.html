@@ -1195,7 +1195,10 @@
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="nt">"true"</span><span class="p">:</span><span class="w"> </span><span class="s2">"boolean key"</span>
 <a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="p">}</span>
 </code></pre></div>
-<p><strong>Note:</strong> When non-string keys are present, canonical mode sorts them in type order: booleans first, then numbers (sorted numerically), then strings (sorted alphabetically).</p>
+<p><strong>Sort order:</strong> Canonical mode sorts booleans and numbers first by value (<code>false</code> counts as 0 and <code>true</code> as 1), then null, then strings, then dates, then <code>!!binary</code> keys. In strings, digits sort by number, so <code>item2</code> comes before <code>item10</code>.</p>
+<p><strong>Keys that become the same JSON string:</strong> <code>1</code> and <code>"1"</code> are different keys in YAML but the same key in JSON. When a map has both, JSON output keeps the value of the one that comes last in the merged map, before sorting.</p>
+<p><strong>Merged keys:</strong> In canonical YAML and in JSON, keys that arrive through a merge (<code>&lt;&lt;: *base</code>) keep their type, just like keys written in the map itself. <code>0x10: a</code> merged into another map is the number <code>16</code> there too, not the string <code>"0x10"</code>.</p>
+<p>A plain <code>&lt;&lt;</code> is a merge only as a map key. As a value it is the string <code>"&lt;&lt;"</code>.</p>
 <h2 id="empty-output">Empty Output</h2>
 <p>When no files are found:</p>
 <ul>
