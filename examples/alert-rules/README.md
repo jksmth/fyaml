@@ -17,8 +17,8 @@ Team rule files packed into the one `groups:` document Prometheus, mimirtool, an
 From this directory:
 
 ```bash
-fyaml rules --chroot . --enable-includes --mode preserve -o rules.yml
-fyaml rules --chroot . --enable-includes --mode preserve -o rules.yml --check
+fyaml rules --chroot . --mode preserve -o rules.yml
+fyaml rules --chroot . --mode preserve -o rules.yml --check
 promtool check rules rules.yml
 ```
 

@@ -247,7 +247,7 @@ type PackOptions struct {
     Format                 Format        // Output format (default: FormatYAML)
     Mode                   Mode          // Output mode (default: ModeCanonical)
     MergeStrategy          MergeStrategy // Merge strategy (default: MergeShallow)
-    EnableIncludes         bool          // Process include directives
+    DisableIncludes        bool          // Leave include directives unresolved (default: false, includes on)
     EnableAnchors          bool          // Enable anchor references across files
     FollowExternalSymlinks bool          // Pack file symlinks that resolve outside the pack directory
     ConvertBooleans        bool          // Convert YAML 1.1 booleans
@@ -266,7 +266,7 @@ type PackOptions struct {
 - **Format** - Output format. Defaults to `FormatYAML` if empty.
 - **Mode** - Output mode. Defaults to `ModeCanonical` if empty.
 - **MergeStrategy** - Merge strategy. Defaults to `MergeShallow` if empty.
-- **EnableIncludes** - If true, processes `!include`, `!include-text`, and `<<include()>>` directives. Each `<<include(path)>>` in a scalar is replaced in place, including when other text surrounds it and when one value holds several. If false, those forms stay in the document and a warning is logged for each `!include` tag, `!include-text` tag, and scalar that contains one or more `<<include()>>` directives. A nil `Logger` drops the warning.
+- **DisableIncludes** - If false (the default), processes `!include`, `!include-text`, and `<<include()>>` directives. Each `<<include(path)>>` in a scalar is replaced in place, including when other text surrounds it and when one value holds several. If true, those forms stay in the document and a warning is logged for each `!include` tag, `!include-text` tag, and scalar that contains one or more `<<include()>>` directives. A nil `Logger` drops the warning. The field is inverted because includes are on by default: a plain `EnableIncludes bool` would treat the zero value as off. Matches `--enable-includes=false` on the CLI.
 - **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. When false, an alias whose anchor is defined in another file fails with an error that names that file and `--enable-anchors`. An unknown alias that no other file defines keeps the ordinary unknown-anchor error.
 - **FollowExternalSymlinks** - If true, file symlinks whose targets resolve outside the pack directory are packed. The default (`false`) fails the pack for those links. Directory symlinks are never followed. Dangling file symlinks always fail the pack. This applies to files in the tree only; `!include`, `!include-text`, and `<<include()>>` are unchanged. Matches the `--follow-external-symlinks` CLI flag.
 - **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
@@ -285,7 +285,7 @@ opts := fyaml.PackOptions{
     Format:          fyaml.FormatJSON,
     Mode:            fyaml.ModePreserve,
     MergeStrategy:   fyaml.MergeDeep,
-    EnableIncludes:  true,
+    DisableIncludes: true,
     EnableAnchors:   true,
     ConvertBooleans: true,
     Chroot:          ".", // Allow includes from project root
@@ -512,7 +512,7 @@ result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
     Format:          fyaml.FormatJSON,
     Mode:            fyaml.ModePreserve,
     MergeStrategy:   fyaml.MergeDeep,
-    EnableIncludes:  true,
+    DisableIncludes: true,
     EnableAnchors:   true,
     ConvertBooleans: true,
     Indent:          4,
@@ -677,6 +677,7 @@ When options are not specified, `Pack()` applies sensible defaults:
 - **Indent** - `2`
 - **LineWidth** - `0` (no wrapping; a negative value also disables wrapping)
 - **Logger** - No-op logger (no output)
+- **DisableIncludes** - `false` (`!include`, `!include-text`, and `<<include()>>` are processed)
 
 **Example:**
 

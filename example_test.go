@@ -28,7 +28,6 @@ func ExamplePack_withOptions() {
 		Format:          fyaml.FormatJSON,
 		Mode:            fyaml.ModePreserve,
 		MergeStrategy:   fyaml.MergeDeep,
-		EnableIncludes:  true,
 		ConvertBooleans: true,
 		Indent:          4,
 	})

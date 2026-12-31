@@ -29,7 +29,7 @@ func testOpts(dir, format string, enableIncludes, convertBooleans bool, mode ...
 	return fyaml.PackOptions{
 		Dir:             dir,
 		Format:          fyaml.Format(format),
-		EnableIncludes:  enableIncludes,
+		DisableIncludes: !enableIncludes,
 		ConvertBooleans: convertBooleans,
 		Indent:          2, // Default indent for tests
 		Mode:            fyaml.Mode(m),
@@ -53,7 +53,7 @@ func testOptsWithIndent(dir, format string, enableIncludes, convertBooleans bool
 	return fyaml.PackOptions{
 		Dir:             dir,
 		Format:          fyaml.Format(format),
-		EnableIncludes:  enableIncludes,
+		DisableIncludes: !enableIncludes,
 		ConvertBooleans: convertBooleans,
 		Indent:          indent,
 		Mode:            fyaml.ModeCanonical,
@@ -227,11 +227,9 @@ func TestPack_Golden_Canonical(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Includes test requires --enable-includes flag
-			enableIncludes := tt.name == "includes"
-			// Cross-file anchors and composed-anchors tests require --enable-anchors flag
+			// Includes are on by default. Cross-file anchors still need --enable-anchors.
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
-			opts := testOpts(tt.dir, "yaml", enableIncludes, false, "canonical")
+			opts := testOpts(tt.dir, "yaml", true, false, "canonical")
 			opts.EnableAnchors = enableAnchors
 			// No explicit style settings needed - defaults to v3 compatible style
 			result, err := fyaml.Pack(context.Background(), opts)
@@ -312,11 +310,9 @@ func TestPack_Golden_Preserve(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Includes test requires --enable-includes flag
-			enableIncludes := tt.name == "includes"
-			// Cross-file anchors and composed-anchors tests require --enable-anchors flag
+			// Includes are on by default. Cross-file anchors still need --enable-anchors.
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
-			opts := testOpts(tt.dir, "yaml", enableIncludes, false, "preserve")
+			opts := testOpts(tt.dir, "yaml", true, false, "preserve")
 			opts.EnableAnchors = enableAnchors
 			// No explicit style settings needed - defaults to v3 compatible style
 			result, err := fyaml.Pack(context.Background(), opts)
@@ -685,23 +681,23 @@ steps:
       command: <<include(scripts/hello.sh)>>`,
 	}, nil)
 
-	// Test WITHOUT includes enabled - directive should remain as-is
-	result, err := fyaml.Pack(context.Background(), testOpts(tmpDir, "yaml", false, false))
+	// Default (DisableIncludes unset) resolves the directive.
+	result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: tmpDir})
 	assertNoError(t, err)
 	resultStr := string(result)
-	if !strings.Contains(resultStr, "<<include(scripts/hello.sh)>>") {
-		t.Error("pack() without --enable-includes should preserve include directive")
-	}
-
-	// Test WITH includes enabled - directive should be replaced
-	result, err = fyaml.Pack(context.Background(), testOpts(tmpDir, "yaml", true, false))
-	assertNoError(t, err)
-	resultStr = string(result)
 	if strings.Contains(resultStr, "<<include") {
-		t.Error("pack() with --enable-includes should replace include directive")
+		t.Error("pack() with default options should replace include directive")
 	}
 	if !strings.Contains(resultStr, "echo 'Hello World'") {
-		t.Errorf("pack() with --enable-includes should contain included content. Got:\n%s", resultStr)
+		t.Errorf("pack() with default options should contain included content. Got:\n%s", resultStr)
+	}
+
+	// Explicitly disabled includes leave the directive in the document.
+	result, err = fyaml.Pack(context.Background(), testOpts(tmpDir, "yaml", false, false))
+	assertNoError(t, err)
+	resultStr = string(result)
+	if !strings.Contains(resultStr, "<<include(scripts/hello.sh)>>") {
+		t.Error("pack() with DisableIncludes should preserve include directive")
 	}
 }
 

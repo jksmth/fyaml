@@ -112,7 +112,7 @@ Examples:
 			Format:                 parsedFormat,
 			Mode:                   parsedMode,
 			MergeStrategy:          parsedMergeStrategy,
-			EnableIncludes:         enableIncludes,
+			DisableIncludes:        !enableIncludes,
 			ConvertBooleans:        convertBooleans,
 			EnableAnchors:          enableAnchors,
 			FollowExternalSymlinks: followExternalSymlinks,
@@ -171,8 +171,8 @@ func init() {
 		"Compare generated output to --output file or stdin (if --output omitted or set to '-'), exit non-zero if different")
 	rootCmd.PersistentFlags().StringVarP(&format, "format", "f", "yaml",
 		"Output format: yaml or json (default: yaml)")
-	rootCmd.PersistentFlags().BoolVar(&enableIncludes, "enable-includes", false,
-		"Process !include, !include-text, and <<include(file)>> (extension)")
+	rootCmd.PersistentFlags().BoolVar(&enableIncludes, "enable-includes", true,
+		"Process !include, !include-text, and <<include(file)>> (--enable-includes=false leaves them unresolved)")
 	rootCmd.PersistentFlags().BoolVar(&convertBooleans, "convert-booleans", false,
 		"Convert unquoted YAML 1.1 boolean values (on/off, yes/no) to true/false")
 	rootCmd.PersistentFlags().BoolVar(&enableAnchors, "enable-anchors", false,

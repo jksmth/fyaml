@@ -8,8 +8,8 @@ import (
 )
 
 // warnDisabledIncludes logs include syntax that is left untouched because
-// --enable-includes is off. Nodes are not modified, so the packed bytes stay
-// the same and the command still exits 0.
+// includes are disabled (--enable-includes=false). Nodes are not modified, so
+// the packed bytes stay the same and the command still exits 0.
 //
 // A warning is one occurrence: an !include or !include-text tag, or a scalar
 // that contains one or more <<include(path)>> directives. That is every scalar

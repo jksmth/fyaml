@@ -5,8 +5,8 @@
 //   - !include-text tag: Include raw text content
 //   - <<include()>> directive: Backward-compatible alias for !include-text
 //
-// The include feature is an extension to the FYAML specification and must be
-// explicitly enabled via the --enable-includes flag.
+// The include feature is an extension to the FYAML specification. It is on by
+// default and can be turned off with --enable-includes=false.
 //
 // This file contains code adapted from:
 //   - CircleCI CLI: https://github.com/CircleCI-Public/circleci-cli

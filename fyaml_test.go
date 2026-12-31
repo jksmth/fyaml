@@ -15,7 +15,7 @@ func testOpts(dir string, format Format, enableIncludes, convertBooleans bool, m
 	return PackOptions{
 		Dir:             dir,
 		Format:          format,
-		EnableIncludes:  enableIncludes,
+		DisableIncludes: !enableIncludes,
 		ConvertBooleans: convertBooleans,
 		Indent:          2,
 		Mode:            mode,
@@ -326,18 +326,26 @@ retries: 3`,
   config: !include ../shared/defaults.yml`,
 	})
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatYAML, true, false, ModeCanonical, MergeShallow))
+	result, err := Pack(context.Background(), PackOptions{Dir: dir})
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
 
 	resultStr := string(result)
-	// Include should be processed
+	// Include should be processed by default
 	if strings.Contains(resultStr, "!include") {
 		t.Error("Include directive should be processed, not left as literal")
 	}
 	if !strings.Contains(resultStr, "timeout:") || !strings.Contains(resultStr, "retries:") {
 		t.Error("Included content should be present in output")
+	}
+
+	disabled, err := Pack(context.Background(), PackOptions{Dir: dir, DisableIncludes: true, Mode: ModePreserve})
+	if err != nil {
+		t.Fatalf("Pack() with DisableIncludes error = %v", err)
+	}
+	if !strings.Contains(string(disabled), "!include") {
+		t.Errorf("DisableIncludes should leave !include unresolved, got:\n%s", disabled)
 	}
 }
 

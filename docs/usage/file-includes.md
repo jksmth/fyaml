@@ -1,6 +1,6 @@
 # File Includes
 
-fyaml supports including content from other files using the `--enable-includes` flag. This is an extension to the FYAML specification. See [EXTENSIONS.md](https://github.com/jksmth/fyaml/blob/main/EXTENSIONS.md) for information about extensions.
+fyaml includes content from other files by default. This is an extension to the FYAML specification. See [EXTENSIONS.md](https://github.com/jksmth/fyaml/blob/main/EXTENSIONS.md) for information about extensions. Enabling includes by default is a v2 breaking change: v1 required `--enable-includes`.
 
 This feature is useful for:
 
@@ -22,9 +22,9 @@ fyaml supports three include mechanisms:
 | `!include-text` | Include raw text content       | Scripts, SQL queries, commands    |
 | `<<include()>>` | Alias for `!include-text`      | CircleCI style syntax             |
 
-## Flag off
+## Turning includes off
 
-With `--enable-includes` omitted, those three forms stay in the packed document and fyaml exits 0. Each `!include` tag, `!include-text` tag, and scalar that contains a `<<include(file)>>` directive produces a warning on stderr. The warning names the file and location and states that `--enable-includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
+Pass `--enable-includes=false` to leave those three forms in the packed document. The command still exits 0. Each `!include` tag, `!include-text` tag, and scalar that contains a `<<include(file)>>` directive produces a warning on stderr. The warning names the file and location and states that `--enable-includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
 
 ## Security
 
@@ -70,7 +70,7 @@ entity:
     tags: []
 ```
 
-Running `fyaml config/ --enable-includes`:
+Running `fyaml config/`:
 
 ```yaml
 entities:
@@ -121,7 +121,7 @@ entity:
         command: !include-text scripts/hello.sh
 ```
 
-Running `fyaml config/ --enable-includes`:
+Running `fyaml config/`:
 
 ```yaml
 entities:
@@ -237,7 +237,7 @@ command: !include-text script.sh # script.sh content is loaded as-is, even if it
 
 ## Includes and Anchors
 
-`--enable-anchors` and `--enable-includes` work together. An alias inside a `!include` file resolves against the anchors collected from the pack, including when that file sits outside the pack directory and is reached only through the include, and when the alias is nested inside another `!include`. An anchor defined in an included file can be referenced from a packed file.
+`--enable-anchors` works with includes, which are on by default. An alias inside a `!include` file resolves against the anchors collected from the pack, including when that file sits outside the pack directory and is reached only through the include, and when the alias is nested inside another `!include`. An anchor defined in an included file can be referenced from a packed file.
 
 Without `--enable-anchors`, each included file resolves only the anchors defined in that file. An alias to an anchor defined elsewhere fails with `unknown anchor`.
 
@@ -329,8 +329,8 @@ project-root/
 
 ```bash
 # From project-root/
-fyaml config1 --chroot . --enable-includes
-fyaml config2 --chroot . --enable-includes
+fyaml config1 --chroot .
+fyaml config2 --chroot .
 ```
 
 **Key Points:**
@@ -368,7 +368,7 @@ app:
   name: Another App
 ```
 
-Running `fyaml config1 --chroot . --enable-includes` produces:
+Running `fyaml config1 --chroot .` produces:
 
 ```yaml
 app:

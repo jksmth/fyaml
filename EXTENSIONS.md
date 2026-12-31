@@ -31,11 +31,11 @@ See [docs/usage.md#output-format](docs/usage.md#output-format) and [docs/referen
 ## File Includes
 
 **Status:** Extension
-**Opt-in:** Via `--enable-includes` flag
+**Default:** On. Pass `--enable-includes=false` (library: `PackOptions.DisableIncludes`) to turn includes off.
 
-Process include directives to include content from other files. Supports three mechanisms: `!include` (parsed YAML structures), `!include-text` (raw text content), and `<<include()>>` (backward-compatible alias for `!include-text`).
+Process include directives to include content from other files. Supports three mechanisms: `!include` (parsed YAML structures), `!include-text` (raw text content), and `<<include()>>` (backward-compatible alias for `!include-text`). Includes stay confined by `--chroot`.
 
-**Note:** This extension is not part of the FYAML specification. Without the flag, include tags and `<<include(file)>>` directives are passed through unchanged, preserving spec-compliant behavior. fyaml writes a warning that names the file and says `--enable-includes` is required. The warning covers a directive that is the whole scalar and a directive inside a longer string.
+**Note:** This extension is not part of the FYAML specification. Enabling includes by default is a v2 breaking change. With `--enable-includes=false`, include tags and `<<include(file)>>` directives are passed through unchanged. fyaml writes a warning that names the file and says `--enable-includes` is required. The warning covers a directive that is the whole scalar and a directive inside a longer string.
 
 Cyclic `!include` references are detected and reported as an error.
 

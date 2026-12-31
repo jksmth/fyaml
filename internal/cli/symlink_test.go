@@ -101,7 +101,7 @@ func runPack(t *testing.T, packDir, outputPath string, follow bool) error {
 	indent = 2
 	quote = ""
 	check = false
-	enableIncludes = false
+	enableIncludes = true
 	convertBooleans = false
 	enableAnchors = false
 	chroot = ""

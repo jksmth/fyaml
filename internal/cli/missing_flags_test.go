@@ -4,19 +4,27 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 )
 
 func TestEnableIncludesHelpMentionsAllForms(t *testing.T) {
-	usage := rootCmd.PersistentFlags().Lookup("enable-includes").Usage
-	for _, want := range []string{"!include", "!include-text", "<<include(file)>>"} {
+	flag := rootCmd.PersistentFlags().Lookup("enable-includes")
+	if flag == nil {
+		t.Fatal("enable-includes flag is missing")
+	}
+	if flag.DefValue != "true" {
+		t.Errorf("enable-includes default = %q, want true", flag.DefValue)
+	}
+	usage := flag.Usage
+	for _, want := range []string{"!include", "!include-text", "<<include(file)>>", "--enable-includes=false"} {
 		if !strings.Contains(usage, want) {
 			t.Errorf("enable-includes help %q missing %s", usage, want)
 		}
 	}
-	for _, want := range []string{"!include", "!include-text", "<<include(file)>>"} {
+	for _, want := range []string{"!include", "!include-text", "<<include(file)>>", "--enable-includes=false"} {
 		if !strings.Contains(packCmd.Long, want) {
 			t.Errorf("pack long help missing %s", want)
 		}
@@ -94,7 +102,7 @@ func TestMissingEnableIncludes_Repro(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := createTestDir(t, map[string]string{"m.yml": tt.body}, nil)
-			stdout, stderr, err := execRoot(t, []string{dir, "--mode", tt.mode})
+			stdout, stderr, err := execRoot(t, []string{dir, "--mode", tt.mode, "--enable-includes=false"})
 			if err != nil {
 				t.Fatalf("exit error = %v, want success", err)
 			}
@@ -114,6 +122,68 @@ func TestMissingEnableIncludes_Repro(t *testing.T) {
 				t.Fatalf("warning count = %d\n%s", strings.Count(stderr, "[WARN]"), stderr)
 			}
 		})
+	}
+}
+
+func TestDefaultEnableIncludes_Repro(t *testing.T) {
+	restorePackFlags(t)
+
+	dir := createTestDir(t, map[string]string{
+		"shared.yml":  "timeout: 30\n",
+		"script.sh":   "echo hi\n",
+		"include.yml": "config: !include shared.yml\n",
+		"text.yml":    "command: !include-text script.sh\n",
+		"circ.yml":    "run: <<include(script.sh)>>\n",
+	}, nil)
+
+	stdout, stderr, err := execRoot(t, []string{dir, "--mode", "preserve"})
+	if err != nil {
+		t.Fatalf("default pack: %v\n%s", err, stderr)
+	}
+	if strings.Contains(stdout, "!include") || strings.Contains(stdout, "<<include") {
+		t.Fatalf("default pack left includes unresolved:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "timeout: 30") || !strings.Contains(stdout, "echo hi") {
+		t.Fatalf("default pack missing included content:\n%s", stdout)
+	}
+	if strings.Contains(stderr, "--enable-includes") {
+		t.Fatalf("default pack warned about includes:\n%s", stderr)
+	}
+
+	stdout, stderr, err = execRoot(t, []string{dir, "--mode", "preserve", "--enable-includes=false"})
+	if err != nil {
+		t.Fatalf("includes off: %v\n%s", err, stderr)
+	}
+	if !strings.Contains(stdout, "!include shared.yml") || !strings.Contains(stdout, "!include-text script.sh") || !strings.Contains(stdout, "<<include(script.sh)>>") {
+		t.Fatalf("--enable-includes=false should leave all three forms unresolved:\n%s", stdout)
+	}
+}
+
+func TestDefaultIncludesStayInChroot(t *testing.T) {
+	restorePackFlags(t)
+
+	root := t.TempDir()
+	pack := filepath.Join(root, "pack")
+	outside := filepath.Join(root, "outside")
+	if err := os.Mkdir(pack, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(outside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "secret.yml"), []byte("secret: leaked\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pack, "app.yml"), []byte("app: !include ../outside/secret.yml\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err := execRoot(t, []string{pack})
+	if err == nil {
+		t.Fatal("expected default includes to stay confined to the pack directory")
+	}
+	if !strings.Contains(err.Error(), "escapes chroot boundary") {
+		t.Fatalf("error = %v, want chroot confinement", err)
 	}
 }
 
@@ -210,7 +280,7 @@ func resetPackFlags(t *testing.T) {
 	set("output", "")
 	set("check", "false")
 	set("format", "yaml")
-	set("enable-includes", "false")
+	set("enable-includes", "true")
 	set("enable-anchors", "false")
 	set("convert-booleans", "false")
 	set("verbose", "false")

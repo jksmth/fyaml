@@ -121,7 +121,6 @@ func TestPack_FollowExternalSymlinksDoesNotAffectIncludes(t *testing.T) {
 
 	_, err := Pack(context.Background(), PackOptions{
 		Dir:                    dir,
-		EnableIncludes:         true,
 		FollowExternalSymlinks: true,
 	})
 	if err == nil {

@@ -285,7 +285,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	output = ""
 	check = false
 	format = "yaml"
-	enableIncludes = false
+	enableIncludes = true
 	convertBooleans = false
 	enableAnchors = false
 	indent = 2
@@ -296,7 +296,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	quote = ""
 	rootCmd.SilenceUsage = true
 	rootCmd.SilenceErrors = true
-	rootCmd.SetArgs([]string{tmpDir, "--enable-includes"})
+	rootCmd.SetArgs([]string{tmpDir})
 
 	err := callWithin(t, 2*time.Second, func() error {
 		return rootCmd.Execute()

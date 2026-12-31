@@ -33,6 +33,7 @@ import (
 //   - LineWidth defaults to 0 (no wrapping; a negative value also disables wrapping)
 //   - Logger defaults to a no-op logger if nil
 //   - FollowExternalSymlinks defaults to false (outside file symlinks fail the pack)
+//   - DisableIncludes defaults to false (!include, !include-text, and <<include()>> are processed)
 //
 // Returns the packed document as bytes, or an error if packing fails.
 func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
@@ -131,7 +132,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 
 	// Create processing options
 	procOpts := &filetree.Options{
-		EnableIncludes:         opts.EnableIncludes,
+		EnableIncludes:         !opts.DisableIncludes,
 		Chroot:                 chroot,
 		PackDir:                absDir,
 		ConvertBooleans:        opts.ConvertBooleans,

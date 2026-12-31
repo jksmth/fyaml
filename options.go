@@ -46,11 +46,17 @@ type PackOptions struct {
 	// MergeStrategy controls merge behavior. Defaults to MergeShallow if empty.
 	MergeStrategy MergeStrategy
 
-	// EnableIncludes processes !include, !include-text, and <<include()>> directives.
-	// When false, those forms stay in the document. A warning is logged for each
-	// !include tag, !include-text tag, and scalar that contains one or more
-	// <<include()>> directives. A nil Logger drops the warning.
-	EnableIncludes bool
+	// DisableIncludes leaves !include, !include-text, and <<include()>> unresolved.
+	// The zero value (false) processes those forms. Set DisableIncludes to true to
+	// keep them in the document. A warning is then logged for each !include tag,
+	// !include-text tag, and scalar that contains one or more <<include()>>
+	// directives. A nil Logger drops the warning.
+	//
+	// Includes are on by default, so a plain bool named EnableIncludes cannot
+	// express that default: its zero value would mean off. DisableIncludes keeps
+	// the zero value of PackOptions as the default (includes on) and makes turning
+	// them off an explicit field.
+	DisableIncludes bool
 
 	// ConvertBooleans converts unquoted YAML 1.1 booleans (on/off, yes/no) to YAML 1.2 (true/false).
 	ConvertBooleans bool
