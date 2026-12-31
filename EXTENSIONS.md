@@ -2,7 +2,7 @@
 
 This document describes extensions to the [FYAML specification](SPECIFICATION.md) implemented by fyaml. These features enhance functionality while maintaining spec compliance.
 
-**Important:** Extensions are opt-in and do not affect spec-compliant behavior. For spec-compliant usage, use only `.yml` and `.yaml` files with YAML output (default).
+**Important:** Most extensions are opt-in. File includes are on by default. For spec-compliant usage, use only `.yml` and `.yaml` files with YAML output (default), and turn includes off with `--enable-includes=false`.
 
 ## Extension List
 

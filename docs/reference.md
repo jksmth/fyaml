@@ -143,8 +143,8 @@ fyaml config/
 fyaml pack config/
 
 # Both work with all flags:
-fyaml config/
-fyaml pack config/
+fyaml config/ --format json
+fyaml pack config/ --format json
 ```
 
 ### `fyaml version`
@@ -278,7 +278,6 @@ If your YAML files use `on`/`off` or `yes`/`no` for boolean values, they'll be t
 fyaml --convert-booleans
 
 # Combine with other flags
-fyaml --convert-booleans
 fyaml --convert-booleans --enable-anchors
 fyaml --convert-booleans -o output.yml
 
