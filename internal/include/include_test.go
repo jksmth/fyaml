@@ -935,6 +935,112 @@ func TestLoadFileFragment_Valid(t *testing.T) {
 	}
 }
 
+func TestLoadFileFragment_EmptyAndNullDocuments(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		content string
+	}{
+		{name: "empty", content: ""},
+		{name: "whitespace", content: "  \n\t\n"},
+		{name: "comment", content: "# only a comment\n"},
+		{name: "explicit null", content: "null\n"},
+		{name: "document start", content: "---\n"},
+	}
+	optSets := [][]yaml.Option{nil, {yaml.WithIndent(2)}}
+	for _, tc := range cases {
+		for _, opts := range optSets {
+			label := tc.name
+			if len(opts) > 0 {
+				label += " with options"
+			}
+			t.Run(label, func(t *testing.T) {
+				writeIncludeFile(t, tmpDir, "piece.yml", tc.content)
+				fragment, err := loadFileFragment("piece.yml", tmpDir, absDir, opts)
+				if err != nil {
+					t.Fatalf("loadFileFragment() error = %v", err)
+				}
+				if fragment == nil || fragment.Kind != yaml.ScalarNode || fragment.ShortTag() != "!!null" {
+					t.Fatalf("fragment = %#v, want null scalar", fragment)
+				}
+			})
+		}
+	}
+}
+
+func TestProcessIncludeTag_EmptyAndNullDocuments(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	files := map[string]string{
+		"empty.yml":   "",
+		"ws.yml":      " \n",
+		"comment.yml": "# comment\n",
+		"null.yml":    "null\n",
+	}
+	for name, content := range files {
+		writeIncludeFile(t, tmpDir, name, content)
+	}
+
+	for _, name := range []string{"empty.yml", "ws.yml", "comment.yml", "null.yml"} {
+		t.Run(name, func(t *testing.T) {
+			var node yaml.Node
+			src := "k: !include " + name + "\n"
+			if err := yaml.Load([]byte(src), &node); err != nil {
+				t.Fatal(err)
+			}
+			if err := ProcessIncludeTag(&node, tmpDir, absDir); err != nil {
+				t.Fatalf("ProcessIncludeTag() error = %v", err)
+			}
+			var decoded map[string]any
+			if err := node.Load(&decoded); err != nil {
+				t.Fatal(err)
+			}
+			if decoded["k"] != nil {
+				t.Fatalf("k = %#v, want null", decoded["k"])
+			}
+		})
+	}
+}
+
+func TestNoDocumentsInStream(t *testing.T) {
+	var doc yaml.Node
+	err := yaml.Load([]byte(""), &doc)
+	if !noDocumentsInStream(err) {
+		t.Fatalf("empty stream error = %v, want no documents in stream", err)
+	}
+	err = yaml.Load([]byte("key: [unclosed\n"), &doc)
+	if err == nil || noDocumentsInStream(err) {
+		t.Fatalf("invalid YAML error = %v, want a different parse error", err)
+	}
+	if noDocumentsInStream(nil) {
+		t.Fatal("nil error reported as no documents in stream")
+	}
+}
+
+func TestFragmentNode(t *testing.T) {
+	null := fragmentNode(nil)
+	if null.Kind != yaml.ScalarNode || null.Tag != "!!null" || null.Value != "null" {
+		t.Fatalf("nil fragment = kind %v tag %q value %q, want null scalar", null.Kind, null.Tag, null.Value)
+	}
+	in := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	if got := fragmentNode(in); got != in {
+		t.Fatalf("fragmentNode() = %#v, want the input node", got)
+	}
+	emptyNull := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null"}
+	if got := fragmentNode(emptyNull); got.Value != "null" {
+		t.Fatalf("empty null value = %q, want null", got.Value)
+	}
+}
+
 func TestLoadFileFragment_InvalidYAML(t *testing.T) {
 	tmpDir := t.TempDir()
 	testFile := filepath.Join(tmpDir, "invalid.yml")
@@ -1747,9 +1853,12 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("empty file", func(t *testing.T) {
 		writeIncludeFile(t, tmpDir, "empty.yml", "")
-		_, err := loadFileFragment("empty.yml", tmpDir, absDir, opts)
-		if err == nil || !strings.Contains(err.Error(), "failed to parse YAML/JSON in empty.yml") {
-			t.Fatalf("error = %v, want parse failure for empty.yml", err)
+		fragment, err := loadFileFragment("empty.yml", tmpDir, absDir, opts)
+		if err != nil {
+			t.Fatalf("loadFileFragment() error = %v", err)
+		}
+		if fragment == nil || fragment.Kind != yaml.ScalarNode || fragment.Tag != "!!null" {
+			t.Fatalf("fragment = %#v, want null scalar", fragment)
 		}
 	})
 
