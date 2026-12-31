@@ -181,7 +181,7 @@ func TestEnableAnchors_DocumentPrelude(t *testing.T) {
 						return
 					}
 
-					out := dumpNode(t, result.(*yaml.Node))
+					out := dumpNode(t, result)
 					if !strings.Contains(out, "name: svc") || !strings.Contains(out, "*d") {
 						t.Fatalf("preserve output missing name or alias:\n%s", out)
 					}

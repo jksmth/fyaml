@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/jksmth/fyaml/v2/internal/include"
@@ -182,7 +183,7 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 			return nil, fmt.Errorf("expected map for document %d, got %v in %s", i+1, doc.Kind, n.FullPath)
 		}
 		if i > 0 {
-			mergeMapping(merged, doc, strategy)
+			mergeMapping(merged, doc, strategy, keyText)
 		}
 	}
 
@@ -204,12 +205,8 @@ func normalizeYAML11BooleanNode(n *yaml.Node, isKey bool) {
 	if n.Kind == yaml.ScalarNode {
 		// Only normalize unquoted scalar nodes that aren't already booleans.
 		if !isKey && n.Style == 0 && n.ShortTag() != "!!bool" {
-			switch n.Value {
-			case "y", "Y", "yes", "Yes", "YES", "on", "On", "ON":
-				n.Value = "true"
-				n.Tag = "!!bool"
-			case "n", "N", "no", "No", "NO", "off", "Off", "OFF":
-				n.Value = "false"
+			if value, ok := yaml11Bool(n.Value); ok {
+				n.Value = strconv.FormatBool(value)
 				n.Tag = "!!bool"
 			}
 		}
@@ -226,6 +223,17 @@ func normalizeYAML11BooleanNode(n *yaml.Node, isKey bool) {
 	for _, child := range n.Content {
 		normalizeYAML11BooleanNode(child, false)
 	}
+}
+
+// yaml11Bool reports whether s is a boolean that only YAML 1.1 recognizes, and its value.
+func yaml11Bool(s string) (value, ok bool) {
+	switch s {
+	case "y", "Y", "yes", "Yes", "YES", "on", "On", "ON":
+		return true, true
+	case "n", "N", "no", "No", "NO", "off", "Off", "OFF":
+		return false, true
+	}
+	return false, false
 }
 
 // formatYAMLError formats a yaml error with position information if available.

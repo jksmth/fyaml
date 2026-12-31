@@ -5,8 +5,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v4"
 )
 
 // includeAnchorTree is the #135 layout: the fragment that aliases an anchor
@@ -87,7 +85,7 @@ func TestIncludeFragment_CrossFileAnchor(t *testing.T) {
 					return
 				}
 
-				out := dumpNode(t, result.(*yaml.Node))
+				out := dumpNode(t, result)
 				if !strings.Contains(out, "*shared") || !strings.Contains(out, "&shared") {
 					t.Fatalf("preserve output missing alias or anchor:\n%s", out)
 				}
@@ -209,7 +207,7 @@ func TestIncludeFragment_CommentPrelude(t *testing.T) {
 						return
 					}
 
-					out := dumpNode(t, result.(*yaml.Node))
+					out := dumpNode(t, result)
 					if !strings.Contains(out, "name: svc") || !strings.Contains(out, "*shared") {
 						t.Fatalf("preserve output missing name or alias:\n%s", out)
 					}

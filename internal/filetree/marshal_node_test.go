@@ -27,7 +27,7 @@ func TestMappingHelpers(t *testing.T) {
 	val := &yaml.Node{Kind: yaml.ScalarNode, Value: "testvalue"}
 	mappingSet(m, key, val)
 
-	gotVal, ok := mappingGet(m, "testkey")
+	gotVal, ok := mappingGet(m, "testkey", keyText)
 	if !ok {
 		t.Error("mappingGet() returned ok=false for existing key")
 	}
@@ -35,7 +35,7 @@ func TestMappingHelpers(t *testing.T) {
 		t.Errorf("mappingGet() val = %v, want testvalue", gotVal.Value)
 	}
 
-	_, ok = mappingGet(m, "nonexistent")
+	_, ok = mappingGet(m, "nonexistent", keyText)
 	if ok {
 		t.Error("mappingGet() returned ok=true for non-existent key")
 	}
@@ -49,9 +49,9 @@ func TestMergeMapping(t *testing.T) {
 	mappingSet(src, newScalarKey("key1"), &yaml.Node{Kind: yaml.ScalarNode, Value: "value1_updated"})
 	mappingSet(src, newScalarKey("key2"), &yaml.Node{Kind: yaml.ScalarNode, Value: "value2"})
 
-	mergeMapping(dst, src, MergeShallow)
+	mergeMapping(dst, src, MergeShallow, keyText)
 
-	val1, ok := mappingGet(dst, "key1")
+	val1, ok := mappingGet(dst, "key1", keyText)
 	if !ok {
 		t.Fatal("key1 should exist after merge")
 	}
@@ -59,7 +59,7 @@ func TestMergeMapping(t *testing.T) {
 		t.Errorf("key1 value = %v, want value1_updated", val1.Value)
 	}
 
-	val2, ok := mappingGet(dst, "key2")
+	val2, ok := mappingGet(dst, "key2", keyText)
 	if !ok {
 		t.Fatal("key2 should exist after merge")
 	}
@@ -91,24 +91,24 @@ func TestIsEmptyNode(t *testing.T) {
 }
 
 func TestMergeMapping_NilInputs(t *testing.T) {
-	mergeMapping(nil, newMapping(), MergeShallow)
+	mergeMapping(nil, newMapping(), MergeShallow, keyText)
 
 	dst := newMapping()
-	mergeMapping(dst, nil, MergeShallow)
+	mergeMapping(dst, nil, MergeShallow, keyText)
 
 	scalar := &yaml.Node{Kind: yaml.ScalarNode, Value: "test"}
-	mergeMapping(dst, scalar, MergeShallow)
-	mergeMapping(scalar, dst, MergeShallow)
+	mergeMapping(dst, scalar, MergeShallow, keyText)
+	mergeMapping(scalar, dst, MergeShallow, keyText)
 }
 
 func TestMappingGet_EdgeCases(t *testing.T) {
-	val, ok := mappingGet(nil, "key")
+	val, ok := mappingGet(nil, "key", keyText)
 	if ok || val != nil {
 		t.Error("mappingGet(nil) should return nil, false")
 	}
 
 	scalar := &yaml.Node{Kind: yaml.ScalarNode, Value: "test"}
-	val, ok = mappingGet(scalar, "key")
+	val, ok = mappingGet(scalar, "key", keyText)
 	if ok || val != nil {
 		t.Error("mappingGet(scalar) should return nil, false")
 	}
@@ -132,13 +132,8 @@ key: value  # inline comment
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -168,13 +163,8 @@ m: 3`,
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -264,13 +254,8 @@ name: on_call_service  # not a boolean`,
 	tree, err := NewTree(tmpDir)
 	assertNoError(t, err)
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -315,13 +300,8 @@ disabled: off  # should stay as string`,
 	tree, err := NewTree(tmpDir)
 	assertNoError(t, err)
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -355,13 +335,8 @@ func TestMarshalPreserve_AtFiles(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -400,13 +375,8 @@ func TestMarshalPreserve_AtDirectories(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -459,13 +429,8 @@ func TestMarshalPreserve_RootFile(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -508,13 +473,8 @@ outer:
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -550,13 +510,8 @@ func TestMarshalPreserve_JSONFiles(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -594,13 +549,8 @@ key: value2  # second inline`,
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -631,13 +581,8 @@ func TestMarshalPreserve_EmptyMaps(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -671,13 +616,8 @@ func TestMarshalPreserve_RendersToYAML(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -712,15 +652,10 @@ func TestMarshalPreserve_EmptyAtDirectory(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
 
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
-
-	entitiesVal, ok := mappingGet(node, "entities")
+	entitiesVal, ok := mappingGet(node, "entities", keyText)
 	if !ok {
 		t.Fatal("MarshalPreserve() result missing 'entities' key")
 	}
@@ -762,13 +697,8 @@ func TestMarshalPreserve_NestedAtDirectories(t *testing.T) {
 		Logger:   logger.Nop(),
 	}
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -825,13 +755,8 @@ func TestMarshalPreserve_ShallowMerge(t *testing.T) {
 	tree, err := NewTree(tmpDir)
 	assertNoError(t, err)
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
@@ -889,13 +814,8 @@ func TestMarshalPreserve_DeepMerge(t *testing.T) {
 	tree, err := NewTree(tmpDir)
 	assertNoError(t, err)
 
-	result, err := tree.Marshal(opts)
+	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-
-	node, ok := result.(*yaml.Node)
-	if !ok {
-		t.Fatalf("Expected *yaml.Node, got %T", result)
-	}
 
 	out, err := yaml.Dump(node)
 	assertNoError(t, err)
