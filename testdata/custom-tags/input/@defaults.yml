@@ -1,0 +1,5 @@
+# Replaced as a whole by secrets.yml
+db: !vault old
+settings: !defaults
+  timeout: 30
+!key tagged: value # A tag on a key

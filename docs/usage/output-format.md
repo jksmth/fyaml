@@ -62,6 +62,43 @@ blob: !!binary aGVsbG8=
 }
 ```
 
+## Custom Tags
+
+Custom tags are tags other than the core ones listed at the end of this section. Examples are `!Ref`, `!vault`, `!<tag:example.com,2000:x>`, `!!set` and `!!omap`. fyaml processes only its own `!include` and `!include-text`, and keeps every other custom tag in canonical YAML:
+
+```yaml
+BucketName: !Ref BucketParam
+Policy: !Sub "${Prefix}-policy"
+```
+
+In canonical mode, the text and quotes of a scalar with a custom tag also stay as written, because only the program that reads the tag knows whether `!Ref 12` and `!Ref "12"` differ. Maps and lists with a custom tag are laid out like any other: map keys are sorted, and list order is kept, so `!!omap` entries stay in order.
+
+Tags starting with `!!` are written in that short form, even if the input has the full `!<tag:yaml.org,2002:set>`.
+
+Some YAML parsers reject tags they don't know, for example PyYAML's `safe_load`.
+
+**JSON output:** JSON has no tags. Both modes drop them, keep the values, and print a warning with the file, line and column where each tag is written:
+
+```
+[WARN] !Ref at Resources/Bucket.yml:3:15 was dropped because JSON has no tags
+```
+
+A tag is reported once even if aliases or includes repeat its value. A tag on a value that a later file replaces is not reported. A scalar with a custom tag becomes a JSON string, so `!Ref 12` is `"12"`.
+
+**Merging in canonical mode:**
+
+- A value that replaces another brings its own tag, or none.
+- When two maps are merged, the result has the later map's tag. If the later map has no custom tag, the earlier one stays.
+- A tag on the top-level map of a file goes to the map that the file fills: `!Role` at the top of `roles/admin.yml` tags the value of `admin`. In an `@` file or a root-level file, that is the parent map.
+- A tag does not make a different key. `!x a` and `a` are duplicates in one map, and are merged across files. The merged key follows the same rule as merged maps.
+- A YAML merge (`<<: *base`) copies the entries of `base` with their tags, but not a custom tag on `base` itself. Canonical YAML and JSON warn about this for each `<<`. `base` keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in `<<: !Defaults {a: 1}`.
+
+Preserve mode YAML also keeps custom tags, with two exceptions: it drops a tag on the top-level map of a file, and when maps or keys are merged it keeps only the earlier file's tag.
+
+**Reserved tag:** `!hide` is reserved for a future version of fyaml. Using it anywhere is an error.
+
+**Core tags** are not custom tags. They are `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!timestamp`, `!!binary`, `!!map`, `!!seq` and `!!merge`. In canonical mode and in JSON they are applied to the value and not written, except for `!!binary` in YAML. A core tag on the wrong kind of value, such as `!!str {a: 1}`, is ignored.
+
 ## Non-String Map Keys
 
 YAML allows map keys to be non-string types (numbers, booleans, etc.). **fyaml preserves these key types for YAML output** but normalizes them to strings for JSON output (JSON format requirement).

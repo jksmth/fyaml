@@ -15,18 +15,24 @@ import (
 )
 
 // canonicalize rewrites a resolved tree in place into canonical YAML form: sorted
-// keys, block collections, and scalars in go-yaml's default spelling. Tags YAML
-// does not define are dropped.
+// keys, block collections, and scalars in go-yaml's default spelling. Custom tags are
+// kept.
 func canonicalize(n *yaml.Node, opts *Options) error {
 	switch n.Kind {
 	case yaml.MappingNode:
-		n.Tag, n.Style = tagMap, 0
+		n.Style = 0
+		if customTag(n) == "" {
+			n.Tag = tagMap
+		}
 		// Sort before the keys are rewritten: 1.0 is written as 1 but sorts as a float.
 		if err := sortKeys(n); err != nil {
 			return err
 		}
 	case yaml.SequenceNode:
-		n.Tag, n.Style = tagSeq, 0
+		n.Style = 0
+		if customTag(n) == "" {
+			n.Tag = tagSeq
+		}
 	case yaml.ScalarNode:
 		return canonicalizeScalar(n, opts)
 	}
@@ -39,8 +45,13 @@ func canonicalize(n *yaml.Node, opts *Options) error {
 }
 
 // canonicalizeScalar normalizes how a scalar is written: 0755 becomes 493, 1.10
-// becomes 1.1, and quotes are kept only where the value needs them.
+// becomes 1.1, and quotes are kept only where the value needs them. A scalar with a
+// custom tag is left as written, because only the reader of the tag knows whether
+// !x 1 and !x "1" differ.
 func canonicalizeScalar(n *yaml.Node, opts *Options) error {
+	if customTag(n) != "" {
+		return nil
+	}
 	value, err := scalarValue(n)
 	if err != nil {
 		return err

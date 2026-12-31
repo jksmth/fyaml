@@ -44,11 +44,16 @@ type Options struct {
 	anchorRegistry  *anchorRegistry   // Internal: populated during processing when cross-file anchors enabled
 	anchorPlugin    *fyamlAnchors     // Internal: Alias-Data plugin, created once per Options
 	anchorHint      *anchorHintPolicy // Internal: names the file that defines an unknown alias when anchors are off
+	tagOrigins      *tagOrigins       // Internal: where custom tags were written, for warnings
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.
 	// This does not change !include handling.
 	FollowExternalSymlinks bool
+
+	// JSON says the result will be written with EncodeJSON. It only affects which
+	// dropped tags preserve mode can warn about.
+	JSON bool
 
 	// YAML dump style (used by DumperOptions)
 	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
@@ -122,12 +127,21 @@ func (o *Options) canonical() bool {
 	return o == nil || o.Mode != ModePreserve
 }
 
+// deepMerge reports whether nested maps are merged. Safe to call on nil receiver.
+func (o *Options) deepMerge() bool {
+	return o != nil && o.MergeStrategy == MergeDeep
+}
+
 // Marshal merges the tree into one node, or nil if there is no content.
 // If opts is nil, processing features are disabled and canonical mode is used.
 //
 // In preserve mode the node keeps the authored aliases, merge keys, and comments.
 // In canonical mode those are resolved; EncodeYAML then sorts the keys.
 func (n *Node) Marshal(opts *Options) (*yaml.Node, error) {
+	if opts != nil && opts.tagOrigins == nil {
+		opts.tagOrigins = newTagOrigins()
+	}
+
 	// Phase 1: Collect anchors from all files if cross-file anchors are enabled
 	if opts != nil && opts.EnableAnchors && opts.anchorRegistry == nil {
 		registry, err := collectAnchorsFromTree(n.root(), opts)

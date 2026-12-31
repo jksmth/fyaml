@@ -8,7 +8,8 @@ type Format string
 const (
 	// FormatYAML outputs YAML format (default).
 	FormatYAML Format = "yaml"
-	// FormatJSON outputs JSON format.
+	// FormatJSON outputs JSON format. JSON has no tags, so custom tags such as !Ref are
+	// dropped, their values are kept, and a warning is logged for each.
 	FormatJSON Format = "json"
 )
 
@@ -17,6 +18,7 @@ type Mode string
 
 const (
 	// ModeCanonical produces canonical output with sorted keys and no comments (default).
+	// Custom tags such as !Ref are kept.
 	ModeCanonical Mode = "canonical"
 	// ModePreserve preserves authored key order and comments.
 	ModePreserve Mode = "preserve"
@@ -118,7 +120,9 @@ type PackOptions struct {
 	// relative to the file containing the tag (for portability).
 	Chroot string
 
-	// Logger is an optional logger for verbose output. If nil, no logging is performed.
+	// Logger is an optional logger for warnings and verbose output. If nil, no logging
+	// is performed. fyaml writes nothing to stderr itself: to collect warnings, pass a
+	// Logger whose Warnf keeps them.
 	Logger Logger
 }
 

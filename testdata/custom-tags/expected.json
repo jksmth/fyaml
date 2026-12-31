@@ -1,0 +1,54 @@
+{
+  "Resources": {
+    "Bucket": {
+      "Properties": {
+        "BucketName": "BucketParam",
+        "Policy": "${Prefix}-policy",
+        "QuotedCount": "12",
+        "Role": {
+          "id": "7",
+          "name": "role"
+        },
+        "Tags": [
+          "HasTags",
+          "Tags",
+          "AWS::NoValue"
+        ],
+        "VersionCount": "12"
+      },
+      "Type": "AWS::S3::Bucket"
+    },
+    "Queue": {
+      "DeadLetter": {
+        "Count": 3,
+        "QueueName": "Other.Name"
+      },
+      "Extra": {
+        "Count": 4,
+        "QueueName": "Other.Name"
+      },
+      "Properties": {
+        "Count": 3,
+        "QueueName": "Other.Name"
+      },
+      "Type": "AWS::SQS::Queue"
+    }
+  },
+  "db": "$ANSIBLE_VAULT;1.1;AES256\n3635\n",
+  "features": {
+    "alerts": null,
+    "tracing": null
+  },
+  "settings": {
+    "timeout": 30
+  },
+  "steps": [
+    {
+      "fetch": 1
+    },
+    {
+      "build": 2
+    }
+  ],
+  "tagged": "value"
+}

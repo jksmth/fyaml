@@ -1,0 +1,38 @@
+Resources:
+  Bucket:
+    Properties:
+      BucketName: !Ref BucketParam
+      Policy: !Sub '${Prefix}-policy'
+      QuotedCount: !Ref "12"
+      Role: !<tag:example.com,2026:lookup>
+        id: "7"
+        name: role
+      Tags: !If
+        - HasTags
+        - !Ref Tags
+        - !Ref "AWS::NoValue"
+      VersionCount: !Ref 12
+    Type: AWS::S3::Bucket
+  Queue:
+    DeadLetter: !Sub
+      Count: 3
+      QueueName: !GetAtt Other.Name
+    Extra:
+      Count: 4
+      QueueName: !GetAtt Other.Name
+    Properties: !Sub
+      Count: 3
+      QueueName: !GetAtt Other.Name
+    Type: AWS::SQS::Queue
+db: !vault |
+  $ANSIBLE_VAULT;1.1;AES256
+  3635
+features: !!set
+  alerts: null
+  tracing: null
+settings: !defaults
+  timeout: 30
+steps: !!omap
+  - fetch: 1
+  - build: 2
+!key tagged: value

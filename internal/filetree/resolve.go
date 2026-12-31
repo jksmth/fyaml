@@ -30,9 +30,10 @@ const (
 const quotedStyles = yaml.SingleQuotedStyle | yaml.DoubleQuotedStyle | yaml.LiteralStyle | yaml.FoldedStyle
 
 // resolveNode returns a resolved copy of n. n is not modified, and no node in the
-// result is shared, so callers can merge into it and sort it in place.
-func resolveNode(n *yaml.Node) (*yaml.Node, error) {
-	r := &resolver{limits: loaderlimits.New(), expanding: map[*yaml.Node]bool{}}
+// result is shared, so callers can merge into it and sort it in place. origins is
+// updated for the copies.
+func resolveNode(n *yaml.Node, origins *tagOrigins) (*yaml.Node, error) {
+	r := &resolver{origins: origins, limits: loaderlimits.New(), expanding: map[*yaml.Node]bool{}}
 	out, err := r.resolve(n)
 	if err != nil {
 		return nil, err
@@ -44,12 +45,14 @@ func resolveNode(n *yaml.Node) (*yaml.Node, error) {
 }
 
 type resolver struct {
+	origins    *tagOrigins
 	limits     *loaderlimits.Plugin
 	expanding  map[*yaml.Node]bool // anchored nodes currently being expanded
 	aliasDepth int
 	aliased    int // nodes visited through an alias
 	visited    int
 	duplicates []*yaml.LoadError // collected so one run reports every duplicate key
+	lostTags   []*yaml.Node      // merge sources of the current mapping whose custom tag is lost
 }
 
 // entry is one key/value pair of a mapping. The key is resolved; the value is not,
@@ -67,6 +70,7 @@ func (r *resolver) resolve(n *yaml.Node) (*yaml.Node, error) {
 	}
 
 	out := &yaml.Node{Kind: n.Kind, Tag: n.Tag, Value: n.Value, Style: n.Style, Line: n.Line, Column: n.Column}
+	r.origins.copy(out, n)
 	switch n.Kind {
 	case yaml.AliasNode:
 		if err := r.enterAlias(n); err != nil {
@@ -98,10 +102,12 @@ func (r *resolver) resolve(n *yaml.Node) (*yaml.Node, error) {
 		return out, nil
 
 	case yaml.MappingNode:
+		r.lostTags = nil
 		entries, err := r.entries(n)
 		if err != nil {
 			return nil, err
 		}
+		r.origins.addMerged(out, r.lostTags)
 		index := make(map[any]int, len(entries))
 		for _, e := range entries {
 			value, err := r.resolveEntryValue(e)
@@ -144,6 +150,7 @@ func (r *resolver) entries(n *yaml.Node) ([]entry, error) {
 		key, value := n.Content[i], n.Content[i+1]
 		if isMergeKey(key) {
 			if value.Kind == yaml.SequenceNode {
+				r.noteLostTag(value)
 				sources = value.Content
 			} else {
 				sources = []*yaml.Node{value}
@@ -191,6 +198,7 @@ func (r *resolver) mergeSource(n *yaml.Node) ([]entry, error) {
 	if err := r.count(n); err != nil {
 		return nil, err
 	}
+	r.noteLostTag(n)
 	source := n
 	if n.Kind == yaml.AliasNode {
 		if err := r.enterAlias(n); err != nil {
@@ -212,6 +220,18 @@ func (r *resolver) mergeSource(n *yaml.Node) ([]entry, error) {
 		}
 	}
 	return merged, nil
+}
+
+// noteLostTag records merge source n if it has a custom tag or is an alias of a map that
+// has one.
+func (r *resolver) noteLostTag(n *yaml.Node) {
+	source := n
+	if n.Kind == yaml.AliasNode {
+		source = n.Alias
+	}
+	if customTag(source) != "" {
+		r.lostTags = append(r.lostTags, n)
+	}
 }
 
 func (r *resolver) enterAlias(n *yaml.Node) error {
@@ -284,8 +304,8 @@ func nodeError(n *yaml.Node, format string, args ...any) *yaml.LoadError {
 type binaryText string
 
 // scalarValue returns the value of a scalar: nil, bool, int, int64, uint64,
-// float64, time.Time, string, or binaryText. A scalar with a tag YAML does not
-// define is a string.
+// float64, time.Time, string, or binaryText. A scalar with any other
+// tag is a string.
 //
 // go-yaml does not export its rules for reading numbers, booleans, and dates, so
 // those scalars are loaded one at a time to read them exactly as go-yaml does.

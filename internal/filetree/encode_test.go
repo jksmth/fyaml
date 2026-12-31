@@ -30,7 +30,7 @@ func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 			assertNoError(t, yaml.Load([]byte(src), &value))
 			want, err := yaml.Dump(value, opts.DumperOptions()...)
 			assertNoError(t, err)
-			resolved, err := resolveNode(parseContent(t, src))
+			resolved, err := resolveNode(parseContent(t, src), nil)
 			assertNoError(t, err)
 			got, err := EncodeYAML(resolved, opts)
 			assertNoError(t, err)
@@ -153,16 +153,6 @@ func TestEncodeYAML_InvalidUTF8BecomesBinary(t *testing.T) {
 	}
 }
 
-func TestEncodeYAML_DropsUnknownTagsAndComments(t *testing.T) {
-	got, gotJSON := canonicalOf(t, "a: !Ref 12 # note\nb: !Sub {z: 1, y: !x true}\nc: !List [1]\n", nil)
-	if want := "a: \"12\"\nb:\n  \"y\": \"true\"\n  z: 1\nc:\n  - 1\n"; got != want {
-		t.Errorf("got:\n%s\nwant:\n%s", got, want)
-	}
-	if !strings.Contains(gotJSON, `"a": "12"`) {
-		t.Errorf("an unknown tag should make a string in JSON, got:\n%s", gotJSON)
-	}
-}
-
 func TestEncodeJSON(t *testing.T) {
 	tests := []struct {
 		name, src, want string
@@ -179,7 +169,7 @@ func TestEncodeJSON(t *testing.T) {
 				node := parseContent(t, tt.src)
 				if mode == ModeCanonical {
 					var err error
-					node, err = resolveNode(node)
+					node, err = resolveNode(node, nil)
 					assertNoError(t, err)
 				}
 				got, err := EncodeJSON(node, &Options{Mode: mode})

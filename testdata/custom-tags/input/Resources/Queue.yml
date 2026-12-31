@@ -1,0 +1,8 @@
+Type: AWS::SQS::Queue
+Properties: &props !Sub
+  QueueName: !GetAtt Other.Name
+  Count: !!int "3"
+DeadLetter: *props
+Extra:
+  <<: *props
+  Count: 4

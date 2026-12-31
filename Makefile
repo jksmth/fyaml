@@ -65,6 +65,10 @@ verify-examples: build ## verify example directories
 		printf '%s\n' "$$out" | head -n 1 | grep -qx 'groups:' && \
 		printf '%s\n' "$$out" | grep -q '^  - interval: 30s' && \
 		echo "✓ examples/alert-rules (canonical)" || (echo "✗ examples/alert-rules (canonical) failed" && exit 1)
+	@out=$$(./fyaml examples/with-custom-tags) && \
+		printf '%s\n' "$$out" | grep -q 'BucketName: !Ref BucketParam' && \
+		printf '%s\n' "$$out" | grep -q 'Value: !GetAtt Bucket.Arn' && \
+		echo "✓ examples/with-custom-tags" || (echo "✗ examples/with-custom-tags failed" && exit 1)
 	@./fyaml examples/with-at-files > /dev/null && echo "✓ examples/with-at-files" || (echo "✗ examples/with-at-files failed" && exit 1)
 	@./fyaml examples/with-includes > /dev/null && echo "✓ examples/with-includes" || (echo "✗ examples/with-includes failed" && exit 1)
 	@./fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes > /dev/null && echo "✓ examples/with-shared-includes" || (echo "✗ examples/with-shared-includes failed" && exit 1)
@@ -84,6 +88,7 @@ verify-testdata-canonical: build ## verify canonical mode testdata matches expec
 	@./fyaml testdata/includes/input --mode canonical -o testdata/includes/expected-canonical.yml --check && echo "✓ testdata/includes (canonical)" || (echo "✗ testdata/includes (canonical) failed" && exit 2)
 	@./fyaml testdata/at-directories/input --mode canonical -o testdata/at-directories/expected-canonical.yml --check && echo "✓ testdata/at-directories (canonical)" || (echo "✗ testdata/at-directories (canonical) failed" && exit 2)
 	@./fyaml testdata/binary/input --mode canonical -o testdata/binary/expected-canonical.yml --check && echo "✓ testdata/binary (canonical)" || (echo "✗ testdata/binary (canonical) failed" && exit 2)
+	@./fyaml testdata/custom-tags/input --mode canonical -o testdata/custom-tags/expected-canonical.yml --check && echo "✓ testdata/custom-tags (canonical)" || (echo "✗ testdata/custom-tags (canonical) failed" && exit 2)
 
 verify-testdata-preserve: build ## verify preserve mode testdata matches expected output
 	@echo "Verifying preserve mode testdata..."
@@ -96,6 +101,7 @@ verify-testdata-preserve: build ## verify preserve mode testdata matches expecte
 	@./fyaml testdata/includes/input --mode preserve -o testdata/includes/expected-preserve.yml --check && echo "✓ testdata/includes (preserve)" || (echo "✗ testdata/includes (preserve) failed" && exit 2)
 	@./fyaml testdata/at-directories/input --mode preserve -o testdata/at-directories/expected-preserve.yml --check && echo "✓ testdata/at-directories (preserve)" || (echo "✗ testdata/at-directories (preserve) failed" && exit 2)
 	@./fyaml testdata/binary/input --mode preserve -o testdata/binary/expected-preserve.yml --check && echo "✓ testdata/binary (preserve)" || (echo "✗ testdata/binary (preserve) failed" && exit 2)
+	@./fyaml testdata/custom-tags/input --mode preserve -o testdata/custom-tags/expected-preserve.yml --check && echo "✓ testdata/custom-tags (preserve)" || (echo "✗ testdata/custom-tags (preserve) failed" && exit 2)
 
 format: ## format Markdown, YAML, JSON, and Dockerfiles with dprint
 	@if command -v dprint >/dev/null 2>&1; then \

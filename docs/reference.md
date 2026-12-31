@@ -552,7 +552,7 @@ run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
 - Cyclic `!include` — include cycles are detected and reported as an error
 
-**Note:** With `--includes=false`, `!include`, `!include-text`, and any scalar that contains a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
+**Note:** With `--includes=false`, `!include`, `!include-text`, and any scalar that contains a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value. JSON output also warns that it dropped each `!include` and `!include-text` tag.
 
 **See also:** [Usage Guide - File Includes](usage/file-includes.md) for complete usage documentation and examples.
 
@@ -653,6 +653,7 @@ fyaml config/ -f yaml
 - `yaml` - Outputs YAML format (default)
 - `json` - Outputs JSON format with 2-space indentation
 - `!!binary` values are JSON strings of the original base64 text (whitespace removed). See [Binary Data](usage/output-format.md#binary-data)
+- Custom tags such as `!Ref` and `!!set` are kept in YAML. JSON drops them, keeps the values, and prints a warning for each. See [Custom Tags](usage/output-format.md#custom-tags)
 - Empty output behavior differs by format (see below)
 
 **Examples:**
@@ -879,6 +880,7 @@ fyaml -m preserve         # Preserve order and comments
 
 - All map keys are sorted alphabetically
 - Comments are removed from output
+- Custom tags such as `!Ref` and `!!set` are kept
 - Deterministic output
 - Ideal for tools that don't care about key ordering or comments, and when sorted keys make diffs more readable
 
@@ -894,6 +896,7 @@ fyaml -m preserve         # Preserve order and comments
 
 - **Key order**: JSON output always sorts keys alphabetically regardless of mode (Go's JSON encoder behavior)
 - **Comments**: JSON doesn't support comments, so comments are lost regardless of mode
+- **Custom tags**: JSON doesn't support tags, so they are dropped regardless of mode, with a warning for each
 - Both modes produce deterministic JSON output
 
 **Examples:**

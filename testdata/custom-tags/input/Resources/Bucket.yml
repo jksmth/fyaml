@@ -1,0 +1,8 @@
+Type: AWS::S3::Bucket
+Properties:
+  BucketName: !Ref BucketParam # A tag on a scalar
+  VersionCount: !Ref 12
+  QuotedCount: !Ref "12"
+  Policy: !Sub '${Prefix}-policy'
+  Tags: !If [HasTags, !Ref Tags, !Ref "AWS::NoValue"]
+  Role: !<tag:example.com,2026:lookup> {name: role, id: !!str 7}
