@@ -61,9 +61,9 @@ fyaml /path/to/pack
 
 **"!Defaults at a.yml:2:7 was dropped because << copies only the entries of a map"**
 
-- The input has a custom tag directly on a map that is merged with `<<`, as in `<<: !Defaults {a: 1}`
+- A map with a custom tag is merged with `<<`, either through an alias (`<<: *base`, where `base` has the tag) or directly (`<<: !Defaults {a: 1}`). The map that contains the `<<` does not get the tag
 
-**Solution:** Remove the tag, or move it to the map that contains the `<<`.
+**Solution:** If the map that contains the `<<` needs the tag, write the tag on that map too. The warning stays while the merged map has a tag.
 
 **"!hide at a.yml:2:4: this tag is reserved for a future version of fyaml"**
 

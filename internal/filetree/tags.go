@@ -34,11 +34,12 @@ func customTag(n *yaml.Node) string {
 
 // tagOrigins holds what a node cannot say itself about where custom tags came from.
 type tagOrigins struct {
-	// files has the file each custom-tagged node was written in. A node has only a line
-	// number, and by the time output is written its file has been merged with others.
+	// files has the file each custom-tagged node and each alias was written in. A node has
+	// only a line number, and by the time output is written its file has been merged with
+	// others.
 	files map[*yaml.Node]string
-	// merged has the custom-tagged maps and lists written directly after << in a map.
-	// Their entries are in the resolved map, but the tag has no place there.
+	// merged has the values of << in a map that have a custom tag or are an alias of a map
+	// with one. Their entries are in the resolved map, but the tag has no place there.
 	merged map[*yaml.Node][]*yaml.Node
 }
 
@@ -80,19 +81,18 @@ func (e *ReservedTagError) Error() string {
 	return fmt.Sprintf("%s at %s: this tag is reserved for a future version of fyaml", e.tag, e.at)
 }
 
-// recordTags notes that the custom tags in n were written in file, a path relative to
-// the pack directory. It fails if one of them is reserved.
+// recordTags notes that the custom tags and aliases in n were written in file, a path
+// relative to the pack directory. It fails if one of them is reserved.
 func recordTags(n *yaml.Node, file string, opts *Options) error {
 	if n == nil {
 		return nil
 	}
-	if tag := customTag(n); tag != "" {
-		if tag == hideTag {
-			return &ReservedTagError{tag: tag, at: nodeAt(file, n)}
-		}
-		if origins := opts.origins(); origins != nil {
-			origins.files[n] = file
-		}
+	tag := customTag(n)
+	if tag == hideTag {
+		return &ReservedTagError{tag: tag, at: nodeAt(file, n)}
+	}
+	if origins := opts.origins(); origins != nil && (tag != "" || n.Kind == yaml.AliasNode) {
+		origins.files[n] = file
 	}
 	for _, child := range n.Content {
 		if err := recordTags(child, file, opts); err != nil {
@@ -117,7 +117,8 @@ func mergeTag(dst, src *yaml.Node, opts *Options) {
 
 // warnDroppedTags logs each custom tag that is lost when a resolved tree is written: the
 // tags of merge sources, and in JSON all others too. A tag reached through several
-// aliases or includes is reported once, at the place it is written.
+// aliases or includes is reported once, at the place it is written. For a merge of an
+// alias, that is the place of the alias, because YAML keeps the tag at the anchor.
 func warnDroppedTags(n *yaml.Node, opts *Options, json bool) {
 	origins := opts.origins()
 	if origins == nil {
@@ -126,6 +127,9 @@ func warnDroppedTags(n *yaml.Node, opts *Options, json bool) {
 	seen := map[string]bool{}
 	warn := func(n *yaml.Node, reason string) {
 		tag := customTag(n)
+		if n.Kind == yaml.AliasNode {
+			tag = customTag(n.Alias)
+		}
 		if !strings.HasPrefix(tag, "!") {
 			tag = "!<" + tag + ">"
 		}

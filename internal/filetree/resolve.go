@@ -52,7 +52,7 @@ type resolver struct {
 	aliased    int // nodes visited through an alias
 	visited    int
 	duplicates []*yaml.LoadError // collected so one run reports every duplicate key
-	lostTags   []*yaml.Node      // custom-tagged merge sources of the current mapping
+	lostTags   []*yaml.Node      // merge sources of the current mapping whose custom tag is lost
 }
 
 // entry is one key/value pair of a mapping. The key is resolved; the value is not,
@@ -222,10 +222,14 @@ func (r *resolver) mergeSource(n *yaml.Node) ([]entry, error) {
 	return merged, nil
 }
 
-// noteLostTag records a custom tag written directly on a merge source. The tag of an
-// aliased source is not lost: it stays where the anchor is.
+// noteLostTag records merge source n if it has a custom tag or is an alias of a map that
+// has one.
 func (r *resolver) noteLostTag(n *yaml.Node) {
-	if customTag(n) != "" {
+	source := n
+	if n.Kind == yaml.AliasNode {
+		source = n.Alias
+	}
+	if customTag(source) != "" {
 		r.lostTags = append(r.lostTags, n)
 	}
 }

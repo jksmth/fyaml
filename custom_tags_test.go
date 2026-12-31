@@ -36,10 +36,10 @@ func TestPack_CustomTags_Golden(t *testing.T) {
 		golden   string
 		warnings int
 	}{
-		{ModeCanonical, FormatYAML, "expected-canonical.yml", 0},
+		{ModeCanonical, FormatYAML, "expected-canonical.yml", 1},
 		{ModePreserve, FormatYAML, "expected-preserve.yml", 0},
-		{ModeCanonical, FormatJSON, "expected.json", 15},
-		{ModePreserve, FormatJSON, "expected.json", 15},
+		{ModeCanonical, FormatJSON, "expected.json", 16},
+		{ModePreserve, FormatJSON, "expected.json", 16},
 	} {
 		t.Run(string(tt.mode)+"/"+string(tt.format), func(t *testing.T) {
 			want, err := os.ReadFile("testdata/custom-tags/" + tt.golden)
@@ -80,8 +80,8 @@ func TestPack_CustomTags_JSONWarnings(t *testing.T) {
 			files: map[string]string{"a.yml": "!Root\na: 1\n", "sub/b.yml": "!Item\nb: 1\n"},
 			want:  []string{"!Root at a.yml:1:1", "!Item at sub/b.yml:1:1"}},
 		{name: "a tag used through aliases and merges is reported once",
-			files: map[string]string{"a.yml": "a: &a !A {b: !B 1}\nc: *a\nd: [*a, *a]\ne: {<<: *a}\n"},
-			want:  []string{"!A at a.yml:1:4", "!B at a.yml:1:14"}},
+			files: map[string]string{"a.yml": "a: &a !A {b: !B 1}\nc: *a\nd: [*a, *a]\ne: &e {f: !E 1}\ng: {<<: *e}\n"},
+			want:  []string{"!A at a.yml:1:4", "!B at a.yml:1:14", "!E at a.yml:4:11"}},
 		{name: "a tag in an included file is reported once, in that file",
 			files: map[string]string{
 				"a.yml": "x: !include .inc/ref.yml\ny: !include .inc/ref.yml\nz: !include .inc/map.yml\n", ".inc/ref.yml": "!Ref v\n",
@@ -121,7 +121,7 @@ func TestPack_CustomTags_MergeSourceWarnings(t *testing.T) {
 	tests := []struct {
 		name  string
 		files map[string]string
-		want  []string
+		want  []string // tag and place, for each warning about a merge
 	}{
 		{"map", map[string]string{"sub/a.yml": "x:\n  <<: !T {a: 1}\n  b: 2\n"}, []string{"!T at sub/a.yml:2:7"}},
 		{"list and its items", map[string]string{"a.yml": "x: {<<: !L [!T {a: 1}, {b: 1}, !!set {c}]}\n"},
@@ -132,17 +132,32 @@ func TestPack_CustomTags_MergeSourceWarnings(t *testing.T) {
 		{"included file", map[string]string{"a.yml": "x: {<<: !include .m.yml}\ny: {<<: !include .m.yml}\n", ".m.yml": "!T\na: 1\n"},
 			[]string{"!T at .m.yml:1:1"}},
 		{"reached through aliases", map[string]string{"a.yml": "x: &x {<<: !T {a: 1}}\ny: *x\nz: {<<: *x}\n"}, []string{"!T at a.yml:1:12"}},
+		{"alias of a tagged map", map[string]string{"sub/a.yml": "base: &b !T {k: 1}\nm: {<<: *b, j: 2}\n"}, []string{"!T at sub/a.yml:2:9"}},
+		{"each use of an alias", map[string]string{"a.yml": "b: &b !T {k: 1}\nm: &m {<<: *b}\nn: {<<: [*b, {j: 1}]}\no: *m\np: {<<: *m}\n"},
+			[]string{"!T at a.yml:2:12", "!T at a.yml:3:10"}},
+		{"alias of an anchor in another file", map[string]string{"a.yml": "b: &b !T {k: 1}\n", "m.yml": "x: {<<: *b}\n"}, []string{"!T at m.yml:1:9"}},
+		{"alias in an included file", map[string]string{"a.yml": "x: !include .m.yml\ny: !include .m.yml\n", ".m.yml": "b: &b !T {k: 1}\nm: {<<: *b}\n"},
+			[]string{"!T at .m.yml:2:9"}},
+		{"alias used as a value", map[string]string{"a.yml": "b: &b !T {k: 1}\nm: *b\n"}, nil},
 		{"replaced by a later file", map[string]string{"@a.yml": "x: {<<: !T {a: 1}}\n", "@b.yml": "x: 1\n"}, nil},
 	}
 	for _, tt := range tests {
 		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
 			for _, format := range []Format{FormatYAML, FormatJSON} {
 				t.Run(fmt.Sprintf("%s/%s/%s", tt.name, mode, format), func(t *testing.T) {
-					_, warned := packWarnings(t, PackOptions{Dir: createTestDir(t, tt.files), Mode: mode, Format: format})
-					var want []string
+					const reason = " was dropped because << copies only the entries of a map"
+					_, all := packWarnings(t, PackOptions{
+						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, EnableAnchors: true,
+					})
+					var warned, want []string
+					for _, w := range all {
+						if strings.HasSuffix(w, reason) {
+							warned = append(warned, w)
+						}
+					}
 					if mode == ModeCanonical || format == FormatJSON { // preserve YAML keeps the merge and its tag
 						for _, w := range tt.want {
-							want = append(want, w+" was dropped because << copies only the entries of a map")
+							want = append(want, w+reason)
 						}
 					}
 					if got, want := strings.Join(warned, "\n"), strings.Join(want, "\n"); got != want {

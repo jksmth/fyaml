@@ -91,7 +91,7 @@ A tag is reported once even if aliases or includes repeat its value. A tag on a 
 - When two maps are merged, the result has the later map's tag. If the later map has no custom tag, the earlier one stays.
 - A tag on the top-level map of a file goes to the map that the file fills: `!Role` at the top of `roles/admin.yml` tags the value of `admin`. In an `@` file or a root-level file, that is the parent map.
 - A tag does not make a different key. `!x a` and `a` are duplicates in one map, and are merged across files. The merged key follows the same rule as merged maps.
-- A YAML merge (`<<: *base`) copies the entries of `base` with their tags, but not the tag on `base` itself. A tag written directly on the merged map, as in `<<: !Defaults {a: 1}`, has no place in the result, so canonical YAML and JSON drop it with a warning.
+- A YAML merge (`<<: *base`) copies the entries of `base` with their tags, but not a custom tag on `base` itself. Canonical YAML and JSON warn about this for each `<<`. `base` keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in `<<: !Defaults {a: 1}`.
 
 Preserve mode YAML also keeps custom tags, with two exceptions: it drops a tag on the top-level map of a file, and when maps or keys are merged it keeps only the earlier file's tag.
 
