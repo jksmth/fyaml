@@ -17,6 +17,7 @@
 package include
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -149,6 +150,13 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 		if len(loadOpts) > 0 {
 			var doc yaml.Node
 			if err := yaml.Load(b, &doc, loadOpts...); err != nil {
+				// An empty, whitespace-only, or comment-only stream has no
+				// document. Packing skips those files; as an included value
+				// the same stream is a null scalar.
+				if noDocumentsInStream(err) {
+					node = documentContent(nil)
+					return nil
+				}
 				return err
 			}
 			node = documentContent(&doc)
@@ -158,20 +166,54 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 		if err := yaml.Unmarshal(b, &f); err != nil {
 			return err
 		}
-		node = f.Content
+		// yaml.Unmarshal does not call UnmarshalYAML for a null document, so
+		// Fragment.Content stays nil for an empty stream and for explicit null.
+		node = fragmentNode(f.Content)
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
-	return node, nil
+	return fragmentNode(node), nil
+}
+
+// fragmentNode returns n, or a null scalar when the parser produced no node.
+// A null scalar with an empty value is written as null so preserve mode does
+// not emit a blank value for an included empty document.
+func fragmentNode(n *yaml.Node) *yaml.Node {
+	if n == nil {
+		n = documentContent(nil)
+	}
+	if n.Kind == yaml.ScalarNode && n.ShortTag() == "!!null" && n.Value == "" {
+		n.Value = "null"
+	}
+	return n
+}
+
+// noDocumentsInStream reports whether err is go-yaml's empty-stream error.
+func noDocumentsInStream(err error) bool {
+	const msg = "yaml: no documents in stream"
+	var loadErrors *yaml.LoadErrors
+	if errors.As(err, &loadErrors) {
+		if len(loadErrors.Errors) == 0 {
+			return false
+		}
+		for _, e := range loadErrors.Errors {
+			if e == nil || e.Message != msg {
+				return false
+			}
+		}
+		return true
+	}
+	var loadErr *yaml.LoadError
+	return errors.As(err, &loadErr) && loadErr.Message == msg
 }
 
 // documentContent returns the body of a parsed YAML document.
 // A document with no content node is a null scalar.
 func documentContent(doc *yaml.Node) *yaml.Node {
 	if doc == nil || len(doc.Content) == 0 {
-		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null"}
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null", Value: "null"}
 	}
 	return doc.Content[0]
 }
@@ -327,6 +369,7 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 		if err != nil {
 			return err
 		}
+		fragment = fragmentNode(fragment)
 
 		// Paths inside the fragment are resolved relative to the included file,
 		// not the file that included it. Process those includes before replacing
