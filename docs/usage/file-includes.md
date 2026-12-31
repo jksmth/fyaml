@@ -41,7 +41,16 @@ All includes are confined to the chroot boundary (security boundary):
 
 ## Including YAML Structures (`!include`)
 
-Use `!include` to include and merge YAML content from another file:
+Use `!include` to include YAML content from another file. The included file may be a map, a list, or a scalar. A file with no YAML document — empty, whitespace only, or comments only — becomes `null`. Packing skips those same files when they sit in the pack tree, because they contribute no mapping. An included file whose document is an explicit `null` is also `null`.
+
+```yaml
+# empty.yml is 0 bytes
+k: !include empty.yml
+# packed as:
+# k: null
+```
+
+Example with a mapping:
 
 ```
 config/
