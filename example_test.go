@@ -27,7 +27,7 @@ func ExamplePack_withOptions() {
 		Dir:             "./config",
 		Format:          fyaml.FormatJSON,
 		Mode:            fyaml.ModePreserve,
-		MergeStrategy:   fyaml.MergeDeep,
+		Merge:           fyaml.MergeDeep,
 		ConvertBooleans: true,
 		Indent:          4,
 	})

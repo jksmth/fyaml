@@ -148,6 +148,33 @@ if err != nil {
 // strategy == fyaml.MergeDeep
 ```
 
+### `ParseQuote`
+
+```go
+func ParseQuote(s string) (Quote, error)
+```
+
+Parses a quote style string and returns the corresponding Quote type.
+
+**Parameters:**
+
+- `s` - Quote string (`single`, `double`, or `legacy`). An empty string is rejected.
+
+**Returns:**
+
+- `Quote` - The parsed quote constant
+- `error` - Returns `ErrInvalidQuote` if the value is invalid. The error lists the valid values.
+
+**Example:**
+
+```go
+quote, err := fyaml.ParseQuote("single")
+if err != nil {
+    log.Fatal(err)
+}
+// quote == fyaml.QuoteSingle
+```
+
 ### `Check`
 
 ```go
@@ -246,7 +273,7 @@ type PackOptions struct {
     Dir                    string        // Required: directory to pack
     Format                 Format        // Output format (default: FormatYAML)
     Mode                   Mode          // Output mode (default: ModeCanonical)
-    MergeStrategy          MergeStrategy // Merge strategy (default: MergeShallow)
+    Merge                  MergeStrategy // Merge strategy (default: MergeShallow)
     Includes               Includes      // Process include directives (default: IncludesOn)
     EnableAnchors          bool          // Enable anchor references across files
     FollowExternalSymlinks bool          // Pack file symlinks that resolve outside the pack directory
@@ -254,7 +281,7 @@ type PackOptions struct {
     Chroot                 string        // Security boundary for includes (default: Dir)
     Indent                 int           // Indentation spaces (default: 2)
     CompactSeqIndent       *bool         // Sequence indentation style (default: non-compact/full block)
-    QuotePreference        string        // String quoting preference (default: legacy)
+    Quote                  Quote         // String quoting preference (default: QuoteLegacy)
     LineWidth              int           // YAML wrap width; 0 (default) or negative means no wrapping
     Logger                 Logger        // Optional logger (default: no-op)
 }
@@ -265,16 +292,16 @@ type PackOptions struct {
 - **Dir** (required) - The directory to pack. Must be a valid path to an existing directory.
 - **Format** - Output format. Defaults to `FormatYAML` if empty.
 - **Mode** - Output mode. Defaults to `ModeCanonical` if empty.
-- **MergeStrategy** - Merge strategy. Defaults to `MergeShallow` if empty.
+- **Merge** - Merge strategy. Defaults to `MergeShallow` if empty. The type is `MergeStrategy`.
 - **Includes** - Whether `!include`, `!include-text`, and `<<include()>>` directives are processed. Defaults to `IncludesOn` if empty. Each `<<include(path)>>` in a scalar is replaced in place, including when other text surrounds it and when one value holds several. With `IncludesOff`, those forms stay in the document and a warning is logged for each `!include` tag, `!include-text` tag, and scalar that contains one or more `<<include()>>` directives. A nil `Logger` drops the warning. Matches the `--includes` CLI flag.
 - **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. When false, an alias whose anchor is defined in another file fails with an error that names that file and `--enable-anchors`. An unknown alias that no other file defines keeps the ordinary unknown-anchor error.
 - **FollowExternalSymlinks** - If true, file symlinks whose targets resolve outside the pack directory are packed. The default (`false`) fails the pack for those links. Directory symlinks are never followed. Dangling file symlinks always fail the pack. This applies to files in the tree only; `!include`, `!include-text`, and `<<include()>>` are unchanged. Matches the `--follow-external-symlinks` CLI flag.
 - **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.
-- **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, go-yaml v4 requires 2-9; values outside that range produce an error from the library. For JSON, must be at least 1.
+- **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, fyaml rejects values outside 2-9 with `ErrInvalidIndent`. For JSON, any value of 1 or more is accepted.
 - **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = default v3-compatible full block (`-`). `true` = compact v4 style (`-`). `false` = full block. Only affects YAML output.
-- **QuotePreference** - Controls string quoting in YAML output. `""` = default legacy (v3-compatible mixed quoting). `"single"` = single quotes. `"double"` = double quotes. `"legacy"` = mixed quoting. Only affects YAML output.
-- **LineWidth** - Preferred column width for wrapping long plain scalars in YAML output. `0` (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as `WithLineWidth`. JSON output ignores this field, the same way `QuotePreference` and `CompactSeqIndent` only affect YAML. Matches the `--line-width` CLI flag, which also defaults to `0`.
+- **Quote** - Controls string quoting in YAML output. Empty means `QuoteLegacy`. `QuoteSingle` prefers single quotes. `QuoteDouble` prefers double quotes. `QuoteLegacy` uses mixed quoting. Unknown values return `ErrInvalidQuote`. Only affects YAML output.
+- **LineWidth** - Preferred column width for wrapping long plain scalars in YAML output. `0` (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as `WithLineWidth`. JSON output ignores this field, the same way `Quote` and `CompactSeqIndent` only affect YAML. Matches the `--line-width` CLI flag, which also defaults to `0`.
 - **Logger** - Optional logger for verbose output. If nil, no logging is performed.
 
 **Example:**
@@ -284,7 +311,7 @@ opts := fyaml.PackOptions{
     Dir:             "./config",
     Format:          fyaml.FormatJSON,
     Mode:            fyaml.ModePreserve,
-    MergeStrategy:   fyaml.MergeDeep,
+    Merge:           fyaml.MergeDeep,
     EnableAnchors:   true,
     ConvertBooleans: true,
     Chroot:          ".", // Allow includes from project root
@@ -355,7 +382,30 @@ type MergeStrategy string
 ```go
 opts := fyaml.PackOptions{
     Dir:           "./config",
-    MergeStrategy: fyaml.MergeDeep,
+    Merge: fyaml.MergeDeep,
+}
+```
+
+### `Quote`
+
+Controls string quoting in YAML output.
+
+```go
+type Quote string
+```
+
+**Constants:**
+
+- `QuoteLegacy` - Mixed quoting (default)
+- `QuoteSingle` - Prefer single quotes
+- `QuoteDouble` - Prefer double quotes
+
+**Example:**
+
+```go
+opts := fyaml.PackOptions{
+    Dir:   "./config",
+    Quote: fyaml.QuoteSingle,
 }
 ```
 
@@ -470,6 +520,7 @@ var (
     ErrInvalidMode          = errors.New("invalid mode")
     ErrInvalidMergeStrategy = errors.New("invalid merge strategy")
     ErrInvalidIncludes      = errors.New("invalid includes setting")
+    ErrInvalidQuote         = errors.New("invalid quote")
     ErrInvalidIndent        = errors.New("invalid indent")
     ErrCheckMismatch        = errors.New("output mismatch")
 )
@@ -490,6 +541,8 @@ if err != nil {
         // Handle invalid merge strategy
     } else if errors.Is(err, fyaml.ErrInvalidIncludes) {
         // Handle invalid includes setting
+    } else if errors.Is(err, fyaml.ErrInvalidQuote) {
+        // Handle invalid quote
     } else if errors.Is(err, fyaml.ErrInvalidIndent) {
         // Handle invalid indent
     } else {
@@ -512,7 +565,8 @@ if err != nil {
 - **ErrInvalidMode** - Returned when `Mode` is not `ModeCanonical` or `ModePreserve`
 - **ErrInvalidMergeStrategy** - Returned when `MergeStrategy` is not `MergeShallow` or `MergeDeep`
 - **ErrInvalidIncludes** - Returned when `Includes` is not `IncludesOn` or `IncludesOff`
-- **ErrInvalidIndent** - Returned when `Indent` is less than 1
+- **ErrInvalidQuote** - Returned when `Quote` is not `QuoteSingle`, `QuoteDouble`, or `QuoteLegacy`
+- **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
 
 ## Examples
@@ -536,7 +590,7 @@ result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
     Dir:             "./config",
     Format:          fyaml.FormatJSON,
     Mode:            fyaml.ModePreserve,
-    MergeStrategy:   fyaml.MergeDeep,
+    Merge:           fyaml.MergeDeep,
     EnableAnchors:   true,
     ConvertBooleans: true,
     Indent:          4,
@@ -697,7 +751,8 @@ When options are not specified, `Pack()` applies sensible defaults:
 
 - **Format** - `FormatYAML`
 - **Mode** - `ModeCanonical`
-- **MergeStrategy** - `MergeShallow`
+- **Merge** - `MergeShallow`
+- **Quote** - `QuoteLegacy`
 - **Includes** - `IncludesOn`
 - **Indent** - `2`
 - **LineWidth** - `0` (no wrapping; a negative value also disables wrapping)
@@ -712,7 +767,7 @@ opts2 := fyaml.PackOptions{
     Dir:           "./config",
     Format:        fyaml.FormatYAML,
     Mode:          fyaml.ModeCanonical,
-    MergeStrategy: fyaml.MergeShallow,
+    Merge: fyaml.MergeShallow,
     Includes:      fyaml.IncludesOn,
     Indent:        2,
 }

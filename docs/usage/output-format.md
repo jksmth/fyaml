@@ -8,7 +8,7 @@ Default output is YAML:
 fyaml
 ```
 
-YAML output uses standard YAML formatting with 2-space indentation by default. You can customize the indent using the `--indent` flag:
+YAML output uses standard YAML formatting with 2-space indentation by default. You can customize the indent using the `--indent` flag. YAML indent must be 2-9.
 
 ```bash
 # Use 4-space indent
@@ -37,7 +37,7 @@ Output JSON using the `--format` flag:
 fyaml --format json
 ```
 
-JSON output is formatted with 2-space indentation by default. You can customize the indent using the `--indent` flag:
+JSON output is formatted with 2-space indentation by default. You can customize the indent using the `--indent` flag. JSON indent must be 1 or more.
 
 ```bash
 # Use 4-space indent for JSON

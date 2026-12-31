@@ -13,7 +13,7 @@ func TestRootCmd_FollowExternalSymlinks(t *testing.T) {
 		t.Skip("symlinks require privileges on Windows")
 	}
 
-	flag := rootCmd.PersistentFlags().Lookup("follow-external-symlinks")
+	flag := rootCmd.Flags().Lookup("follow-external-symlinks")
 	if flag == nil {
 		t.Fatal("follow-external-symlinks flag should exist")
 	}
@@ -39,7 +39,7 @@ func TestRootCmd_FollowExternalSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := runPack(t, dir, filepath.Join(t.TempDir(), "out.yml"), false)
+	err := runPackWithFollow(t, dir, filepath.Join(t.TempDir(), "out.yml"), false)
 	if err == nil {
 		t.Fatal("expected outside symlink to fail")
 	}
@@ -51,7 +51,7 @@ func TestRootCmd_FollowExternalSymlinks(t *testing.T) {
 	}
 
 	out := filepath.Join(t.TempDir(), "out.yml")
-	if err := runPack(t, dir, out, true); err != nil {
+	if err := runPackWithFollow(t, dir, out, true); err != nil {
 		t.Fatalf("pack with --follow-external-symlinks: %v", err)
 	}
 	body, err := os.ReadFile(out)
@@ -63,7 +63,7 @@ func TestRootCmd_FollowExternalSymlinks(t *testing.T) {
 		t.Fatalf("output:\n%s", text)
 	}
 
-	err = runPack(t, goneDir, filepath.Join(t.TempDir(), "gone-out.yml"), false)
+	err = runPackWithFollow(t, goneDir, filepath.Join(t.TempDir(), "gone-out.yml"), false)
 	if err == nil {
 		t.Fatal("expected dangling symlink to fail")
 	}
@@ -73,8 +73,8 @@ func TestRootCmd_FollowExternalSymlinks(t *testing.T) {
 	}
 }
 
-// runPack invokes the root command with the pack globals set, then restores them.
-func runPack(t *testing.T, packDir, outputPath string, follow bool) error {
+// runPackWithFollow invokes the root command with the pack globals set, then restores them.
+func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) error {
 	t.Helper()
 	origDir, origOutput := dir, output
 	origFormat, origMode := format, mode
@@ -99,7 +99,7 @@ func runPack(t *testing.T, packDir, outputPath string, follow bool) error {
 	mode = "canonical"
 	mergeStrategy = "shallow"
 	indent = 2
-	quote = ""
+	quote = "legacy"
 	check = false
 	includes = true
 	enableIncludes = true

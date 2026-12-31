@@ -21,7 +21,9 @@ func TestRootCmd_PersistentPreRun_VerboseFlag(t *testing.T) {
 
 	// Test with verbose enabled
 	verbose = true
-	rootCmd.PersistentPreRun(rootCmd, nil)
+	if err := rootCmd.PersistentPreRunE(rootCmd, nil); err != nil {
+		t.Fatalf("PersistentPreRunE: %v", err)
+	}
 	if log == nil {
 		t.Error("PersistentPreRun should initialize logger")
 	}
@@ -35,7 +37,9 @@ func TestRootCmd_PersistentPreRun_VerboseFlag(t *testing.T) {
 
 	// Test with verbose disabled
 	verbose = false
-	rootCmd.PersistentPreRun(rootCmd, nil)
+	if err := rootCmd.PersistentPreRunE(rootCmd, nil); err != nil {
+		t.Fatalf("PersistentPreRunE: %v", err)
+	}
 	if log == nil {
 		t.Error("PersistentPreRun should initialize logger")
 	}
@@ -72,20 +76,23 @@ func TestRootCmd_VerboseFlag_Global(t *testing.T) {
 }
 
 func TestRootCmd_PackFlags(t *testing.T) {
-	// Test that all pack flags exist as persistent flags on rootCmd
-	// Note: Cobra handles inheritance of persistent flags to subcommands automatically.
-	// We verify the flags exist on rootCmd, and functional tests verify they work on packCmd.
-	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "indent", "line-width", "chroot"}
+	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "indent", "line-width", "chroot", "merge", "mode", "quote", "compact-sequences"}
 	for _, flagName := range flags {
-		// Check flag exists on rootCmd as persistent flag
-		flag := rootCmd.PersistentFlags().Lookup(flagName)
-		if flag == nil {
-			t.Errorf("persistent flag %q should exist on rootCmd", flagName)
+		if flag := rootCmd.Flags().Lookup(flagName); flag == nil {
+			t.Errorf("flag %q should exist on rootCmd", flagName)
 		}
-		// Verify packCmd is a child of rootCmd (so it will inherit persistent flags)
-		if packCmd.Parent() != rootCmd {
-			t.Errorf("packCmd should be a child of rootCmd to inherit persistent flags")
+		if flag := packCmd.Flags().Lookup(flagName); flag == nil {
+			t.Errorf("flag %q should exist on packCmd", flagName)
 		}
+		if flag := rootCmd.PersistentFlags().Lookup(flagName); flag != nil {
+			t.Errorf("pack flag %q should not be persistent", flagName)
+		}
+		if flag := versionCmd.Flags().Lookup(flagName); flag != nil {
+			t.Errorf("pack flag %q should not exist on versionCmd", flagName)
+		}
+	}
+	if packCmd.Parent() != rootCmd {
+		t.Error("packCmd should be a child of rootCmd")
 	}
 }
 
@@ -120,6 +127,7 @@ func TestRootCmd_InvalidFormat(t *testing.T) {
 	// Set invalid format
 	format = "xml"
 	dir = t.TempDir()
+	quote = "legacy"
 
 	err := rootCmd.RunE(rootCmd, nil)
 	if err == nil {
@@ -128,8 +136,8 @@ func TestRootCmd_InvalidFormat(t *testing.T) {
 	if !errors.Is(err, fyaml.ErrInvalidFormat) {
 		t.Errorf("expected ErrInvalidFormat, got: %v", err)
 	}
-	if !strings.Contains(err.Error(), "xml") {
-		t.Errorf("error should mention invalid value 'xml', got: %v", err)
+	if !strings.Contains(err.Error(), `"xml"`) {
+		t.Errorf("error should quote invalid value \"xml\", got: %v", err)
 	}
 }
 
@@ -148,6 +156,7 @@ func TestRootCmd_InvalidMode(t *testing.T) {
 	format = "yaml"
 	mode = "invalid"
 	dir = t.TempDir()
+	quote = "legacy"
 
 	err := rootCmd.RunE(rootCmd, nil)
 	if err == nil {
@@ -156,8 +165,8 @@ func TestRootCmd_InvalidMode(t *testing.T) {
 	if !errors.Is(err, fyaml.ErrInvalidMode) {
 		t.Errorf("expected ErrInvalidMode, got: %v", err)
 	}
-	if !strings.Contains(err.Error(), "invalid") {
-		t.Errorf("error should mention invalid value, got: %v", err)
+	if !strings.Contains(err.Error(), `"invalid"`) {
+		t.Errorf("error should quote the invalid value, got: %v", err)
 	}
 }
 
@@ -179,6 +188,7 @@ func TestRootCmd_InvalidMergeStrategy(t *testing.T) {
 	mode = "canonical"
 	mergeStrategy = "invalid"
 	dir = t.TempDir()
+	quote = "legacy"
 
 	err := rootCmd.RunE(rootCmd, nil)
 	if err == nil {
@@ -186,6 +196,9 @@ func TestRootCmd_InvalidMergeStrategy(t *testing.T) {
 	}
 	if !errors.Is(err, fyaml.ErrInvalidMergeStrategy) {
 		t.Errorf("expected ErrInvalidMergeStrategy, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), `"invalid"`) {
+		t.Errorf("error should quote the invalid value, got: %v", err)
 	}
 }
 
@@ -221,6 +234,7 @@ func TestRootCmd_InvalidIndent(t *testing.T) {
 			mergeStrategy = "shallow"
 			indent = tt.indentValue
 			dir = t.TempDir()
+			quote = "legacy"
 
 			err := rootCmd.RunE(rootCmd, nil)
 			if err == nil {
@@ -229,8 +243,8 @@ func TestRootCmd_InvalidIndent(t *testing.T) {
 			if !strings.Contains(err.Error(), "invalid indent") {
 				t.Errorf("error should mention 'invalid indent', got: %v", err)
 			}
-			if !strings.Contains(err.Error(), "must be at least 1") {
-				t.Errorf("error should mention 'must be at least 1', got: %v", err)
+			if !strings.Contains(err.Error(), "2-9") {
+				t.Errorf("error should mention '2-9', got: %v", err)
 			}
 		})
 	}
@@ -276,12 +290,12 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 		if origIncludes {
 			enabled = "true"
 		}
-		_ = rootCmd.PersistentFlags().Set("includes", enabled)
+		_ = rootCmd.Flags().Set("includes", enabled)
 		alias := "false"
 		if origEnableIncludes {
 			alias = "true"
 		}
-		_ = rootCmd.PersistentFlags().Set("enable-includes", alias)
+		_ = rootCmd.Flags().Set("enable-includes", alias)
 		clearIncludesFlagChanged()
 	})
 
@@ -302,7 +316,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	mergeStrategy = "shallow"
 	chroot = ""
 	compactSequences = false
-	quote = ""
+	quote = "legacy"
 	rootCmd.SilenceUsage = true
 	rootCmd.SilenceErrors = true
 	rootCmd.SetArgs([]string{tmpDir})
@@ -349,6 +363,7 @@ func TestRootCmd_ValidFlags(t *testing.T) {
 					mergeStrategy = s
 					indent = 2
 					dir = t.TempDir()
+					quote = "legacy"
 					clearIncludesFlagChanged()
 
 					err := rootCmd.RunE(rootCmd, nil)

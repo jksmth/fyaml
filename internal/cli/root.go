@@ -20,7 +20,7 @@ var (
 	// Global logger, initialized in PersistentPreRun
 	log logger.Logger
 
-	// Pack flags (shared between root and pack subcommand)
+	// Pack flags (registered on the root pack command and the pack subcommand)
 	dir                    string
 	output                 string
 	check                  bool
@@ -59,170 +59,172 @@ Examples:
   fyaml --check --output - < expected.yml  # Same as above (explicit)
   fyaml config/                     # Pack specific directory
   fyaml --dir pack                  # Pack directory named "pack" (avoids subcommand conflict)`,
-	Args: cobra.MaximumNArgs(1),
-	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+	Args: packArgs,
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		cmd.SilenceUsage = true
 		// Initialize logger based on global verbose flag
 		// Always writes to stderr to avoid interfering with stdout
 		log = logger.New(os.Stderr, verbose)
+		if err := applyBoolNegations(cmd); err != nil {
+			return markUsage(cmd, err)
+		}
+		return nil
 	},
-	RunE: func(cmd *cobra.Command, args []string) error {
-		// Check for --version flag first
-		if showVersion, _ := cmd.Flags().GetBool("version"); showVersion {
-			fmt.Println(version.Full())
-			return nil
-		}
+	RunE: runPack,
+}
 
-		// Validate flags early for better error messages
-		parsedFormat, err := fyaml.ParseFormat(format)
-		if err != nil {
-			return err
-		}
+func runPack(cmd *cobra.Command, args []string) error {
+	// Check for --version flag first
+	if showVersion, _ := cmd.Flags().GetBool("version"); showVersion {
+		fmt.Println(version.Full())
+		return nil
+	}
 
-		parsedMode, err := fyaml.ParseMode(mode)
-		if err != nil {
-			return err
-		}
+	if err := checkPathFlags(cmd); err != nil {
+		return markUsage(cmd, err)
+	}
 
-		parsedMergeStrategy, err := fyaml.ParseMergeStrategy(mergeStrategy)
-		if err != nil {
-			return err
-		}
+	// Validate flags early for better error messages
+	parsedFormat, err := fyaml.ParseFormat(format)
+	if err != nil {
+		return markUsage(cmd, err)
+	}
 
-		parsedQuote, err := fyaml.ParseQuotePreference(quote)
-		if err != nil {
-			return err
-		}
+	parsedMode, err := fyaml.ParseMode(mode)
+	if err != nil {
+		return markUsage(cmd, err)
+	}
 
+	parsedMerge, err := fyaml.ParseMergeStrategy(mergeStrategy)
+	if err != nil {
+		return markUsage(cmd, err)
+	}
+
+	parsedQuote, err := fyaml.ParseQuote(quote)
+	if err != nil {
+		return markUsage(cmd, err)
+	}
+
+	if parsedFormat == fyaml.FormatJSON {
 		if indent < 1 {
-			return fmt.Errorf("invalid indent: %d (must be at least 1)", indent)
+			return markUsage(cmd, usageErrorf("invalid indent: %d (must be at least 1)", indent))
 		}
+	} else if indent < 2 || indent > 9 {
+		return markUsage(cmd, usageErrorf("invalid indent: %d (must be 2-9 for YAML)", indent))
+	}
 
-		// Determine directory: --dir flag takes precedence, then positional arg, then default
-		targetDir := dir
-		if targetDir == "" {
-			if len(args) > 0 {
-				targetDir = args[0]
-			} else {
-				targetDir = "."
-			}
+	// Determine directory: --dir flag takes precedence, then positional arg, then default
+	targetDir := dir
+	if targetDir == "" {
+		if len(args) > 0 {
+			targetDir = args[0]
+		} else {
+			targetDir = "."
 		}
+	}
 
-		parsedIncludes, err := resolveIncludes(cmd)
-		if err != nil {
+	parsedIncludes, err := resolveIncludes(cmd)
+	if err != nil {
+		return markUsage(cmd, err)
+	}
+
+	// Build PackOptions from flags
+	opts := fyaml.PackOptions{
+		Dir:                    targetDir,
+		Format:                 parsedFormat,
+		Mode:                   parsedMode,
+		Merge:                  parsedMerge,
+		Includes:               parsedIncludes,
+		ConvertBooleans:        convertBooleans,
+		EnableAnchors:          enableAnchors,
+		FollowExternalSymlinks: followExternalSymlinks,
+		Indent:                 indent,
+		LineWidth:              lineWidth,
+		Quote:                  parsedQuote,
+		Chroot:                 chroot,
+		Logger:                 log,
+	}
+	// Set compact sequences if flag is set (v4 style is opt-in)
+	if compactSequences {
+		t := true
+		opts.CompactSeqIndent = &t
+	}
+
+	// Call the public API
+	result, err := fyaml.Pack(context.Background(), opts)
+	if err != nil {
+		return fmt.Errorf("pack error: %w", err)
+	}
+
+	if check {
+		err := handleCheck(output, result, format)
+		// For check mismatches, suppress usage/help output and error message
+		if errors.Is(err, fyaml.ErrCheckMismatch) {
+			cmd.SilenceUsage = true
+			cmd.SilenceErrors = true
+			// Print a clean message to stderr
+			fmt.Fprintf(os.Stderr, "fyaml check: output is not up to date\n")
 			return err
 		}
+		return err
+	}
 
-		// Build PackOptions from flags
-		opts := fyaml.PackOptions{
-			Dir:                    targetDir,
-			Format:                 parsedFormat,
-			Mode:                   parsedMode,
-			MergeStrategy:          parsedMergeStrategy,
-			Includes:               parsedIncludes,
-			ConvertBooleans:        convertBooleans,
-			EnableAnchors:          enableAnchors,
-			FollowExternalSymlinks: followExternalSymlinks,
-			Indent:                 indent,
-			LineWidth:              lineWidth,
-			QuotePreference:        parsedQuote,
-			Chroot:                 chroot,
-			Logger:                 log,
-		}
-		// Set compact sequences if flag is set (v4 style is opt-in)
-		if compactSequences {
-			t := true
-			opts.CompactSeqIndent = &t
-		}
-
-		// Call the public API
-		result, err := fyaml.Pack(context.Background(), opts)
-		if err != nil {
-			return fmt.Errorf("pack error: %w", err)
-		}
-
-		if check {
-			err := handleCheck(output, result, format)
-			// For check mismatches, suppress usage/help output and error message
-			if errors.Is(err, fyaml.ErrCheckMismatch) {
-				cmd.SilenceUsage = true
-				cmd.SilenceErrors = true
-				// Print a clean message to stderr
-				fmt.Fprintf(os.Stderr, "fyaml check: output is not up to date\n")
-				return err
-			}
-			return err
-		}
-
-		return writeOutput(output, result)
-	},
+	return writeOutput(output, result)
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() error {
-	return rootCmd.Execute()
+	cmd, err := rootCmd.ExecuteC()
+	if err != nil && isUsageError(err) && cmd.SilenceUsage {
+		fmt.Fprint(os.Stderr, cmd.UsageString())
+	}
+	rootCmd.SilenceUsage = true
+	packCmd.SilenceUsage = true
+	versionCmd.SilenceUsage = true
+	return err
 }
 
 func init() {
+	rootCmd.SilenceUsage = true
+	packCmd.SilenceUsage = true
+	versionCmd.SilenceUsage = true
+
+	flagError := func(cmd *cobra.Command, err error) error {
+		return markUsage(cmd, err)
+	}
+	rootCmd.SetFlagErrorFunc(flagError)
+	packCmd.SetFlagErrorFunc(flagError)
+	versionCmd.SetFlagErrorFunc(flagError)
+
 	// Global flags (persistent = available to all subcommands)
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false,
 		"Show debug output (applies to all commands)")
+	registerBoolNegations(rootCmd.PersistentFlags())
 
-	// Pack flags (persistent = available to root and pack subcommand)
-	rootCmd.PersistentFlags().StringVar(&dir, "dir", "",
-		"Explicitly specify directory to pack (avoids subcommand conflicts)")
-	rootCmd.PersistentFlags().StringVarP(&output, "output", "o", "",
-		"Write output to file, or '-' for stdin when used with --check (default: stdout)")
-	rootCmd.PersistentFlags().BoolVarP(&check, "check", "c", false,
-		"Compare generated output to --output file or stdin (if --output omitted or set to '-'), exit non-zero if different")
-	rootCmd.PersistentFlags().StringVarP(&format, "format", "f", "yaml",
-		"Output format: yaml or json (default: yaml)")
-	rootCmd.PersistentFlags().BoolVar(&includes, "includes", true,
-		"Process !include, !include-text, and <<include(file)>> (--includes=false leaves them unresolved)")
-	rootCmd.PersistentFlags().BoolVar(&enableIncludes, "enable-includes", true,
-		"Alias for --includes")
-	rootCmd.PersistentFlags().BoolVar(&convertBooleans, "convert-booleans", false,
-		"Convert unquoted YAML 1.1 boolean values (on/off, yes/no) to true/false")
-	rootCmd.PersistentFlags().BoolVar(&enableAnchors, "enable-anchors", false,
-		"Enable anchor references across different files")
-	rootCmd.PersistentFlags().BoolVar(&followExternalSymlinks, "follow-external-symlinks", false,
-		"Pack file symlinks that resolve outside the pack directory (tree files only; does not affect !include)")
-	rootCmd.PersistentFlags().IntVar(&indent, "indent", 2,
-		"Number of spaces for indentation (YAML 2-9, JSON 1+)")
-	rootCmd.PersistentFlags().IntVar(&lineWidth, "line-width", 0,
-		"Wrap long plain YAML scalars at N columns. 0 (default) or a negative value disables wrapping")
-	rootCmd.PersistentFlags().StringVarP(&mode, "mode", "m", "canonical",
-		"Output mode: 'canonical' (sorted keys, no comments) or 'preserve' (authored order and comments)")
-	rootCmd.PersistentFlags().StringVar(&mergeStrategy, "merge", "shallow",
-		"Merge strategy: 'shallow' (last wins) or 'deep' (recursive)")
-	rootCmd.PersistentFlags().StringVar(&chroot, "chroot", "",
-		"Security/confinement boundary for includes (default: same as DIR)")
-	rootCmd.PersistentFlags().BoolVar(&compactSequences, "compact-sequences", false,
-		"Use compact sequence style (- ) instead of full block (  - ). Default: false (full block, v3 compatible)")
-	rootCmd.PersistentFlags().StringVar(&quote, "quote", "",
-		"String quoting style: single ('x'), double (\"x\"), or legacy (mixed, v3 compatible). Default: legacy")
+	registerPackFlags(rootCmd)
+	registerPackFlags(packCmd)
 
 	// Version flag
 	rootCmd.Flags().BoolP("version", "V", false,
 		"Print version information and exit")
+	registerBoolNegations(rootCmd.Flags())
+
+	setBoolNegationHelp(rootCmd)
+	setBoolNegationHelp(packCmd)
+	setBoolNegationHelp(versionCmd)
 
 	rootCmd.AddCommand(packCmd)
 	rootCmd.AddCommand(versionCmd)
 }
 
 // resolveIncludes maps --includes and its --enable-includes alias onto the
-// library Includes option. --includes=false and --enable-includes=false both
-// select IncludesOff. Setting the two flags to different values is an error.
+// library Includes option. --includes=false, --no-includes, and the matching
+// alias forms select IncludesOff. Alias conflicts are rejected earlier.
 func resolveIncludes(cmd *cobra.Command) (fyaml.Includes, error) {
-	flags := cmd.PersistentFlags()
-	if flags.Lookup("includes") == nil {
-		flags = cmd.Flags()
-	}
-	includesSet := flags.Changed("includes")
-	aliasSet := flags.Changed("enable-includes")
-	if includesSet && aliasSet && includes != enableIncludes {
-		return "", fmt.Errorf("--includes and --enable-includes are set to different values")
-	}
+	flags := cmd.Flags()
+	includesSet := flags.Changed("includes") || flags.Changed("no-includes")
+	aliasSet := flags.Changed("enable-includes") || flags.Changed("no-enable-includes")
 	on := true
 	switch {
 	case includesSet:

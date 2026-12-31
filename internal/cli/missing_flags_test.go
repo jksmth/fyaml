@@ -11,7 +11,7 @@ import (
 )
 
 func TestIncludesHelpMentionsAllForms(t *testing.T) {
-	flag := rootCmd.PersistentFlags().Lookup("includes")
+	flag := rootCmd.Flags().Lookup("includes")
 	if flag == nil {
 		t.Fatal("includes flag is missing")
 	}
@@ -19,7 +19,7 @@ func TestIncludesHelpMentionsAllForms(t *testing.T) {
 		t.Errorf("includes default = %q, want true", flag.DefValue)
 	}
 	usage := flag.Usage
-	for _, want := range []string{"!include", "!include-text", "<<include(file)>>", "--includes=false"} {
+	for _, want := range []string{"!include", "!include-text", "<<include(file)>>"} {
 		if !strings.Contains(usage, want) {
 			t.Errorf("includes help %q missing %s", usage, want)
 		}
@@ -30,7 +30,7 @@ func TestIncludesHelpMentionsAllForms(t *testing.T) {
 		}
 	}
 
-	alias := rootCmd.PersistentFlags().Lookup("enable-includes")
+	alias := rootCmd.Flags().Lookup("enable-includes")
 	if alias == nil {
 		t.Fatal("enable-includes alias is missing")
 	}
@@ -335,9 +335,7 @@ func execRoot(t *testing.T, args []string) (stdout, stderr string, err error) {
 func resetPackFlags(t *testing.T) {
 	t.Helper()
 	set := func(name, value string) {
-		if flagErr := rootCmd.PersistentFlags().Set(name, value); flagErr != nil {
-			t.Fatalf("set %s: %v", name, flagErr)
-		}
+		setCLIFlag(t, name, value)
 	}
 	set("dir", "")
 	set("output", "")
@@ -353,22 +351,69 @@ func resetPackFlags(t *testing.T) {
 	set("chroot", "")
 	set("indent", "2")
 	set("line-width", "0")
-	set("quote", "")
+	set("quote", "legacy")
 	set("compact-sequences", "false")
 	set("follow-external-symlinks", "false")
+	set("no-includes", "false")
+	set("no-enable-includes", "false")
+	set("no-check", "false")
+	set("no-convert-booleans", "false")
+	set("no-enable-anchors", "false")
+	set("no-follow-external-symlinks", "false")
+	set("no-compact-sequences", "false")
+	set("no-verbose", "false")
 	// --version is a local flag. A version test leaves it set, and a later
 	// pack would print the version and exit 0.
 	if flagErr := rootCmd.Flags().Set("version", "false"); flagErr != nil {
 		t.Fatalf("set version: %v", flagErr)
 	}
+	if flag := rootCmd.Flags().Lookup("no-version"); flag != nil {
+		if flagErr := rootCmd.Flags().Set("no-version", "false"); flagErr != nil {
+			t.Fatalf("set no-version: %v", flagErr)
+		}
+	}
 	clearIncludesFlagChanged()
 }
 
+func setCLIFlag(t *testing.T, name, value string) {
+	t.Helper()
+	_ = rootCmd.PersistentFlags().Set(name, value)
+	_ = rootCmd.Flags().Set(name, value)
+	_ = packCmd.Flags().Set(name, value)
+	_ = versionCmd.Flags().Set(name, value)
+}
+
 func clearIncludesFlagChanged() {
-	for _, name := range []string{"includes", "enable-includes"} {
-		if flag := rootCmd.PersistentFlags().Lookup(name); flag != nil {
-			flag.Changed = false
-		}
+	for _, name := range []string{
+		"includes", "enable-includes", "no-includes", "no-enable-includes",
+		"check", "convert-booleans", "enable-anchors", "follow-external-symlinks",
+		"compact-sequences", "verbose", "no-check", "no-convert-booleans",
+		"no-enable-anchors", "no-follow-external-symlinks", "no-compact-sequences",
+		"no-verbose", "dir", "output", "format", "mode", "merge", "chroot",
+		"indent", "line-width", "quote", "version", "no-version",
+	} {
+		clearFlagChanged(name)
+	}
+}
+
+func clearFlagChanged(name string) {
+	if flag := rootCmd.PersistentFlags().Lookup(name); flag != nil {
+		flag.Changed = false
+	}
+	if flag := rootCmd.Flags().Lookup(name); flag != nil {
+		flag.Changed = false
+	}
+	if flag := packCmd.Flags().Lookup(name); flag != nil {
+		flag.Changed = false
+	}
+	if flag := packCmd.PersistentFlags().Lookup(name); flag != nil {
+		flag.Changed = false
+	}
+	if flag := versionCmd.Flags().Lookup(name); flag != nil {
+		flag.Changed = false
+	}
+	if flag := versionCmd.PersistentFlags().Lookup(name); flag != nil {
+		flag.Changed = false
 	}
 }
 
@@ -415,9 +460,7 @@ func restorePackFlags(t *testing.T) {
 		rootCmd.SilenceErrors = origSilenceErrors
 		rootCmd.SetArgs(nil)
 		set := func(name, value string) {
-			if flagErr := rootCmd.PersistentFlags().Set(name, value); flagErr != nil {
-				t.Errorf("restore %s: %v", name, flagErr)
-			}
+			setCLIFlag(t, name, value)
 		}
 		onOff := func(v bool) string {
 			if v {
