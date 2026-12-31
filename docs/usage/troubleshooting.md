@@ -45,13 +45,13 @@ fyaml /path/to/pack
 
 **Solution:** Re-run with `--enable-anchors`, or define the anchor in the same document. An anchor that no file defines still reports the ordinary `unknown anchor 'd' referenced` error.
 
-**"!include at m.yml:1:4 requires --enable-includes to process it"**
+**"!include at m.yml:1:4 requires --includes to process it"**
 
-- A file contains `!include`, `!include-text`, or a `<<include(file)>>` directive, and includes were turned off with `--enable-includes=false`
+- A file contains `!include`, `!include-text`, or a `<<include(file)>>` directive, and includes were turned off with `--includes=false`
 - The pack still succeeds and the include text stays in the output
 - The same warning is written for `!include-text` and for a scalar that contains `<<include()>>`, including when the directive is only part of the value
 
-**Solution:** Re-run without `--enable-includes=false` to expand the include. Includes are on by default.
+**Solution:** Re-run without `--includes=false` to expand the include. Includes are on by default.
 
 **"expected a map, got a `<type>` which is not supported at this time for \"<filepath>\"**
 

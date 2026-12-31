@@ -8,7 +8,7 @@ import (
 )
 
 // warnDisabledIncludes logs include syntax that is left untouched because
-// includes are disabled (--enable-includes=false). Nodes are not modified, so
+// includes are disabled (--includes=false). Nodes are not modified, so
 // the packed bytes stay the same and the command still exits 0.
 //
 // A warning is one occurrence: an !include or !include-text tag, or a scalar
@@ -20,10 +20,10 @@ func warnDisabledIncludes(n *yaml.Node, file string, opts *Options) {
 	}
 	switch n.Tag {
 	case "!include", "!include-text":
-		opts.log().Warnf("%s at %s requires --enable-includes to process it", n.Tag, includeAt(file, n))
+		opts.log().Warnf("%s at %s requires --includes to process it", n.Tag, includeAt(file, n))
 	default:
 		if n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value) {
-			opts.log().Warnf("<<include()>> at %s requires --enable-includes to process it", includeAt(file, n))
+			opts.log().Warnf("<<include()>> at %s requires --includes to process it", includeAt(file, n))
 		}
 	}
 	for _, child := range n.Content {

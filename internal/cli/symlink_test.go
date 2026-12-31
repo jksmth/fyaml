@@ -80,7 +80,7 @@ func runPack(t *testing.T, packDir, outputPath string, follow bool) error {
 	origFormat, origMode := format, mode
 	origMerge, origIndent := mergeStrategy, indent
 	origQuote, origCheck := quote, check
-	origIncludes, origBooleans := enableIncludes, convertBooleans
+	origIncludes, origEnableIncludes, origBooleans := includes, enableIncludes, convertBooleans
 	origAnchors, origChroot := enableAnchors, chroot
 	origCompact, origFollow := compactSequences, followExternalSymlinks
 	t.Cleanup(func() {
@@ -88,7 +88,7 @@ func runPack(t *testing.T, packDir, outputPath string, follow bool) error {
 		format, mode = origFormat, origMode
 		mergeStrategy, indent = origMerge, origIndent
 		quote, check = origQuote, origCheck
-		enableIncludes, convertBooleans = origIncludes, origBooleans
+		includes, enableIncludes, convertBooleans = origIncludes, origEnableIncludes, origBooleans
 		enableAnchors, chroot = origAnchors, origChroot
 		compactSequences, followExternalSymlinks = origCompact, origFollow
 	})
@@ -101,11 +101,13 @@ func runPack(t *testing.T, packDir, outputPath string, follow bool) error {
 	indent = 2
 	quote = ""
 	check = false
+	includes = true
 	enableIncludes = true
 	convertBooleans = false
 	enableAnchors = false
 	chroot = ""
 	compactSequences = false
 	followExternalSymlinks = follow
+	clearIncludesFlagChanged()
 	return rootCmd.RunE(rootCmd, nil)
 }

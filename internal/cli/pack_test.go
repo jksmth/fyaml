@@ -678,7 +678,7 @@ func TestHandleCheck_ReadFileError(t *testing.T) {
 }
 
 func TestPack_EnableIncludes(t *testing.T) {
-	// Test the --enable-includes extension feature
+	// Test the --includes extension feature
 	tmpDir := createTestDir(t, map[string]string{
 		"commands/scripts/hello.sh": "#!/bin/bash\necho 'Hello World'",
 		"commands/hello.yml": `description: A test command

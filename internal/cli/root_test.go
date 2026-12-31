@@ -75,7 +75,7 @@ func TestRootCmd_PackFlags(t *testing.T) {
 	// Test that all pack flags exist as persistent flags on rootCmd
 	// Note: Cobra handles inheritance of persistent flags to subcommands automatically.
 	// We verify the flags exist on rootCmd, and functional tests verify they work on packCmd.
-	flags := []string{"dir", "output", "check", "format", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "indent", "line-width", "chroot"}
+	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "indent", "line-width", "chroot"}
 	for _, flagName := range flags {
 		// Check flag exists on rootCmd as persistent flag
 		flag := rootCmd.PersistentFlags().Lookup(flagName)
@@ -242,6 +242,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	origOutput := output
 	origCheck := check
 	origFormat := format
+	origIncludes := includes
 	origEnableIncludes := enableIncludes
 	origConvertBooleans := convertBooleans
 	origEnableAnchors := enableAnchors
@@ -258,6 +259,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 		output = origOutput
 		check = origCheck
 		format = origFormat
+		includes = origIncludes
 		enableIncludes = origEnableIncludes
 		convertBooleans = origConvertBooleans
 		enableAnchors = origEnableAnchors
@@ -271,10 +273,16 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 		rootCmd.SilenceErrors = origSilenceErrors
 		rootCmd.SetArgs(nil)
 		enabled := "false"
-		if origEnableIncludes {
+		if origIncludes {
 			enabled = "true"
 		}
-		_ = rootCmd.PersistentFlags().Set("enable-includes", enabled)
+		_ = rootCmd.PersistentFlags().Set("includes", enabled)
+		alias := "false"
+		if origEnableIncludes {
+			alias = "true"
+		}
+		_ = rootCmd.PersistentFlags().Set("enable-includes", alias)
+		clearIncludesFlagChanged()
 	})
 
 	tmpDir := createTestDir(t, map[string]string{
@@ -285,6 +293,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	output = ""
 	check = false
 	format = "yaml"
+	includes = true
 	enableIncludes = true
 	convertBooleans = false
 	enableAnchors = false
@@ -297,6 +306,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	rootCmd.SilenceUsage = true
 	rootCmd.SilenceErrors = true
 	rootCmd.SetArgs([]string{tmpDir})
+	clearIncludesFlagChanged()
 
 	err := callWithin(t, 2*time.Second, func() error {
 		return rootCmd.Execute()
@@ -339,6 +349,7 @@ func TestRootCmd_ValidFlags(t *testing.T) {
 					mergeStrategy = s
 					indent = 2
 					dir = t.TempDir()
+					clearIncludesFlagChanged()
 
 					err := rootCmd.RunE(rootCmd, nil)
 					// Should not fail on validation - empty dir is fine, produces empty/null output

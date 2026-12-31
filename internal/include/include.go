@@ -6,7 +6,7 @@
 //   - <<include()>> directive: Backward-compatible alias for !include-text
 //
 // The include feature is an extension to the FYAML specification. It is on by
-// default and can be turned off with --enable-includes=false.
+// default and can be turned off with --includes=false.
 //
 // This file contains code adapted from:
 //   - CircleCI CLI: https://github.com/CircleCI-Public/circleci-cli

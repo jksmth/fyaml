@@ -68,7 +68,7 @@ fyaml [global flags] [DIR] [flags]
 - `--convert-booleans` - Convert unquoted YAML 1.1 booleans to `true`/`false`
 - `--dir string` - Explicitly specify directory to pack (avoids subcommand conflicts)
 - `--enable-anchors` - Enable anchor references across different files (extension)
-- `--enable-includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (default: true; `--enable-includes=false` leaves them unresolved)
+- `--includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (default: true; `--includes=false` leaves them unresolved). `--enable-includes` is an alias.
 - `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
 - `--indent int` - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: `2`)
@@ -451,18 +451,18 @@ When using `--mode preserve` with `--enable-anchors` and `--format yaml`, fyaml 
 
 **See also:** [YAML Anchors and Aliases](usage/anchors-aliases.md) in the Usage Guide for detailed information.
 
-### `--enable-includes`
+### `--includes`
 
-Control processing of file includes. This is an extension to the FYAML specification. Includes are on by default. This default is a v2 breaking change from v1, where includes required `--enable-includes`.
+Control processing of file includes. This is an extension to the FYAML specification. Includes are on by default. This default is a v2 breaking change from v1, where includes required `--enable-includes`. `--enable-includes` remains a CLI-only alias for `--includes`.
 
 **Usage:**
 
 ```bash
 fyaml config/
-fyaml config/ --enable-includes=false
+fyaml config/ --includes=false
 ```
 
-**Default:** `true` (enabled). Pass `--enable-includes=false` to leave `!include`, `!include-text`, and `<<include()>>` unresolved.
+**Default:** `true` (enabled). Pass `--includes=false` to leave `!include`, `!include-text`, and `<<include()>>` unresolved.
 
 **Include Mechanisms:**
 
@@ -502,7 +502,7 @@ When includes are enabled (the default), fyaml processes three include mechanism
 fyaml config/
 
 # Leave includes unresolved
-fyaml config/ --enable-includes=false
+fyaml config/ --includes=false
 
 # Combine with other flags
 fyaml config/ -o output.yml
@@ -552,7 +552,7 @@ run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
 - Cyclic `!include` — include cycles are detected and reported as an error
 
-**Note:** With `--enable-includes=false`, `!include`, `!include-text`, and any scalar that contains a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--enable-includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
+**Note:** With `--includes=false`, `!include`, `!include-text`, and any scalar that contains a `<<include(file)>>` directive stay in the packed document, and the command exits 0. fyaml writes a warning to stderr for each of those, naming the file and location and stating that `--includes` is required to process it. One warning is written per scalar, including when the directive is only part of the value.
 
 **See also:** [Usage Guide - File Includes](usage/file-includes.md) for complete usage documentation and examples.
 

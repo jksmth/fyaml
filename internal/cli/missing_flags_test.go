@@ -10,24 +10,38 @@ import (
 	"testing"
 )
 
-func TestEnableIncludesHelpMentionsAllForms(t *testing.T) {
-	flag := rootCmd.PersistentFlags().Lookup("enable-includes")
+func TestIncludesHelpMentionsAllForms(t *testing.T) {
+	flag := rootCmd.PersistentFlags().Lookup("includes")
 	if flag == nil {
-		t.Fatal("enable-includes flag is missing")
+		t.Fatal("includes flag is missing")
 	}
 	if flag.DefValue != "true" {
-		t.Errorf("enable-includes default = %q, want true", flag.DefValue)
+		t.Errorf("includes default = %q, want true", flag.DefValue)
 	}
 	usage := flag.Usage
-	for _, want := range []string{"!include", "!include-text", "<<include(file)>>", "--enable-includes=false"} {
+	for _, want := range []string{"!include", "!include-text", "<<include(file)>>", "--includes=false"} {
 		if !strings.Contains(usage, want) {
-			t.Errorf("enable-includes help %q missing %s", usage, want)
+			t.Errorf("includes help %q missing %s", usage, want)
 		}
 	}
-	for _, want := range []string{"!include", "!include-text", "<<include(file)>>", "--enable-includes=false"} {
+	for _, want := range []string{"!include", "!include-text", "<<include(file)>>", "--includes=false"} {
 		if !strings.Contains(packCmd.Long, want) {
 			t.Errorf("pack long help missing %s", want)
 		}
+	}
+
+	alias := rootCmd.PersistentFlags().Lookup("enable-includes")
+	if alias == nil {
+		t.Fatal("enable-includes alias is missing")
+	}
+	if alias.Hidden {
+		t.Error("enable-includes alias should be visible in help")
+	}
+	if alias.Deprecated != "" {
+		t.Errorf("enable-includes alias is deprecated: %q", alias.Deprecated)
+	}
+	if alias.Usage != "Alias for --includes" {
+		t.Errorf("enable-includes help = %q, want %q", alias.Usage, "Alias for --includes")
 	}
 }
 
@@ -102,7 +116,7 @@ func TestMissingEnableIncludes_Repro(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := createTestDir(t, map[string]string{"m.yml": tt.body}, nil)
-			stdout, stderr, err := execRoot(t, []string{dir, "--mode", tt.mode, "--enable-includes=false"})
+			stdout, stderr, err := execRoot(t, []string{dir, "--mode", tt.mode, "--includes=false"})
 			if err != nil {
 				t.Fatalf("exit error = %v, want success", err)
 			}
@@ -110,12 +124,12 @@ func TestMissingEnableIncludes_Repro(t *testing.T) {
 				t.Fatalf("stdout = %q, want %q", stdout, tt.wantOut)
 			}
 			if tt.warn == "" {
-				if strings.Contains(stderr, "--enable-includes") {
+				if strings.Contains(stderr, "--includes") {
 					t.Fatalf("unexpected include warning:\n%s", stderr)
 				}
 				return
 			}
-			if !strings.Contains(stderr, tt.warn) || !strings.Contains(stderr, "requires --enable-includes to process it") {
+			if !strings.Contains(stderr, tt.warn) || !strings.Contains(stderr, "requires --includes to process it") {
 				t.Fatalf("stderr = %q, want warning %s", stderr, tt.warn)
 			}
 			if strings.Count(stderr, "[WARN]") != 1 {
@@ -146,16 +160,65 @@ func TestDefaultEnableIncludes_Repro(t *testing.T) {
 	if !strings.Contains(stdout, "timeout: 30") || !strings.Contains(stdout, "echo hi") {
 		t.Fatalf("default pack missing included content:\n%s", stdout)
 	}
-	if strings.Contains(stderr, "--enable-includes") {
+	if strings.Contains(stderr, "--includes") {
 		t.Fatalf("default pack warned about includes:\n%s", stderr)
 	}
 
-	stdout, stderr, err = execRoot(t, []string{dir, "--mode", "preserve", "--enable-includes=false"})
+	stdout, stderr, err = execRoot(t, []string{dir, "--mode", "preserve", "--includes=false"})
 	if err != nil {
 		t.Fatalf("includes off: %v\n%s", err, stderr)
 	}
 	if !strings.Contains(stdout, "!include shared.yml") || !strings.Contains(stdout, "!include-text script.sh") || !strings.Contains(stdout, "<<include(script.sh)>>") {
+		t.Fatalf("--includes=false should leave all three forms unresolved:\n%s", stdout)
+	}
+
+	stdout, stderr, err = execRoot(t, []string{dir, "--mode", "preserve", "--enable-includes=false"})
+	if err != nil {
+		t.Fatalf("alias includes off: %v\n%s", err, stderr)
+	}
+	if !strings.Contains(stdout, "!include shared.yml") || !strings.Contains(stdout, "!include-text script.sh") || !strings.Contains(stdout, "<<include(script.sh)>>") {
 		t.Fatalf("--enable-includes=false should leave all three forms unresolved:\n%s", stdout)
+	}
+}
+
+func TestIncludesAliasConflict(t *testing.T) {
+	restorePackFlags(t)
+
+	dir := createTestDir(t, map[string]string{
+		"shared.yml":  "timeout: 30\n",
+		"include.yml": "config: !include shared.yml\n",
+	}, nil)
+
+	_, _, err := execRoot(t, []string{dir, "--includes=false", "--enable-includes=true"})
+	if err == nil {
+		t.Fatal("expected an error when --includes and --enable-includes disagree")
+	}
+	if !strings.Contains(err.Error(), "--includes and --enable-includes are set to different values") {
+		t.Fatalf("error = %v, want conflicting includes flags", err)
+	}
+
+	_, _, err = execRoot(t, []string{dir, "--includes=true", "--enable-includes=false"})
+	if err == nil {
+		t.Fatal("expected an error when --includes and --enable-includes disagree")
+	}
+	if !strings.Contains(err.Error(), "--includes and --enable-includes are set to different values") {
+		t.Fatalf("error = %v, want conflicting includes flags", err)
+	}
+
+	stdout, stderr, err := execRoot(t, []string{dir, "--mode", "preserve", "--includes=false", "--enable-includes=false"})
+	if err != nil {
+		t.Fatalf("matching off flags: %v\n%s", err, stderr)
+	}
+	if !strings.Contains(stdout, "!include shared.yml") {
+		t.Fatalf("matching --includes=false flags should leave the include unresolved:\n%s", stdout)
+	}
+
+	stdout, stderr, err = execRoot(t, []string{dir, "--mode", "preserve", "--includes=true", "--enable-includes=true"})
+	if err != nil {
+		t.Fatalf("matching on flags: %v\n%s", err, stderr)
+	}
+	if !strings.Contains(stdout, "timeout: 30") || strings.Contains(stdout, "!include") {
+		t.Fatalf("matching --includes=true flags should process the include:\n%s", stdout)
 	}
 }
 
@@ -280,6 +343,7 @@ func resetPackFlags(t *testing.T) {
 	set("output", "")
 	set("check", "false")
 	set("format", "yaml")
+	set("includes", "true")
 	set("enable-includes", "true")
 	set("enable-anchors", "false")
 	set("convert-booleans", "false")
@@ -297,12 +361,22 @@ func resetPackFlags(t *testing.T) {
 	if flagErr := rootCmd.Flags().Set("version", "false"); flagErr != nil {
 		t.Fatalf("set version: %v", flagErr)
 	}
+	clearIncludesFlagChanged()
+}
+
+func clearIncludesFlagChanged() {
+	for _, name := range []string{"includes", "enable-includes"} {
+		if flag := rootCmd.PersistentFlags().Lookup(name); flag != nil {
+			flag.Changed = false
+		}
+	}
 }
 
 func restorePackFlags(t *testing.T) {
 	t.Helper()
 	origVerbose := verbose
-	origIncludes := enableIncludes
+	origIncludes := includes
+	origEnableIncludes := enableIncludes
 	origAnchors := enableAnchors
 	origBooleans := convertBooleans
 	origCheck := check
@@ -321,7 +395,8 @@ func restorePackFlags(t *testing.T) {
 	origSilenceErrors := rootCmd.SilenceErrors
 	t.Cleanup(func() {
 		verbose = origVerbose
-		enableIncludes = origIncludes
+		includes = origIncludes
+		enableIncludes = origEnableIncludes
 		enableAnchors = origAnchors
 		convertBooleans = origBooleans
 		check = origCheck
@@ -351,7 +426,9 @@ func restorePackFlags(t *testing.T) {
 			return "false"
 		}
 		set("verbose", onOff(origVerbose))
-		set("enable-includes", onOff(origIncludes))
+		set("includes", onOff(origIncludes))
+		set("enable-includes", onOff(origEnableIncludes))
+		clearIncludesFlagChanged()
 		set("enable-anchors", onOff(origAnchors))
 		set("convert-booleans", onOff(origBooleans))
 		set("check", onOff(origCheck))
