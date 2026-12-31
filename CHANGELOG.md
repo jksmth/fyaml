@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.2](https://github.com/jksmth/fyaml/compare/v1.18.1...v1.18.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* include an empty file as null instead of panicking ([#214](https://github.com/jksmth/fyaml/issues/214)) ([#216](https://github.com/jksmth/fyaml/issues/216)) ([d6406fe](https://github.com/jksmth/fyaml/commit/d6406feb965531e4ae939e4ce1a40026602facca))
+
 ## [1.18.1](https://github.com/jksmth/fyaml/compare/v1.18.0...v1.18.1) (2026-12-21)
 
 
