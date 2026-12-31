@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 )
 
 func main() {
@@ -86,11 +85,6 @@ func generateExpected(testdataDir, mode, fyamlPath string) error {
 	// #nosec G204 - All arguments are validated: mode is validated to be "canonical" or "preserve",
 	// fyamlPath is hardcoded to "./fyaml", and paths are constructed using filepath.Join which is safe.
 	cmd := exec.Command(fyamlPath, inputDir, "--mode", mode, "-o", expectedFile)
-
-	// Handle includes flag for includes testdata
-	if strings.Contains(testdataDir, "includes") {
-		cmd.Args = append(cmd.Args, "--enable-includes")
-	}
 
 	// Run command
 	output, err := cmd.CombinedOutput()

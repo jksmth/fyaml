@@ -21,17 +21,17 @@ with-includes/
 
 ## Usage
 
-Pack this directory with includes enabled:
+Pack this directory. Includes are on by default:
 
 ```bash
-fyaml examples/with-includes --enable-includes
+fyaml examples/with-includes
 ```
 
 Or from this directory:
 
 ```bash
 cd examples/with-includes
-fyaml . --enable-includes
+fyaml .
 ```
 
 **Note:** `fyaml pack` is an alias and works identically for backward compatibility.
@@ -82,7 +82,7 @@ entity:
 
 ## Expected Output
 
-When packed with `--enable-includes`, the includes are processed:
+When packed, the includes are processed:
 
 ```yaml
 entities:

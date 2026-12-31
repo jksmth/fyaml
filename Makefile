@@ -48,26 +48,26 @@ install: ## install fyaml via go install
 verify-examples: build ## verify example directories
 	@echo "Verifying examples..."
 	@./fyaml examples/basic > /dev/null && echo "✓ examples/basic" || (echo "✗ examples/basic failed" && exit 1)
-	@out=$$(./fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-includes --enable-anchors --mode preserve) && \
+	@out=$$(./fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-anchors --mode preserve) && \
 		printf '%s\n' "$$out" | head -n 1 | grep -qx 'name: CI' && \
 		printf '%s\n' "$$out" | grep -q 'permissions: \*default_permissions' && \
 		printf '%s\n' "$$out" | grep -q 'uses: actions/checkout@v4' && \
 		! printf '%s\n' "$$out" | grep -q '!include' && \
 		echo "✓ examples/github-actions" || (echo "✗ examples/github-actions failed" && exit 1)
-	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --enable-includes --mode preserve) && \
+	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --mode preserve) && \
 		printf '%s\n' "$$out" | head -n 1 | grep -q 'Prometheus' && \
 		printf '%s\n' "$$out" | grep -q '^groups:' && \
 		printf '%s\n' "$$out" | grep -q '^  - name: payments' && \
 		printf '%s\n' "$$out" | grep -q 'severity: warning' && \
 		! printf '%s\n' "$$out" | grep -q '!include' && \
 		echo "✓ examples/alert-rules (preserve)" || (echo "✗ examples/alert-rules (preserve) failed" && exit 1)
-	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --enable-includes --mode canonical) && \
+	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --mode canonical) && \
 		printf '%s\n' "$$out" | head -n 1 | grep -qx 'groups:' && \
 		printf '%s\n' "$$out" | grep -q '^  - interval: 30s' && \
 		echo "✓ examples/alert-rules (canonical)" || (echo "✗ examples/alert-rules (canonical) failed" && exit 1)
 	@./fyaml examples/with-at-files > /dev/null && echo "✓ examples/with-at-files" || (echo "✗ examples/with-at-files failed" && exit 1)
-	@./fyaml examples/with-includes --enable-includes > /dev/null && echo "✓ examples/with-includes" || (echo "✗ examples/with-includes failed" && exit 1)
-	@./fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes --enable-includes > /dev/null && echo "✓ examples/with-shared-includes" || (echo "✗ examples/with-shared-includes failed" && exit 1)
+	@./fyaml examples/with-includes > /dev/null && echo "✓ examples/with-includes" || (echo "✗ examples/with-includes failed" && exit 1)
+	@./fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes > /dev/null && echo "✓ examples/with-shared-includes" || (echo "✗ examples/with-shared-includes failed" && exit 1)
 	@./fyaml examples/with-merge-strategies --merge shallow > /dev/null && echo "✓ examples/with-merge-strategies (shallow)" || (echo "✗ examples/with-merge-strategies (shallow) failed" && exit 1)
 	@./fyaml examples/with-merge-strategies --merge deep > /dev/null && echo "✓ examples/with-merge-strategies (deep)" || (echo "✗ examples/with-merge-strategies (deep) failed" && exit 1)
 
@@ -81,7 +81,7 @@ verify-testdata-canonical: build ## verify canonical mode testdata matches expec
 	@./fyaml testdata/at-files/input --mode canonical -o testdata/at-files/expected-canonical.yml --check && echo "✓ testdata/at-files (canonical)" || (echo "✗ testdata/at-files (canonical) failed" && exit 2)
 	@./fyaml testdata/ordering/input --mode canonical -o testdata/ordering/expected-canonical.yml --check && echo "✓ testdata/ordering (canonical)" || (echo "✗ testdata/ordering (canonical) failed" && exit 2)
 	@./fyaml testdata/anchors/input --mode canonical -o testdata/anchors/expected-canonical.yml --check && echo "✓ testdata/anchors (canonical)" || (echo "✗ testdata/anchors (canonical) failed" && exit 2)
-	@./fyaml testdata/includes/input --enable-includes --mode canonical -o testdata/includes/expected-canonical.yml --check && echo "✓ testdata/includes (canonical)" || (echo "✗ testdata/includes (canonical) failed" && exit 2)
+	@./fyaml testdata/includes/input --mode canonical -o testdata/includes/expected-canonical.yml --check && echo "✓ testdata/includes (canonical)" || (echo "✗ testdata/includes (canonical) failed" && exit 2)
 	@./fyaml testdata/at-directories/input --mode canonical -o testdata/at-directories/expected-canonical.yml --check && echo "✓ testdata/at-directories (canonical)" || (echo "✗ testdata/at-directories (canonical) failed" && exit 2)
 	@./fyaml testdata/binary/input --mode canonical -o testdata/binary/expected-canonical.yml --check && echo "✓ testdata/binary (canonical)" || (echo "✗ testdata/binary (canonical) failed" && exit 2)
 
@@ -93,7 +93,7 @@ verify-testdata-preserve: build ## verify preserve mode testdata matches expecte
 	@./fyaml testdata/at-files/input --mode preserve -o testdata/at-files/expected-preserve.yml --check && echo "✓ testdata/at-files (preserve)" || (echo "✗ testdata/at-files (preserve) failed" && exit 2)
 	@./fyaml testdata/ordering/input --mode preserve -o testdata/ordering/expected-preserve.yml --check && echo "✓ testdata/ordering (preserve)" || (echo "✗ testdata/ordering (preserve) failed" && exit 2)
 	@./fyaml testdata/anchors/input --mode preserve -o testdata/anchors/expected-preserve.yml --check && echo "✓ testdata/anchors (preserve)" || (echo "✗ testdata/anchors (preserve) failed" && exit 2)
-	@./fyaml testdata/includes/input --enable-includes --mode preserve -o testdata/includes/expected-preserve.yml --check && echo "✓ testdata/includes (preserve)" || (echo "✗ testdata/includes (preserve) failed" && exit 2)
+	@./fyaml testdata/includes/input --mode preserve -o testdata/includes/expected-preserve.yml --check && echo "✓ testdata/includes (preserve)" || (echo "✗ testdata/includes (preserve) failed" && exit 2)
 	@./fyaml testdata/at-directories/input --mode preserve -o testdata/at-directories/expected-preserve.yml --check && echo "✓ testdata/at-directories (preserve)" || (echo "✗ testdata/at-directories (preserve) failed" && exit 2)
 	@./fyaml testdata/binary/input --mode preserve -o testdata/binary/expected-preserve.yml --check && echo "✓ testdata/binary (preserve)" || (echo "✗ testdata/binary (preserve) failed" && exit 2)
 

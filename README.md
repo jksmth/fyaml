@@ -174,7 +174,7 @@ services:
 - **No logic**: Pure structure compilation. Add templating with external tools if you need it
 - **JSON support**: Read `.json` files, output JSON with `--format json`
 - **Cross-file anchors**: Reference YAML anchors across files with `--enable-anchors`
-- **File includes**: Use `!include` directives to share snippets across configs
+- **File includes**: Use `!include` directives to share snippets across configs. Includes are on by default and stay confined by `--chroot`. Pass `--includes=false` to leave them unresolved.
 
 Small files, includes, and cross-file anchors, packed into one workflow. [See it in action](docs/usage/file-includes.md).
 
@@ -321,10 +321,10 @@ This implementation adds optional extensions (JSON support, file includes, cross
 
 ## Extensions
 
-fyaml includes the following extensions beyond the FYAML specification. These features are opt-in and do not affect spec-compliant behavior.
+fyaml includes the following extensions beyond the FYAML specification. Most are opt-in. File includes are on by default in v2.
 
 - **JSON Support** — Accept `.json` files and output JSON format. See [Usage Guide - Output Format](https://jksmth.github.io/fyaml/usage/#output-format).
-- **File Includes** — Use `!include`, `!include-text`, and `<<include()>>` directives to include content from other files. Use `--chroot` to share includes across multiple configuration directories. See [Usage Guide - File Includes](https://jksmth.github.io/fyaml/usage/#file-includes).
+- **File Includes** — `!include`, `!include-text`, and `<<include()>>` are processed by default. Use `--chroot` to share includes across multiple configuration directories. Pass `--includes=false` to leave those forms unresolved. This default is a v2 breaking change from v1, where includes required `--enable-includes`. See [Usage Guide - File Includes](https://jksmth.github.io/fyaml/usage/#file-includes).
 - **Cross-File Anchors** — Reference anchors defined in one file from another file with `--enable-anchors`. See [Usage Guide - YAML Anchors and Aliases](https://jksmth.github.io/fyaml/usage/#yaml-anchors-and-aliases).
 - **Boolean Conversion** — Convert YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`) with `--convert-booleans`. See [Usage Guide - Converting Booleans](https://jksmth.github.io/fyaml/usage/#converting-onoff-and-yesno-to-truefalse).
 - **@ Directory Support** — Directories starting with `@` merge into parent map, similar to `@` files. See [Usage Guide - @ Directories](https://jksmth.github.io/fyaml/usage/#-directories).

@@ -25,6 +25,7 @@ var (
 	output                 string
 	check                  bool
 	format                 string
+	includes               bool
 	enableIncludes         bool
 	convertBooleans        bool
 	enableAnchors          bool
@@ -106,13 +107,18 @@ Examples:
 			}
 		}
 
+		parsedIncludes, err := resolveIncludes(cmd)
+		if err != nil {
+			return err
+		}
+
 		// Build PackOptions from flags
 		opts := fyaml.PackOptions{
 			Dir:                    targetDir,
 			Format:                 parsedFormat,
 			Mode:                   parsedMode,
 			MergeStrategy:          parsedMergeStrategy,
-			EnableIncludes:         enableIncludes,
+			Includes:               parsedIncludes,
 			ConvertBooleans:        convertBooleans,
 			EnableAnchors:          enableAnchors,
 			FollowExternalSymlinks: followExternalSymlinks,
@@ -171,8 +177,10 @@ func init() {
 		"Compare generated output to --output file or stdin (if --output omitted or set to '-'), exit non-zero if different")
 	rootCmd.PersistentFlags().StringVarP(&format, "format", "f", "yaml",
 		"Output format: yaml or json (default: yaml)")
-	rootCmd.PersistentFlags().BoolVar(&enableIncludes, "enable-includes", false,
-		"Process !include, !include-text, and <<include(file)>> (extension)")
+	rootCmd.PersistentFlags().BoolVar(&includes, "includes", true,
+		"Process !include, !include-text, and <<include(file)>> (--includes=false leaves them unresolved)")
+	rootCmd.PersistentFlags().BoolVar(&enableIncludes, "enable-includes", true,
+		"Alias for --includes")
 	rootCmd.PersistentFlags().BoolVar(&convertBooleans, "convert-booleans", false,
 		"Convert unquoted YAML 1.1 boolean values (on/off, yes/no) to true/false")
 	rootCmd.PersistentFlags().BoolVar(&enableAnchors, "enable-anchors", false,
@@ -200,4 +208,30 @@ func init() {
 
 	rootCmd.AddCommand(packCmd)
 	rootCmd.AddCommand(versionCmd)
+}
+
+// resolveIncludes maps --includes and its --enable-includes alias onto the
+// library Includes option. --includes=false and --enable-includes=false both
+// select IncludesOff. Setting the two flags to different values is an error.
+func resolveIncludes(cmd *cobra.Command) (fyaml.Includes, error) {
+	flags := cmd.PersistentFlags()
+	if flags.Lookup("includes") == nil {
+		flags = cmd.Flags()
+	}
+	includesSet := flags.Changed("includes")
+	aliasSet := flags.Changed("enable-includes")
+	if includesSet && aliasSet && includes != enableIncludes {
+		return "", fmt.Errorf("--includes and --enable-includes are set to different values")
+	}
+	on := true
+	switch {
+	case includesSet:
+		on = includes
+	case aliasSet:
+		on = enableIncludes
+	}
+	if on {
+		return fyaml.IncludesOn, nil
+	}
+	return fyaml.IncludesOff, nil
 }

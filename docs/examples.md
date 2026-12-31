@@ -157,12 +157,12 @@ The following examples demonstrate individual concepts. Each has a corresponding
 
 - **[GitHub Actions Example](https://github.com/jksmth/fyaml/tree/main/examples/github-actions)** - Jobs, `!include` / `!include-text`, and a cross-file permissions anchor packed into one workflow
   ```bash
-  fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-includes --enable-anchors --mode preserve
+  fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-anchors --mode preserve
   ```
 
 - **[Alert Rules Example](https://github.com/jksmth/fyaml/tree/main/examples/alert-rules)** - Per-team Prometheus rules `!include`d into one `groups:` list
   ```bash
-  fyaml examples/alert-rules/rules --chroot examples/alert-rules --enable-includes --mode preserve
+  fyaml examples/alert-rules/rules --chroot examples/alert-rules --mode preserve
   ```
 
 - **[Basic Example](https://github.com/jksmth/fyaml/tree/main/examples/basic)** - Simple directory structure
@@ -185,14 +185,14 @@ The following examples demonstrate individual concepts. Each has a corresponding
 
 - **[File Includes Example](https://github.com/jksmth/fyaml/tree/main/examples/with-includes)** - Including YAML structures and text files
   ```bash
-  fyaml examples/with-includes --enable-includes
+  fyaml examples/with-includes
   ```
   See [File Includes](usage/file-includes.md) for details.
 
 - **[Shared Includes Example](https://github.com/jksmth/fyaml/tree/main/examples/with-shared-includes)** - Sharing includes across multiple config directories using `--chroot`
   ```bash
-  fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes --enable-includes
-  fyaml examples/with-shared-includes/config2 --chroot examples/with-shared-includes --enable-includes
+  fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes
+  fyaml examples/with-shared-includes/config2 --chroot examples/with-shared-includes
   ```
   See [File Includes - Shared Includes Pattern](usage/file-includes.md#shared-includes-pattern) for details.
 
