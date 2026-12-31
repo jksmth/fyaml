@@ -134,7 +134,7 @@ These rules keep the library, command line, config file and environment variable
 
 Cherry-pick the fix, not the changelog or manifest updates from `main`.
 
-A `v1.18.x` release is published to GitHub, Docker, and Homebrew, and it does not replace `latest`. Docker gets the version tags plus `1` and `1-alpine`. Homebrew gets a `fyaml@1` cask in `jksmth/homebrew-tap` and does not change the `fyaml` cask. Stable releases from `main` keep updating the `fyaml` cask and the Docker `latest` tags, and they also publish a floating major tag (`2` and `2-alpine` after `2.0.0`).
+A `v1.18.x` release is published to GitHub, Docker, and Homebrew, and it does not replace `latest`. Docker gets the version tags plus `1` and `1-alpine`. Homebrew gets a `fyaml@1` cask in `jksmth/homebrew-tap` and does not change the `fyaml` cask. Stable releases from `main` keep updating the `fyaml` cask and the Docker `latest` tags, and they also publish a floating major tag (`2` and `2-alpine` after `2.0.0`). After a maintenance release, the release workflow points GitHub Latest at the highest published stable semver tag, so a `v1.18.x` patch does not replace a newer stable release from `main`. When no newer stable release exists, that maintenance release stays Latest.
 
 ## Documentation
 
