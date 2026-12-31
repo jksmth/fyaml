@@ -22,56 +22,56 @@ func TestWarnDisabledIncludes_Repro(t *testing.T) {
 			body:    "x: !include nope.yml\n",
 			mode:    ModePreserve,
 			wantOut: "x: !include nope.yml\n",
-			wantLog: "[WARN] !include at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] !include at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
 			name:    "include canonical",
 			body:    "x: !include nope.yml\n",
 			mode:    ModeCanonical,
 			wantOut: "x: nope.yml\n",
-			wantLog: "[WARN] !include at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] !include at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
 			name:    "include-text preserve",
 			body:    "x: !include-text nope.txt\n",
 			mode:    ModePreserve,
 			wantOut: "x: !include-text nope.txt\n",
-			wantLog: "[WARN] !include-text at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] !include-text at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
 			name:    "include-text canonical",
 			body:    "x: !include-text nope.txt\n",
 			mode:    ModeCanonical,
 			wantOut: "x: nope.txt\n",
-			wantLog: "[WARN] !include-text at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] !include-text at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
 			name:    "directive preserve",
 			body:    "x: <<include(nope.txt)>>\n",
 			mode:    ModePreserve,
 			wantOut: "x: <<include(nope.txt)>>\n",
-			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
 			name:    "directive canonical",
 			body:    "x: <<include(nope.txt)>>\n",
 			mode:    ModeCanonical,
 			wantOut: "x: <<include(nope.txt)>>\n",
-			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
 			name:    "embedded preserve",
 			body:    "x: echo <<include(nope.txt)>>\n",
 			mode:    ModePreserve,
 			wantOut: "x: echo <<include(nope.txt)>>\n",
-			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --includes to process it\n",
 		},
 		{
 			name:    "embedded canonical",
 			body:    "x: echo <<include(nope.txt)>>\n",
 			mode:    ModeCanonical,
 			wantOut: "x: echo <<include(nope.txt)>>\n",
-			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --enable-includes to process it\n",
+			wantLog: "[WARN] <<include()>> at m.yml:1:4 requires --includes to process it\n",
 		},
 	}
 
@@ -114,11 +114,11 @@ func TestWarnDisabledIncludes_OncePerOccurrence(t *testing.T) {
 	}
 	got := logs.String()
 	for _, want := range []string{
-		"[WARN] !include at m.yml:1:4 requires --enable-includes to process it",
-		"[WARN] !include-text at m.yml:2:4 requires --enable-includes to process it",
-		"[WARN] <<include()>> at m.yml:3:4 requires --enable-includes to process it",
-		"[WARN] <<include()>> at m.yml:4:4 requires --enable-includes to process it",
-		"[WARN] !include at m.yml:6:5 requires --enable-includes to process it",
+		"[WARN] !include at m.yml:1:4 requires --includes to process it",
+		"[WARN] !include-text at m.yml:2:4 requires --includes to process it",
+		"[WARN] <<include()>> at m.yml:3:4 requires --includes to process it",
+		"[WARN] <<include()>> at m.yml:4:4 requires --includes to process it",
+		"[WARN] !include at m.yml:6:5 requires --includes to process it",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log missing %q\n%s", want, got)
@@ -144,7 +144,7 @@ func TestWarnDisabledIncludes_EnabledIsSilent(t *testing.T) {
 	}
 	got, err := packMap(t, dir, opts)
 	assertNoError(t, err)
-	if strings.Contains(logs.String(), "--enable-includes") {
+	if strings.Contains(logs.String(), "--includes") {
 		t.Fatalf("warning while includes are enabled:\n%s", logs.String())
 	}
 	cfg := getNestedMap(t, got, "config")
@@ -182,11 +182,11 @@ func TestWarnDisabledIncludes_Direct(t *testing.T) {
 	warnDisabledIncludes(doc, "sub/m.yml", opts)
 	got := logs.String()
 	for _, want := range []string{
-		"[WARN] !include at sub/m.yml:2:1 requires --enable-includes to process it",
-		"[WARN] !include-text at sub/m.yml:3:3 requires --enable-includes to process it",
-		"[WARN] <<include()>> at sub/m.yml requires --enable-includes to process it",
-		"[WARN] <<include()>> at sub/m.yml:9:1 requires --enable-includes to process it",
-		"[WARN] <<include()>> at sub/m.yml:4:5 requires --enable-includes to process it",
+		"[WARN] !include at sub/m.yml:2:1 requires --includes to process it",
+		"[WARN] !include-text at sub/m.yml:3:3 requires --includes to process it",
+		"[WARN] <<include()>> at sub/m.yml requires --includes to process it",
+		"[WARN] <<include()>> at sub/m.yml:9:1 requires --includes to process it",
+		"[WARN] <<include()>> at sub/m.yml:4:5 requires --includes to process it",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log missing %q\n%s", want, got)
@@ -212,7 +212,7 @@ func TestWarnDisabledIncludes_JSONDirective(t *testing.T) {
 	if got["cmd"] != "<<include(a.sh)>>" {
 		t.Fatalf("cmd = %#v", got["cmd"])
 	}
-	if !strings.Contains(logs.String(), "<<include()>> at m.json:") || !strings.Contains(logs.String(), "--enable-includes") {
+	if !strings.Contains(logs.String(), "<<include()>> at m.json:") || !strings.Contains(logs.String(), "--includes") {
 		t.Fatalf("log = %q", logs.String())
 	}
 }

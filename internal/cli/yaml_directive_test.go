@@ -57,7 +57,7 @@ func TestYAML12Directive_Issue128(t *testing.T) {
 		}
 		write(t, pack, "svc.yml", "%YAML 1.2\n---\nname: svc\nextra: !include ../piece.yml\n")
 		write(t, root, "piece.yml", "%YAML 1.2\n---\nport: 80\n")
-		stdout, stderr, err := execRoot(t, []string{pack, "--enable-includes", "--chroot", root, "--mode", "canonical"})
+		stdout, stderr, err := execRoot(t, []string{pack, "--chroot", root, "--mode", "canonical"})
 		if err != nil {
 			t.Fatalf("includes: %v\n%s", err, stderr)
 		}
