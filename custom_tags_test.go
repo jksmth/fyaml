@@ -38,8 +38,8 @@ func TestPack_CustomTags_Golden(t *testing.T) {
 	}{
 		{ModeCanonical, FormatYAML, "expected-canonical.yml", 0},
 		{ModePreserve, FormatYAML, "expected-preserve.yml", 0},
-		{ModeCanonical, FormatJSON, "expected.json", 13},
-		{ModePreserve, FormatJSON, "expected.json", 13},
+		{ModeCanonical, FormatJSON, "expected.json", 15},
+		{ModePreserve, FormatJSON, "expected.json", 15},
 	} {
 		t.Run(string(tt.mode)+"/"+string(tt.format), func(t *testing.T) {
 			want, err := os.ReadFile("testdata/custom-tags/" + tt.golden)
@@ -69,8 +69,11 @@ func TestPack_CustomTags_JSONWarnings(t *testing.T) {
 		{name: "scalar, map, list, and key",
 			files: map[string]string{"sub/a.yml": "s: !Ref x\nm: !M {a: 1}\nl: !L\n  - !<tag:example.com,2000:x> 1\n!K k: 1\n"},
 			want:  []string{"!Ref at sub/a.yml:1:4", "!M at sub/a.yml:2:4", "!L at sub/a.yml:3:4", "!<tag:example.com,2000:x> at sub/a.yml:4:5", "!K at sub/a.yml:5:1"}},
-		{name: "standard tags and the bare tag are applied, not dropped",
+		{name: "core tags and the bare tag are applied, not dropped",
 			files: map[string]string{"a.yml": "a: !!str 1\nb: !!binary gIGC\nc: ! 12\nd: ! {x: 1}\n"}},
+		{name: "!! tags that are not core tags",
+			files: map[string]string{"a.yml": "a: !!set {x}\nb: !!omap [x: 1]\nc: !<tag:yaml.org,2002:foo> 1\n!!foo d: 1\n"},
+			want:  []string{"!!set at a.yml:1:4", "!!omap at a.yml:2:4", "!!foo at a.yml:3:4", "!!foo at a.yml:4:1"}},
 		{name: "a value replaced by a later file is not reported",
 			files: map[string]string{"@a.yml": "x: !Old 1\n", "@b.yml": "x: 2\n"}},
 		{name: "a tag on a whole file",
@@ -110,6 +113,43 @@ func TestPack_CustomTags_JSONWarnings(t *testing.T) {
 					t.Errorf("got:\n%s\nwant:\n%s", got, want)
 				}
 			})
+		}
+	}
+}
+
+func TestPack_CustomTags_MergeSourceWarnings(t *testing.T) {
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  []string
+	}{
+		{"map", map[string]string{"sub/a.yml": "x:\n  <<: !T {a: 1}\n  b: 2\n"}, []string{"!T at sub/a.yml:2:7"}},
+		{"list and its items", map[string]string{"a.yml": "x: {<<: !L [!T {a: 1}, {b: 1}, !!set {c}]}\n"},
+			[]string{"!L at a.yml:1:9", "!T at a.yml:1:13", "!!set at a.yml:1:32"}},
+		{"nested", map[string]string{"a.yml": "x: {<<: !T {<<: !U {a: 1}}}\n"}, []string{"!T at a.yml:1:9", "!U at a.yml:1:17"}},
+		{"top level of merged files", map[string]string{"@a.yml": "<<: !T {a: 1}\n", "@b.yml": "b: 1\n", "sub/c.yml": "<<: !U {c: 1}\n"},
+			[]string{"!T at @a.yml:1:5", "!U at sub/c.yml:1:5"}},
+		{"included file", map[string]string{"a.yml": "x: {<<: !include .m.yml}\ny: {<<: !include .m.yml}\n", ".m.yml": "!T\na: 1\n"},
+			[]string{"!T at .m.yml:1:1"}},
+		{"reached through aliases", map[string]string{"a.yml": "x: &x {<<: !T {a: 1}}\ny: *x\nz: {<<: *x}\n"}, []string{"!T at a.yml:1:12"}},
+		{"replaced by a later file", map[string]string{"@a.yml": "x: {<<: !T {a: 1}}\n", "@b.yml": "x: 1\n"}, nil},
+	}
+	for _, tt := range tests {
+		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+			for _, format := range []Format{FormatYAML, FormatJSON} {
+				t.Run(fmt.Sprintf("%s/%s/%s", tt.name, mode, format), func(t *testing.T) {
+					_, warned := packWarnings(t, PackOptions{Dir: createTestDir(t, tt.files), Mode: mode, Format: format})
+					var want []string
+					if mode == ModeCanonical || format == FormatJSON { // preserve YAML keeps the merge and its tag
+						for _, w := range tt.want {
+							want = append(want, w+" was dropped because << copies only the entries of a map")
+						}
+					}
+					if got, want := strings.Join(warned, "\n"), strings.Join(want, "\n"); got != want {
+						t.Errorf("got:\n%s\nwant:\n%s", got, want)
+					}
+				})
+			}
 		}
 	}
 }

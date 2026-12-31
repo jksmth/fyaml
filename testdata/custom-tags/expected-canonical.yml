@@ -27,6 +27,12 @@ Resources:
 db: !vault |
   $ANSIBLE_VAULT;1.1;AES256
   3635
+features: !!set
+  alerts: null
+  tracing: null
 settings: !defaults
   timeout: 30
+steps: !!omap
+  - fetch: 1
+  - build: 2
 !key tagged: value

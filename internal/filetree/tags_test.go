@@ -16,8 +16,11 @@ func TestEncodeYAML_KeepsCustomTags(t *testing.T) {
 		{"a merge copies tagged entries but not the tag of the source", "a: &a !x {!k b: !y 1, c: 2}\nd:\n  <<: *a\n  c: 3\ne: !z\n  <<: *a\n",
 			"a: !x\n  !k b: !y 1\n  c: 2\nd:\n  !k b: !y 1\n  c: 3\ne: !z\n  !k b: !y 1\n  c: 2\n"},
 		{"a map's own key wins over a merged tagged key", "a: &a {!k b: 1}\nc:\n  <<: *a\n  b: 2\n", "a:\n  !k b: 1\nc:\n  b: 2\n"},
-		{"standard tags and the bare tag are applied", "a: !!str 1\nb: !!int \"7\"\nc: ! 12\nd: ! {x: 1}\ne: !!set {x}\nf: !!binary gIGC\n",
-			"a: \"1\"\nb: 7\nc: \"12\"\nd:\n  x: 1\ne:\n  x: null\nf: !!binary gIGC\n"},
+		{"core tags and the bare tag are applied", "a: !!str 1\nb: !!int \"7\"\nc: ! 12\nd: ! {x: 1}\ne: !!map {x: !!null }\nf: !!binary gIGC\ng: !!float 1\nh: !!seq [!!bool true]\ni: !<tag:yaml.org,2002:str> 1\n!!merge <<: {j: !!timestamp 2020-01-01}\n",
+			"a: \"1\"\nb: 7\nc: \"12\"\nd:\n  x: 1\ne:\n  x: null\nf: !!binary gIGC\ng: 1\nh:\n  - true\ni: \"1\"\nj: 2020-01-01T00:00:00Z\n"},
+		{"!! tags that are not core tags", "a: !!set {w, v}\nb: !!omap [z: 010, x: 2]\nc: !!pairs\n  - z: 1\nd: !!value =\ne: !!foo 0755\nf: !!foo \"12\"\n!!foo g: !!foo\n",
+			"a: !!set\n  v: null\n  w: null\nb: !!omap\n  - z: 8\n  - x: 2\nc: !!pairs\n  - z: 1\nd: !!value =\ne: !!foo 0755\nf: !!foo \"12\"\n!!foo g: !!foo\n"},
+		{"!! tags are written in short form", "%TAG !y! tag:yaml.org,2002:\n---\na: !<tag:yaml.org,2002:set> {x}\nb: !y!foo 1\n", "a: !!set\n  x: null\nb: !!foo 1\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

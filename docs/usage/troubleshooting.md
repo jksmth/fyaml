@@ -59,6 +59,12 @@ fyaml /path/to/pack
 
 **Solution:** Use YAML output if the program that reads the file needs the tag. Otherwise no action is needed. See [Custom Tags](output-format.md#custom-tags).
 
+**"!Defaults at a.yml:2:7 was dropped because << copies only the entries of a map"**
+
+- The input has a custom tag directly on a map that is merged with `<<`, as in `<<: !Defaults {a: 1}`
+
+**Solution:** Remove the tag, or move it to the map that contains the `<<`.
+
 **"!hide at a.yml:2:4: this tag is reserved for a future version of fyaml"**
 
 - `!hide` is reserved, so fyaml does not pass it through like other custom tags

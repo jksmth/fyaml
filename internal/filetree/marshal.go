@@ -44,7 +44,7 @@ type Options struct {
 	anchorRegistry  *anchorRegistry   // Internal: populated during processing when cross-file anchors enabled
 	anchorPlugin    *fyamlAnchors     // Internal: Alias-Data plugin, created once per Options
 	anchorHint      *anchorHintPolicy // Internal: names the file that defines an unknown alias when anchors are off
-	tagFiles        tagFiles          // Internal: file of each custom-tagged node, for JSON warnings
+	tagOrigins      *tagOrigins       // Internal: where custom tags were written, for warnings
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.
@@ -138,8 +138,8 @@ func (o *Options) deepMerge() bool {
 // In preserve mode the node keeps the authored aliases, merge keys, and comments.
 // In canonical mode those are resolved; EncodeYAML then sorts the keys.
 func (n *Node) Marshal(opts *Options) (*yaml.Node, error) {
-	if opts != nil && opts.tagFiles == nil {
-		opts.tagFiles = tagFiles{}
+	if opts != nil && opts.tagOrigins == nil {
+		opts.tagOrigins = newTagOrigins()
 	}
 
 	// Phase 1: Collect anchors from all files if cross-file anchors are enabled

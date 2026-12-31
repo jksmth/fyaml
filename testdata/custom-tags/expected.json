@@ -35,8 +35,20 @@
     }
   },
   "db": "$ANSIBLE_VAULT;1.1;AES256\n3635\n",
+  "features": {
+    "alerts": null,
+    "tracing": null
+  },
   "settings": {
     "timeout": 30
   },
+  "steps": [
+    {
+      "fetch": 1
+    },
+    {
+      "build": 2
+    }
+  ],
   "tagged": "value"
 }

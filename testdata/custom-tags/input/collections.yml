@@ -1,0 +1,2 @@
+features: !!set {tracing, alerts}
+steps: !!omap [fetch: 1, build: 2]

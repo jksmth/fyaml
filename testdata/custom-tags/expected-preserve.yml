@@ -24,3 +24,5 @@ Resources:
     Extra:
       <<: *props
       Count: 4
+features: !!set {tracing: '', alerts: ''}
+steps: !!omap [{fetch: 1}, {build: 2}]

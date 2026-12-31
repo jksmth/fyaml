@@ -7,12 +7,18 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// tags.go handles custom tags: every tag that YAML does not define itself, such as
-// !Ref or !<tag:example.com,2000:x>. YAML output keeps them and JSON drops them.
+// tags.go handles custom tags: every tag that is not a core tag, such as !Ref, !!set or
+// !<tag:example.com,2000:x>. YAML output keeps them and JSON drops them.
 
 // hideTag is reserved so that it can get a meaning later without changing the output
 // of files that already use it.
 const hideTag = "!hide"
+
+// coreTags are the tags go-yaml processes. It treats any other !! tag as unknown.
+var coreTags = map[string]bool{
+	tagNull: true, tagBool: true, tagInt: true, tagFloat: true, tagTime: true,
+	tagString: true, tagBinary: true, tagMerge: true, tagMap: true, tagSeq: true,
+}
 
 // customTag returns the custom tag of n, or "" if n has none. The bare "!" is not a
 // custom tag: it only says that the value is a plain string, map, or list.
@@ -20,29 +26,50 @@ func customTag(n *yaml.Node) string {
 	if n.Kind == yaml.AliasNode {
 		return "" // the tag belongs to the node the alias points to
 	}
-	if tag := n.ShortTag(); !strings.HasPrefix(tag, "!!") {
+	if tag := n.ShortTag(); !coreTags[tag] {
 		return tag
 	}
 	return ""
 }
 
-// tagFiles records the file each custom-tagged node was written in. A node has only a
-// line number, and by the time JSON is written its file has been merged with others.
-type tagFiles map[*yaml.Node]string
+// tagOrigins holds what a node cannot say itself about where custom tags came from.
+type tagOrigins struct {
+	// files has the file each custom-tagged node was written in. A node has only a line
+	// number, and by the time output is written its file has been merged with others.
+	files map[*yaml.Node]string
+	// merged has the custom-tagged maps and lists written directly after << in a map.
+	// Their entries are in the resolved map, but the tag has no place there.
+	merged map[*yaml.Node][]*yaml.Node
+}
 
-// copy records that to was made from from. Safe to call on a nil map.
-func (f tagFiles) copy(to, from *yaml.Node) {
-	if file, ok := f[from]; ok {
-		f[to] = file
+func newTagOrigins() *tagOrigins {
+	return &tagOrigins{files: map[*yaml.Node]string{}, merged: map[*yaml.Node][]*yaml.Node{}}
+}
+
+// copy records that to was made from from. Safe to call on nil receiver.
+func (o *tagOrigins) copy(to, from *yaml.Node) {
+	if o == nil {
+		return
+	}
+	if file, ok := o.files[from]; ok {
+		o.files[to] = file
 	}
 }
 
-// files returns the tag file table, or nil if there is none. Safe to call on nil receiver.
-func (o *Options) files() tagFiles {
+// addMerged records that the tags of sources were lost when they were merged into n.
+// Safe to call on nil receiver.
+func (o *tagOrigins) addMerged(n *yaml.Node, sources []*yaml.Node) {
+	if o != nil && len(sources) > 0 {
+		o.merged[n] = append(o.merged[n], sources...)
+	}
+}
+
+// origins returns the tag origins, or nil if there are none. Safe to call on nil receiver.
+func (o *Options) origins() *tagOrigins {
 	if o == nil {
 		return nil
 	}
-	return o.tagFiles
+	return o.tagOrigins
 }
 
 // reservedTagError reports a use of a tag that fyaml reserves.
@@ -62,8 +89,8 @@ func recordTags(n *yaml.Node, file string, opts *Options) error {
 		if tag == hideTag {
 			return &reservedTagError{tag: tag, at: nodeAt(file, n)}
 		}
-		if files := opts.files(); files != nil {
-			files[n] = file
+		if origins := opts.origins(); origins != nil {
+			origins.files[n] = file
 		}
 	}
 	for _, child := range n.Content {
@@ -76,29 +103,43 @@ func recordTags(n *yaml.Node, file string, opts *Options) error {
 
 // mergeTag gives dst the custom tag of src, if src has one, when src is merged into it.
 func mergeTag(dst, src *yaml.Node, opts *Options) {
+	origins := opts.origins()
+	if origins != nil {
+		origins.addMerged(dst, origins.merged[src])
+	}
 	if customTag(src) == "" {
 		return
 	}
 	dst.Tag, dst.Line, dst.Column = src.Tag, src.Line, src.Column
-	opts.files().copy(dst, src)
+	origins.copy(dst, src)
 }
 
-// warnDroppedTags logs each custom tag in a resolved tree that is about to be written
-// as JSON. A tag reached through several aliases or includes is reported once, at the
-// place it is written.
-func warnDroppedTags(n *yaml.Node, opts *Options) {
-	files := opts.files()
+// warnDroppedTags logs each custom tag that is lost when a resolved tree is written: the
+// tags of merge sources, and in JSON all others too. A tag reached through several
+// aliases or includes is reported once, at the place it is written.
+func warnDroppedTags(n *yaml.Node, opts *Options, json bool) {
+	origins := opts.origins()
+	if origins == nil {
+		origins = &tagOrigins{}
+	}
 	seen := map[string]bool{}
+	warn := func(n *yaml.Node, reason string) {
+		tag := customTag(n)
+		if !strings.HasPrefix(tag, "!") {
+			tag = "!<" + tag + ">"
+		}
+		if at := nodeAt(origins.files[n], n); !seen[at] {
+			seen[at] = true
+			opts.log().Warnf("%s at %s was dropped because %s", tag, at, reason)
+		}
+	}
 	var walk func(n *yaml.Node)
 	walk = func(n *yaml.Node) {
-		if tag := customTag(n); tag != "" {
-			if !strings.HasPrefix(tag, "!") {
-				tag = "!<" + tag + ">"
-			}
-			if at := nodeAt(files[n], n); !seen[at] {
-				seen[at] = true
-				opts.log().Warnf("%s at %s was dropped because JSON has no tags", tag, at)
-			}
+		if json && customTag(n) != "" {
+			warn(n, "JSON has no tags")
+		}
+		for _, source := range origins.merged[n] {
+			warn(source, "<< copies only the entries of a map")
 		}
 		for _, child := range n.Content {
 			walk(child)

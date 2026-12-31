@@ -653,7 +653,7 @@ fyaml config/ -f yaml
 - `yaml` - Outputs YAML format (default)
 - `json` - Outputs JSON format with 2-space indentation
 - `!!binary` values are JSON strings of the original base64 text (whitespace removed). See [Binary Data](usage/output-format.md#binary-data)
-- Custom tags such as `!Ref` are kept in YAML. JSON drops them, keeps the values, and prints a warning for each. See [Custom Tags](usage/output-format.md#custom-tags)
+- Custom tags such as `!Ref` and `!!set` are kept in YAML. JSON drops them, keeps the values, and prints a warning for each. See [Custom Tags](usage/output-format.md#custom-tags)
 - Empty output behavior differs by format (see below)
 
 **Examples:**
@@ -880,7 +880,7 @@ fyaml -m preserve         # Preserve order and comments
 
 - All map keys are sorted alphabetically
 - Comments are removed from output
-- Custom tags such as `!Ref` are kept
+- Custom tags such as `!Ref` and `!!set` are kept
 - Deterministic output
 - Ideal for tools that don't care about key ordering or comments, and when sorted keys make diffs more readable
 

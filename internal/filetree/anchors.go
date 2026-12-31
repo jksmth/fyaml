@@ -36,7 +36,7 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 				node.Anchor, ctx.filePath)
 		}
 
-		ctx.registry.anchors[node.Anchor] = deepCopyNode(node, ctx.opts.files())
+		ctx.registry.anchors[node.Anchor] = deepCopyNode(node, ctx.opts.origins())
 	}
 
 	for _, child := range node.Content {
@@ -71,7 +71,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		PackDir:                opts.PackDir,
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
 		anchorRegistry:         registry,
-		tagFiles:               opts.files(),
+		tagOrigins:             opts.origins(),
 		Indent:                 opts.Indent,
 		CompactSeqIndent:       opts.CompactSeqIndent,
 		QuotePreference:        opts.QuotePreference,
@@ -137,21 +137,21 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	return registry, nil
 }
 
-// deepCopyNode creates a deep copy of a yaml.Node. files is updated for the copy.
-func deepCopyNode(node *yaml.Node, files tagFiles) *yaml.Node {
+// deepCopyNode creates a deep copy of a yaml.Node. origins is updated for the copy.
+func deepCopyNode(node *yaml.Node, origins *tagOrigins) *yaml.Node {
 	if node == nil {
 		return nil
 	}
 
 	// Shallow copy all fields (Alias pointer is copied as-is; will be resolved by yaml.v4)
 	copy := *node
-	files.copy(&copy, node)
+	origins.copy(&copy, node)
 
 	// Deep copy content, preserving nil vs empty slice distinction
 	if node.Content != nil {
 		copy.Content = make([]*yaml.Node, len(node.Content))
 		for i, child := range node.Content {
-			copy.Content[i] = deepCopyNode(child, files)
+			copy.Content[i] = deepCopyNode(child, origins)
 		}
 	}
 

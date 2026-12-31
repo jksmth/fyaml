@@ -14,6 +14,7 @@ import (
 // tree is rewritten in place first; in preserve mode it is written as it is.
 func EncodeYAML(node *yaml.Node, opts *Options) ([]byte, error) {
 	if node != nil && opts.canonical() {
+		warnDroppedTags(node, opts, false)
 		if err := canonicalize(node, opts); err != nil {
 			return nil, err
 		}
@@ -42,14 +43,14 @@ func EncodeJSON(node *yaml.Node, opts *Options) ([]byte, error) {
 	}
 	if !opts.canonical() {
 		// Preserve mode still holds aliases and merge keys, which JSON cannot express.
-		resolved, err := resolveNode(node, opts.files())
+		resolved, err := resolveNode(node, opts.origins())
 		if err != nil {
 			return nil, fmt.Errorf("failed to decode node for JSON: %w", err)
 		}
 		node = resolved
 	}
 
-	warnDroppedTags(node, opts)
+	warnDroppedTags(node, opts, true)
 
 	var compact, out bytes.Buffer
 	if err := writeJSON(&compact, node); err != nil {

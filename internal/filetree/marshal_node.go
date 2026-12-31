@@ -129,7 +129,7 @@ func (n *Node) marshalLeafNode(opts *Options) (*yaml.Node, error) {
 	if err != nil || node == nil || !opts.canonical() {
 		return node, err
 	}
-	resolved, err := resolveNode(node, opts.files())
+	resolved, err := resolveNode(node, opts.origins())
 	if err != nil {
 		return nil, formatYAMLError(err, n.FullPath)
 	}
