@@ -373,11 +373,61 @@ func TestUnpack_NoClobberWithoutForce(t *testing.T) {
 	if err == nil {
 		t.Fatal("write without force should not clobber an existing file")
 	}
+	if !strings.Contains(err.Error(), "@.yml") {
+		t.Fatalf("exists error should name the file: %v", err)
+	}
 	body, readErr := os.ReadFile(filepath.Join(dir, "@.yml"))
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
 	if string(body) != "old: true\n" {
 		t.Fatalf("existing file was overwritten: %s", body)
+	}
+}
+
+func TestUnpack_NoClobberLinkFallback(t *testing.T) {
+	unpackLink = func(root *os.Root, oldname, newname string) error {
+		return &os.LinkError{Op: "link", Old: oldname, New: newname, Err: os.ErrPermission}
+	}
+	t.Cleanup(func() { unpackLink = nil })
+
+	dir := filepath.Join(t.TempDir(), "out")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeUnpackTree(dir, map[string][]byte{"@.yml": []byte("new: true\n")}, false); err != nil {
+		t.Fatalf("fallback placement: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "@.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "new: true\n" {
+		t.Fatalf("fallback wrote %q", body)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "@.yml" {
+		t.Fatalf("fallback left extra files: %v", entries)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "@.yml"), []byte("old: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = writeUnpackTree(dir, map[string][]byte{"@.yml": []byte("again: true\n")}, false)
+	if err == nil {
+		t.Fatal("fallback should still refuse an existing file")
+	}
+	if !strings.Contains(err.Error(), "@.yml") {
+		t.Fatalf("fallback exists error should name the file: %v", err)
+	}
+	body, err = os.ReadFile(filepath.Join(dir, "@.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "old: true\n" {
+		t.Fatalf("fallback overwritten an existing file: %s", body)
 	}
 }

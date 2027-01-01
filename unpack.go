@@ -18,6 +18,10 @@ import (
 // tree is written to the self-check temporary directory.
 var unpackAfterTempWrite func(tempDir string)
 
+// unpackLink is a test seam. When set, it replaces the hard-link step used
+// for no-clobber placement without --force.
+var unpackLink func(root *os.Root, oldname, newname string) error
+
 // UnpackOptions configures how a YAML file is split into a folder tree.
 // Unset fields use the documented defaults.
 //

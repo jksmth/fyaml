@@ -75,7 +75,7 @@ With `--force`, the self-check packs a merged view built the way pack walks the 
 
 Unpack refuses a planned path whose parent or target is a symlink, a symlinked directory, or would escape the destination. Writes go through the destination directory and stage every file beside its target. Before a `--force` overwrite, unpack copies the existing file to a temporary file in the same folder. A failure removes the temporary files and any file created in that run, and restores each overwritten file from that copy. Pre-existing files that were not overwritten are not deleted.
 
-Without `--force`, the final placement does not replace a file that appeared after the destination check. Concurrent unpack runs on the same destination are unsupported.
+Without `--force`, the final placement does not replace a file that appeared after the destination check. Unpack first hard-links the staged file into place. If the filesystem rejects the hard link for a reason other than the destination already existing, unpack creates the destination with exclusive create, copies the staged bytes, and syncs the file. An existing destination stays an error and names the file. Concurrent unpack runs on the same destination are unsupported.
 
 ## What stays in the parent file
 

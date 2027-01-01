@@ -536,7 +536,43 @@ func placeStagedFile(root *os.Root, tmp, dest string, force bool) error {
 	if force {
 		return root.Rename(tmp, dest)
 	}
-	if err := root.Link(tmp, dest); err != nil {
+	if err := linkStagedFile(root, tmp, dest); err != nil {
+		if os.IsExist(err) {
+			return err
+		}
+		return copyStagedFileExclusive(root, tmp, dest)
+	}
+	return root.Remove(tmp)
+}
+
+func linkStagedFile(root *os.Root, tmp, dest string) error {
+	if unpackLink != nil {
+		return unpackLink(root, tmp, dest)
+	}
+	return root.Link(tmp, dest)
+}
+
+func copyStagedFileExclusive(root *os.Root, tmp, dest string) error {
+	body, err := root.ReadFile(tmp)
+	if err != nil {
+		return err
+	}
+	f, err := root.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(body); err != nil {
+		_ = f.Close()
+		_ = root.Remove(dest)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		_ = root.Remove(dest)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = root.Remove(dest)
 		return err
 	}
 	return root.Remove(tmp)
