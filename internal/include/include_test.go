@@ -2075,3 +2075,47 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 		}
 	})
 }
+
+func TestProcessIncludeTag_KeepsSiteAnchor(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeIncludeFile(t, tmpDir, "piece.yml", "name: Lint\n")
+	writeIncludeFile(t, tmpDir, "app.yml", "lint: &lint !include piece.yml\n")
+
+	raw, err := os.ReadFile(filepath.Join(tmpDir, "app.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var node yaml.Node
+	if err := yaml.Load(raw, &node); err != nil {
+		t.Fatal(err)
+	}
+
+	var gotAnchor string
+	err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, absDir, func(_ *yaml.Node, _ string, siteAnchor string) error {
+		gotAnchor = siteAnchor
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotAnchor != "lint" {
+		t.Fatalf("siteAnchor = %q, want lint", gotAnchor)
+	}
+	if node.Content[0].Content[1].Anchor != "lint" {
+		t.Fatalf("include-site anchor = %q, want lint", node.Content[0].Content[1].Anchor)
+	}
+
+	if err := yaml.Load(raw, &node); err != nil {
+		t.Fatal(err)
+	}
+	err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, absDir, func(_ *yaml.Node, _ string, _ string) error {
+		return fmt.Errorf("included callback failed")
+	})
+	if err == nil || !strings.Contains(err.Error(), "included callback failed") {
+		t.Fatalf("callback error = %v", err)
+	}
+}

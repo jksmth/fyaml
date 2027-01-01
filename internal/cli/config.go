@@ -27,6 +27,7 @@ func configAnchors() (string, error) {
 	if err != nil || path == "" {
 		return "", err
 	}
+	// #nosec G304 -- path is one of the fixed config candidate names in the working directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("failed to read config file %s: %w", path, err)

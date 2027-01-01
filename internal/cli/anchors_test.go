@@ -147,4 +147,82 @@ func TestCLI_AnchorsEnvAndConfig(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `"file"`) {
 		t.Fatalf("invalid config error = %v", err)
 	}
+
+	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("mode: preserve\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil {
+		t.Fatal("config without anchors should leave the default document scope")
+	}
+
+	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil {
+		t.Fatal("empty config should leave the default document scope")
+	}
+
+	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("anchors: [\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil || !strings.Contains(err.Error(), "invalid config file") {
+		t.Fatalf("invalid yaml config error = %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("- item\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil || !strings.Contains(err.Error(), "expected a map") {
+		t.Fatalf("non-map config error = %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("anchors:\n  nested: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil || !strings.Contains(err.Error(), "invalid anchors") {
+		t.Fatalf("non-scalar anchors error = %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("anchors: global\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "fyaml.yml"), []byte("anchors: folder\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil || !strings.Contains(err.Error(), "multiple config files found") {
+		t.Fatalf("multiple config error = %v", err)
+	}
+
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack, "--anchors", "nope", "--enable-anchors"})
+	if err == nil || !strings.Contains(err.Error(), `"nope"`) {
+		t.Fatalf("invalid --anchors with alias error = %v", err)
+	}
+
+	if err := os.Remove(filepath.Join(work, "fyaml.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(work, ".fyaml.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(work, ".fyaml.yml"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil || !strings.Contains(err.Error(), "failed to read config file") {
+		t.Fatalf("unreadable config error = %v", err)
+	}
 }
