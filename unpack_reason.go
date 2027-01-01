@@ -8,7 +8,7 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-func extractBlockReason(key, val *yaml.Node, lowerNames map[string]string) (UnpackReason, string) {
+func extractBlockReason(key, val *yaml.Node) (UnpackReason, string) {
 	if key.Kind != yaml.ScalarNode || !isStringKey(key) {
 		return UnpackReasonUnsafeName, "non-string key"
 	}
@@ -33,21 +33,7 @@ func extractBlockReason(key, val *yaml.Node, lowerNames map[string]string) (Unpa
 	if val.Anchor != "" {
 		return UnpackReasonAnchor, "anchor on value"
 	}
-	return collisionReason(key.Value, lowerNames)
-}
-
-func collisionReason(name string, lowerNames map[string]string) (UnpackReason, string) {
-	if lowerNames == nil {
-		return "", ""
-	}
-	prev, ok := lowerNames[nameFold(name)]
-	if !ok {
-		return "", ""
-	}
-	if prev != name {
-		return UnpackReasonUnsafeName, collisionMessage(name, prev)
-	}
-	return UnpackReasonDuplicateKey, "duplicate key"
+	return "", ""
 }
 
 func fileMapStayReason(val *yaml.Node) (UnpackReason, string) {
@@ -102,7 +88,7 @@ func caseCollisions(m *yaml.Node) map[string][]string {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		key := m.Content[i]
 		val := m.Content[i+1]
-		if reason, _ := extractBlockReason(key, val, nil); reason != "" {
+		if reason, _ := extractBlockReason(key, val); reason != "" {
 			continue
 		}
 		lower := nameFold(key.Value)

@@ -190,11 +190,10 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	var files []plannedFile
 	var extracted []string
 	collisions := caseCollisions(m)
-	lowerNames := map[string]string{}
 	keptMark := len(st.plan.kept)
 
 	for i := 0; i+1 < len(m.Content); i += 2 {
-		childFiles, name, err := st.planChild(m.Content[i], m.Content[i+1], path, display, atRoot, splitOne, collisions, lowerNames, stayed)
+		childFiles, name, err := st.planChild(m.Content[i], m.Content[i+1], path, display, atRoot, splitOne, collisions, stayed)
 		if err != nil {
 			return nil, nil, false, nil, err
 		}
@@ -216,7 +215,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	return files, extracted, true, stayed, nil
 }
 
-func (st *planState) planChild(key, val *yaml.Node, path []string, display string, atRoot, splitOne bool, collisions map[string][]string, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
+func (st *planState) planChild(key, val *yaml.Node, path []string, display string, atRoot, splitOne bool, collisions map[string][]string, stayed *yaml.Node) ([]plannedFile, string, error) {
 	childPath, childDisplay := childPathOf(path, display, key)
 	open, childSplitOne := st.childOpen(childPath, splitOne)
 	if !open {
@@ -227,7 +226,7 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 	if msg, ok := st.forceStay[childDisplay]; ok {
 		return st.stay(stayed, key, val, childDisplay, UnpackReasonAnchor, msg), "", nil
 	}
-	if reason, msg := extractBlockReason(key, val, lowerNames); reason != "" {
+	if reason, msg := extractBlockReason(key, val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
 	if names := collisions[nameFold(key.Value)]; len(names) > 1 {
@@ -238,9 +237,9 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, collisionMessage(key.Value, sibling)), "", nil
 	}
 	if atRoot || childSplitOne || hasDeeperSplit(childPath, st.specs) {
-		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, childSplitOne, lowerNames, stayed)
+		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, childSplitOne, stayed)
 	}
-	return st.planFileChild(key, val, childDisplay, lowerNames, stayed)
+	return st.planFileChild(key, val, childDisplay, stayed)
 }
 
 func (st *planState) childOpen(path []string, splitOne bool) (bool, bool) {
@@ -258,7 +257,7 @@ func (st *planState) childOpen(path []string, splitOne bool) (bool, bool) {
 	return open, childSplitOne
 }
 
-func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, childDisplay string, atRoot, splitOne, childSplitOne bool, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
+func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, childDisplay string, atRoot, splitOne, childSplitOne bool, stayed *yaml.Node) ([]plannedFile, string, error) {
 	if reason, msg := folderMapStayReason(val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
@@ -268,16 +267,15 @@ func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, ch
 		return nil, "", err
 	}
 	if !wrote {
-		return st.folderFallback(key, val, childDisplay, atRoot, splitOne, lowerNames, stayed)
+		return st.folderFallback(key, val, childDisplay, atRoot, splitOne, stayed)
 	}
 	prefixed := prefixFiles(key.Value, childFiles)
-	lowerNames[nameFold(key.Value)] = key.Value
 	return prefixed, key.Value + "/", nil
 }
 
-func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, atRoot, splitOne bool, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
+func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, atRoot, splitOne bool, stayed *yaml.Node) ([]plannedFile, string, error) {
 	if !atRoot && splitOne {
-		return st.planFileChild(key, val, childDisplay, lowerNames, stayed)
+		return st.planFileChild(key, val, childDisplay, stayed)
 	}
 	if childrenAreMaps(val) {
 		appendMap(stayed, key, val)
@@ -298,7 +296,7 @@ func childrenAreMaps(m *yaml.Node) bool {
 	return false
 }
 
-func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
+func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, stayed *yaml.Node) ([]plannedFile, string, error) {
 	if len(key.Value)+len(st.ext) > 255 {
 		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, "unsafe file name"), "", nil
 	}
@@ -306,7 +304,6 @@ func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, low
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
 	name := key.Value + st.ext
-	lowerNames[nameFold(key.Value)] = key.Value
 	return []plannedFile{{Rel: name, Node: val}}, name, nil
 }
 

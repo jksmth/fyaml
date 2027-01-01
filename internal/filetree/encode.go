@@ -69,26 +69,43 @@ func constructPackedYAML(data []byte) error {
 }
 
 func uniqueMappingKeys(n *yaml.Node) error {
+	if key, first := duplicateKey(n, keyValue); key != nil {
+		return fmt.Errorf("mapping key %q already defined at line %d", key.Value, first.Line)
+	}
+	return nil
+}
+
+// DuplicateKey returns the first mapping key in n that pack would reject as a
+// repeat in either mode, and the earlier key it repeats. Preserve mode compares
+// type and value, so 1 and 0x1 are the same key. Canonical mode compares text, so
+// 1 and "1" are the same key. Both results are nil if no key repeats.
+func DuplicateKey(n *yaml.Node) (key, first *yaml.Node) {
+	if key, first = duplicateKey(n, keyValue); key != nil {
+		return key, first
+	}
+	return duplicateKey(n, func(key *yaml.Node) any { return [2]any{key.Kind, key.Value} })
+}
+
+func duplicateKey(n *yaml.Node, id keyID) (key, first *yaml.Node) {
 	if n == nil {
-		return nil
+		return nil, nil
 	}
 	if n.Kind == yaml.MappingNode {
-		seen := make(map[any]int, len(n.Content)/2)
+		seen := make(map[any]*yaml.Node, len(n.Content)/2)
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			key := n.Content[i]
-			id := keyValue(key)
-			if line, ok := seen[id]; ok {
-				return fmt.Errorf("mapping key %q already defined at line %d", key.Value, line)
+			if first, ok := seen[id(key)]; ok {
+				return key, first
 			}
-			seen[id] = key.Line
+			seen[id(key)] = key
 		}
 	}
 	for _, child := range n.Content {
-		if err := uniqueMappingKeys(child); err != nil {
-			return err
+		if key, first := duplicateKey(child, id); key != nil {
+			return key, first
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // EncodeYAML writes the tree returned by Marshal as YAML. In canonical mode the

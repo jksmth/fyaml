@@ -106,6 +106,12 @@ An empty file is an error, and unpack writes nothing:
 cannot unpack FILE: it is empty
 ```
 
+A key that appears twice in one map is an error, at any depth. Unpack rejects what either pack mode would: `1` and `0x1` are the same key in preserve mode, and `1` and `"1"` are the same key in canonical mode.
+
+```
+cannot unpack FILE: line 4:3: mapping key "build" already defined at line 2
+```
+
 A `--split` pattern that matches nothing is an error, and the message names the pattern.
 
 A top-level list or scalar is an error, and unpack writes nothing:

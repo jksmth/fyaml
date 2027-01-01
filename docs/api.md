@@ -405,7 +405,6 @@ The struct fields are the stable contract. `Tree()` and `Summary()` are presenta
 - `anchor` - an anchor on the value that a file or folder would drop
 - `key-style` - quoting, a file-name quote, or a key tag that pack would change
 - `value-style` - flow style or an explicit tag on the value
-- `duplicate-key` - the same key appears more than once
 
 The human wording is in `UnpackKept.Message`. New reasons may be added in minor releases, for example when list splitting arrives. Callers should handle unknown values.
 

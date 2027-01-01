@@ -183,7 +183,7 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 - Concurrent unpack runs on the same destination are unsupported.
 - Unpack refuses a planned path whose parent or target is a symlink, or whose target is not a regular file.
 - List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are parsed and rejected. List splitting will be added later.
-- JSON input, multi-document input, and an empty file are errors. An empty file reports `cannot unpack FILE: it is empty`.
+- JSON input, multi-document input, duplicate keys, and an empty file are errors. An empty file reports `cannot unpack FILE: it is empty`.
 - A `--split` pattern that matches nothing is an error, and the message names the pattern.
 - A top-level list or scalar is an error, and unpack writes nothing: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
 - `--split 'services.*.environment'` splits one level inside each service environment.

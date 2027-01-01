@@ -96,10 +96,25 @@ func TestUnpack_StayReasons(t *testing.T) {
 	}
 }
 
-func TestCollisionReason_DuplicateKey(t *testing.T) {
-	reason, msg := collisionReason("build", map[string]string{nameFold("build"): "build"})
-	if reason != UnpackReasonDuplicateKey || msg != "duplicate key" {
-		t.Fatalf("collisionReason = %q %q, want %q duplicate key", reason, msg, UnpackReasonDuplicateKey)
+func TestUnpack_RefusesDuplicateKeys(t *testing.T) {
+	tests := []struct {
+		name, body, want string
+	}{
+		{"top level", "b: 1\na: 2\nb: 3\n", `line 3:1: mapping key "b" already defined at line 1`},
+		{"split map", "jobs:\n  build:\n    x: 1\n  build:\n    x: 2\n", `line 4:3: mapping key "build" already defined at line 2`},
+		{"inside a list", "a:\n  - k: 1\n    k: 1\n", `line 3:5: mapping key "k" already defined at line 2`},
+		{"same integer", "a:\n  1: x\n  0x1: y\n", `line 3:3: mapping key "0x1" already defined at line 2`},
+		{"same text", "a:\n  1: x\n  \"1\": y\n", `line 3:3: mapping key "1" already defined at line 2`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file := writeUnpackInput(t, "a.yml", tt.body)
+			_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: unpackDest(t)})
+			want := "cannot unpack " + file + ": " + tt.want
+			if !errors.Is(err, ErrUnpackUnsupportedInput) || err.Error() != want {
+				t.Fatalf("err = %v, want %q", err, want)
+			}
+		})
 	}
 }
 

@@ -111,8 +111,6 @@ const (
 	// UnpackReasonValueStyle means flow style or an explicit tag on the value
 	// cannot be kept in a file or folder.
 	UnpackReasonValueStyle UnpackReason = "value-style"
-	// UnpackReasonDuplicateKey means the same key appears more than once.
-	UnpackReasonDuplicateKey UnpackReason = "duplicate-key"
 )
 
 // UnpackKept is one entry that stayed in a parent @ file.
@@ -360,6 +358,9 @@ func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log L
 	}
 	if len(docs) > 1 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("multi-document input is not supported: %s", filename))
+	}
+	if key, first := filetree.DuplicateKey(docs[0]); key != nil {
+		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: line %d:%d: mapping key %q already defined at line %d", filename, key.Line, key.Column, key.Value, first.Line))
 	}
 	return docs[0], nil
 }
