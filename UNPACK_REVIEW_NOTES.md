@@ -1,0 +1,74 @@
+# fyaml unpack (#240): `--force` answer and fix checklist
+
+Working notes for #240. Remove this file before merging.
+
+## Part 1: should `unpack` have `--force` in 2.0?
+
+**Recommendation: drop it from 2.0.** Make the destination rule "empty or new folder only". Add a flag later if a real need shows up.
+
+### The use cases don't work well today
+
+All of these were run against 39b52c7.
+
+| Use case | What `--force` does now |
+| --- | --- |
+| Re-run with a finer split: `--split jobs`, then `--split 'jobs.*' --force` | Succeeds. The old `jobs/build.yml` stays and overrides the new `jobs/build/env.yml`, so **editing the new file changes nothing**. |
+| Re-run with a coarser split | Succeeds. The old `jobs/build/*.yml` files stay behind as stale duplicates. |
+| Re-run after the input lost a job | Refused, naming the stale `jobs/test.yml`. The user has to delete it by hand. |
+| Unpack `workflow.yml` into the folder it is in (H1) | Succeeds. Pack still reads `workflow.yml`, which overrides the new files, so **edits to `jobs/build.yml` change nothing**. |
+
+The cause is the same each time. The self-check proves that the folder packs to the right result *now*. It can't show that the new files are the ones pack uses, because a leftover file with the same values passes.
+
+Without `--force` there is a simple answer for each case: delete the folder and run again, or unpack into a new folder and move the files. Git already covers undoing a mistake.
+
+### Risk and cost
+
+- It is the only mode that overwrites a user's files, so it needs set-aside, restore, symlink and file-type checks, and a copy of the destination for the self-check.
+- That copy and the `left in place` list cover the whole destination, including `.git` (M3).
+- An overwritten `0600` file becomes `0644` (M4).
+- Rollback has the same flaw as M1: a failure part-way can remove files this run didn't create.
+- About 330 of the 2,748 non-test lines are only there for `--force`, plus roughly half of `unpack_fs_test.go`.
+
+### What #165 got wrong
+
+- `checkDestination` returned early with `--force`, and files were written with `MkdirAll` and `Rename` on plain paths. A symlinked folder in the destination sent writes outside it.
+- The self-check packed a temp folder holding only the planned files, so leftover files could change the real result while the check passed.
+- Files were written one by one with no rollback, so a failure left a half-written folder.
+
+#240 fixes those three, and that is where most of the lines went. H1 is the next problem in the same family, which suggests the feature is hard to define and not just hard to implement.
+
+### Is adding it later additive?
+
+Yes. Refusing a non-empty folder stays the default. `UnpackOptions.Force`, `UnpackResult.Overwritten`, `UnpackResult.LeftInPlace` and the flag can all be added in a minor release. The reverse isn't true: once 2.0 ships `--force`, tightening it is a breaking change.
+
+### If you would rather keep it
+
+Use one rule: **refuse when the destination holds any file pack would load that this run isn't writing**, and name those files. That fixes H1 and the finer and coarser re-runs. `LeftInPlace` would then only list files pack ignores, so it could go. It saves about 60 lines, and re-running with a different split still means deleting files by hand, so the flag would mostly serve re-runs with the same split.
+
+## Part 2: fixes
+
+One commit per fix. Every pushed commit builds and passes `go test ./...`.
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| C2 self-check misses changed values | in progress | Compare canonical packs of both trees. Test helper gets an independent comparison. |
+| C1 Windows | not started | Drop directory fsync. Move unix-only tests to `unpack_fs_unix_test.go`. |
+| H2 duplicate keys | not started | Reject up front using pack's key-equality rule. Drop the `duplicate-key` reason. |
+| M1 failed write removes files it didn't create | not started | Exclusive create, track only what this run made. Replaces the hard-link step. |
+| M2 comments cause refusals | not started | Compare with a dump of the source in pack order, not a re-parse of the output. |
+| A1 reported paths | not started | Use `--split` syntax, for example `config["app.yaml"]`. |
+| A2 reasons | not started | One reason per cause, in place of `not-a-map`. |
+| A3 top-level map in the result | not started | Report it with an empty path, and remove `RootReordered`. |
+| A4 list-form errors | not started | Use `ErrInvalidSplitPath`, and remove `ErrListSplitUnsupported`. |
+| A5 invalid input errors | not started | `ErrUnpackInvalidYAML`, with the cause wrapped. |
+| Low items and dead code | not started | Trailing-slash symlink, `foo` with `foo.yml`, Windows name characters, cancellation errors, quoted summary path, unused helpers. |
+| Docs | not started | `docs/usage/unpack.md`, `docs/api.md`, `docs/reference.md`. Updated with each fix. |
+
+### Left alone on purpose
+
+- H1, M3, M4 and all other `--force` behaviour, until the decision above.
+- C3 (pack writes `null` for chained cross-file aliases) and duplicate keys in preserve-mode pack. Both go in a separate PR.
+
+### Interaction with C3
+
+Once C2 is fixed, `unpack` **refuses** a split that would hit C3, because the packed values really do differ. Those splits start working when C3 is fixed.
