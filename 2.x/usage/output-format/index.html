@@ -1232,6 +1232,7 @@
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
 </code></pre></div>
 <p><code>--line-width</code> does not affect JSON. <code>encoding/json</code> writes each string on one line. Passing the flag with <code>--format json</code> is accepted and ignored, the same way <code>--quote</code> and <code>--indent-lists</code> apply only to YAML.</p>
+<p>JSON has no infinity or NaN, so a value that resolves to either is an error that names the value as written and its file, line, and column; mapping keys still become strings, the same as other non-string keys.</p>
 <h2 id="binary-data">Binary Data</h2>
 <p><code>!!binary</code> values stay tagged binary in both canonical and preserve YAML. The tag and the original base64 text are kept, including when the decoded bytes are valid UTF-8. The tag may also be written as <code>tag:yaml.org,2002:binary</code>.</p>
 <p>JSON has no binary type. Both modes write the base64 text as a JSON string. Line breaks and other whitespace in a block scalar (<code>!!binary |</code>) are removed so the string is valid base64.</p>
