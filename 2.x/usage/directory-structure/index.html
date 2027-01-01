@@ -1450,6 +1450,7 @@
 <ul>
 <li>All documents must be maps (consistent with file requirement)</li>
 <li>Documents merge in order (first to last, "later wins")</li>
+<li>In canonical mode and JSON, each document's <code>&lt;&lt;</code> merge is resolved before the documents are merged, the same as packing each document as its own file</li>
 <li>Respects <code>--merge</code> (shallow/deep)</li>
 <li>Works identically for regular files, <code>@</code> files, and root files</li>
 </ul>
