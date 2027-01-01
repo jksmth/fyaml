@@ -92,7 +92,7 @@ const (
 	// because none of its children could be split.
 	UnpackReasonNotExtracted UnpackReason = "not-extracted"
 	// UnpackReasonEmptyMap means an empty map stayed because a packed file
-	// cannot hold one.
+	// or folder cannot hold one.
 	UnpackReasonEmptyMap UnpackReason = "empty-map"
 	// UnpackReasonNonStringKey means the key is not a string, and a file or
 	// folder name always packs as one.

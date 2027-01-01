@@ -94,7 +94,7 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 - a key whose quoting or style can't be kept in a file name (`kept jobs.quoted: its quoting can't be kept in a file name`)
 - a key whose `!!str` tag can't be kept in a file name (`kept jobs.tagged: its tag can't be kept in a file name`)
 - a plain key that a file name would quote (`kept jobs.on: a file name would quote this key`)
-- an empty map (`kept a.e: empty map`)
+- an empty map that would become a file or a folder (`kept a.e: empty map`)
 - a flow-style map that would become a file (`kept a.f: flow style can't be kept in a file`) or a folder (`kept a: flow style can't be kept in a folder`)
 - an explicit `!!map` tag on a map that would become a file (`kept a.t: a !!map tag can't be kept in a file`)
 - an explicit tag on a map that would become a folder (`kept a: its tag can't be kept in a folder`)

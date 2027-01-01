@@ -124,6 +124,20 @@ func TestUnpack_ReasonPerCause(t *testing.T) {
 	}
 }
 
+func TestUnpack_EmptyFolderMapIsEmptyMap(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "a: {}\nb:\n  z: 1\n")
+	result := unpackTo(t, file, unpackDest(t), UnpackOptions{Split: []string{"a", "b"}})
+	for _, k := range result.Kept {
+		if k.Path == "a" {
+			if k.Reason != UnpackReasonEmptyMap {
+				t.Fatalf("reason = %q, want %q", k.Reason, UnpackReasonEmptyMap)
+			}
+			return
+		}
+	}
+	t.Fatalf("a was not kept: %#v", result.Kept)
+}
+
 func TestUnpack_RefusesDuplicateKeys(t *testing.T) {
 	tests := []struct {
 		name, body, want string

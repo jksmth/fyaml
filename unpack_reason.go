@@ -57,6 +57,9 @@ func folderMapStayReason(val *yaml.Node) (UnpackReason, string) {
 	if val == nil || val.Kind != yaml.MappingNode {
 		return "", ""
 	}
+	if len(val.Content) == 0 {
+		return UnpackReasonEmptyMap, "empty map"
+	}
 	if val.Style&yaml.FlowStyle != 0 {
 		return UnpackReasonValueStyle, "flow style can't be kept in a folder"
 	}
