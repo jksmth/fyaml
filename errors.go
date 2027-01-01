@@ -59,11 +59,9 @@ var (
 	// ErrUnpackDestNotEmpty is returned when the destination exists and is not empty, and Force is false.
 	ErrUnpackDestNotEmpty = errors.New("destination is not empty")
 
-	// ErrUnpackJSON is returned when the input file is JSON.
-	ErrUnpackJSON = errors.New("JSON input is not supported")
-
-	// ErrUnpackMultiDoc is returned when the input contains more than one YAML document.
-	ErrUnpackMultiDoc = errors.New("multi-document input is not supported")
+	// ErrUnpackUnsupportedInput is returned when the input cannot be unpacked:
+	// it is empty, JSON, multi-document, or its top level is a list or scalar.
+	ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
 
 	// ErrInvalidSplitPath is returned when a --split path is malformed.
 	ErrInvalidSplitPath = errors.New("invalid split path")

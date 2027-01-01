@@ -47,10 +47,10 @@ Splits a YAML file into a folder tree that `Pack` can render back.
 
 **Returns:**
 
-- `*UnpackResult` - Planned files, tree, summary, and pack-back flags
+- `*UnpackResult` - Splits, kept entries, reorders, pack-back options, and files
 - `error` - Error if unpacking fails
 
-Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
+Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`). An empty file is an error: `cannot unpack FILE: it is empty`.
 
 ### `Pack`
 
@@ -348,23 +348,48 @@ type UnpackOptions struct {
     Dir    string   // Required: destination directory
     Split  []string // Dotted paths to split; empty splits each top-level map one level
     DryRun bool     // Plan and self-check without writing
-    Force  bool     // Allow a destination that is not empty
+    Force  bool     // Write planned files into a destination that is not empty
     Logger Logger   // Optional logger
 }
 ```
 
-Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` and `Force` are off by default.
+Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` and `Force` are off by default. List splitting will be added later. A future order-prefix mode will default to on; it is not an option yet.
 
 ### `UnpackResult`
 
 ```go
 type UnpackResult struct {
-    Files     []string
-    Tree      string
-    Summary   string
-    PackFlags []string
+    Files       []string
+    Splits      []UnpackSplit
+    Kept        []UnpackKept
+    Reordered   []string
+    PackBack    UnpackPackBack
+    Overwritten []string
+    Tree        string
+    Summary     string
+}
+
+type UnpackSplit struct {
+    Path  string
+    Files []string
+    Kind  UnpackSplitKind // UnpackSplitMap today; list splits add another kind later
+}
+
+type UnpackKept struct {
+    Path    string
+    Reason  UnpackReason
+    Message string
+}
+
+type UnpackPackBack struct {
+    Options PackOptions // pass straight to Pack
+    Flags   []string    // equivalent fyaml pack CLI flags
 }
 ```
+
+`Files` are the relative paths written, or planned on a dry run. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` records the path, a typed `UnpackReason`, and the human message. `Reordered` lists the paths whose keys will pack in file name order. An empty path means the top level. `PackBack.Options` can be passed to `Pack`. `Summary` is rendered from these fields. `Force` fills `Overwritten` with existing files that were replaced.
+
+List splitting will add another `UnpackSplitKind` and `@` files with a numeric order prefix. The result type stays the same.
 
 ### `PackOptions`
 
@@ -679,11 +704,10 @@ var (
     ErrUnpackFileRequired   = errors.New("unpack file is required")
     ErrUnpackDirRequired    = errors.New("unpack directory is required")
     ErrUnpackDestNotEmpty   = errors.New("destination is not empty")
-    ErrUnpackJSON           = errors.New("JSON input is not supported")
-    ErrUnpackMultiDoc       = errors.New("multi-document input is not supported")
-    ErrInvalidSplitPath     = errors.New("invalid split path")
-    ErrListSplitUnsupported = errors.New("list splitting is not supported yet")
-    ErrUnpackSelfCheck      = errors.New("unpack self-check failed")
+    ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
+    ErrInvalidSplitPath       = errors.New("invalid split path")
+    ErrListSplitUnsupported   = errors.New("list splitting is not supported yet")
+    ErrUnpackSelfCheck        = errors.New("unpack self-check failed")
 )
 ```
 

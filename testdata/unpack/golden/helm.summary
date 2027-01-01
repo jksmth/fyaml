@@ -1,0 +1,10 @@
+split ingress into annotations.yml
+kept replicaCount: scalar
+kept image: no map children to split
+kept ingress.enabled: scalar
+kept ingress.hosts: list
+kept ingress.tls: list
+kept service: no map children to split
+ingress: keys will be packed in file name order
+top-level keys will be packed in file name order
+pack back with: fyaml pack out -m preserve

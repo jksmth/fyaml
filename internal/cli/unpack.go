@@ -33,7 +33,9 @@ fyaml pack DIR -m preserve and compares it with fyaml's preserve-mode
 rendering of the input. If they differ, unpack writes nothing.
 
 --dry-run prints the planned tree and summary and writes nothing.
---force allows a destination that is not empty.`,
+--force allows a destination that is not empty. Unpack writes only the
+planned files, leaves every other existing file in place, and reports
+each existing file it overwrites.`,
 	Args: unpackArgs,
 	RunE: runUnpack,
 }
@@ -71,6 +73,6 @@ func registerUnpackFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&unpackDryRun, "dry-run", false,
 		"Print the planned tree and summary without writing")
 	cmd.Flags().BoolVar(&unpackForce, "force", false,
-		"Write into a destination that is not empty")
+		"Write planned files into a destination that is not empty")
 	registerBoolNegations(cmd.Flags())
 }

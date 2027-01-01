@@ -128,10 +128,10 @@ func TestUnpack_CommentedActionsKeepsCommentedJob(t *testing.T) {
 func TestUnpack_HelmMixedChildren(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "out")
 	result := unpackTo(t, "testdata/unpack/helm.yml", dest, UnpackOptions{})
-	if !strings.Contains(result.Summary, "kept ingress.enabled (scalar)") {
+	if !strings.Contains(result.Summary, "kept ingress.enabled: scalar") {
 		t.Errorf("summary:\n%s", result.Summary)
 	}
-	if !strings.Contains(result.Summary, "kept ingress.hosts (list)") {
+	if !strings.Contains(result.Summary, "kept ingress.hosts: list") {
 		t.Errorf("summary:\n%s", result.Summary)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "ingress", "annotations.yml")); err != nil {
@@ -145,7 +145,7 @@ func TestUnpack_HelmMixedChildren(t *testing.T) {
 func TestUnpack_PrometheusListStays(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "out")
 	result := unpackTo(t, "testdata/unpack/prometheus.yml", dest, UnpackOptions{})
-	if !strings.Contains(result.Summary, "kept groups (list)") {
+	if !strings.Contains(result.Summary, "kept groups: list") {
 		t.Errorf("summary:\n%s", result.Summary)
 	}
 	entries, err := os.ReadDir(dest)
@@ -259,12 +259,27 @@ func TestUnpack_DestForceAndDryRun(t *testing.T) {
 		t.Fatal("dry-run wrote files")
 	}
 
-	_, err = Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, Force: true, Split: []string{"jobs"}})
+	if err := os.MkdirAll(filepath.Join(dest, "jobs"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dest, "jobs", "build.yml"), []byte("old: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	forced, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, Force: true, Split: []string{"jobs"}})
 	if err != nil {
 		t.Fatalf("force: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "build.yml")); err != nil {
 		t.Errorf("force did not write: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "keep.txt")); err != nil {
+		t.Errorf("force deleted an existing file: %v", err)
+	}
+	if len(forced.Overwritten) != 1 || forced.Overwritten[0] != "jobs/build.yml" {
+		t.Errorf("Overwritten = %v, want [jobs/build.yml]", forced.Overwritten)
+	}
+	if !strings.Contains(forced.Summary, "overwrote jobs/build.yml") {
+		t.Errorf("summary missing overwrite:\n%s", forced.Summary)
 	}
 }
 
@@ -278,8 +293,10 @@ func TestUnpack_Errors(t *testing.T) {
 		wantErr error
 		substr  string
 	}{
-		{name: "json", file: "a.json", body: `{"a":1}`, wantErr: ErrUnpackJSON, substr: "JSON input is not supported"},
-		{name: "multi", file: "a.yml", body: "a: 1\n---\nb: 2\n", wantErr: ErrUnpackMultiDoc, substr: "multi-document input is not supported"},
+		{name: "json", file: "a.json", body: `{"a":1}`, wantErr: ErrUnpackUnsupportedInput, substr: "JSON input is not supported"},
+		{name: "multi", file: "a.yml", body: "a: 1\n---\nb: 2\n", wantErr: ErrUnpackUnsupportedInput, substr: "multi-document input is not supported"},
+		{name: "empty", file: "empty.yml", body: "", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
+		{name: "unmatched", file: "a.yml", body: "a: 1\n", split: []string{"jobs"}, wantErr: ErrInvalidSplitPath, substr: "jobs did not match any key"},
 		{name: "list split", file: "a.yml", body: "groups: []\n", split: []string{"groups[name]"}, wantErr: ErrListSplitUnsupported, substr: "list splitting is not supported yet"},
 		{name: "items", file: "a.yml", body: "items: []\n", split: []string{"items[]"}, wantErr: ErrListSplitUnsupported, substr: "#137"},
 		{name: "bad path", file: "a.yml", body: "a: 1\n", split: []string{"jobs."}, wantErr: ErrInvalidSplitPath, substr: "invalid split path"},
@@ -335,6 +352,9 @@ func TestUnpack_TopLevelListOrScalar(t *testing.T) {
 			want := fmt.Sprintf("cannot unpack %s: %s", file, tt.want)
 			if err.Error() != want {
 				t.Errorf("error = %q, want %q", err, want)
+			}
+			if !errors.Is(err, ErrUnpackUnsupportedInput) {
+				t.Errorf("error = %v, want ErrUnpackUnsupportedInput", err)
 			}
 			if _, statErr := os.Stat(dest); statErr == nil {
 				t.Fatal("top-level list or scalar wrote the destination")
@@ -482,12 +502,14 @@ func TestUnpack_CustomTagMapFileStillSplits(t *testing.T) {
 func TestUnpack_SelfCheckFailureHook(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  test:\n    y: 2\n")
 	dest := filepath.Join(t.TempDir(), "out")
-	unpackAfterTempWrite = func(tempDir string) {
-		_ = os.WriteFile(filepath.Join(tempDir, "jobs", "build.yml"), []byte("x: 99\n"), 0o600)
-	}
-	t.Cleanup(func() { unpackAfterTempWrite = nil })
-
-	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, Split: []string{"jobs"}})
+	_, err := Unpack(context.Background(), UnpackOptions{
+		File:  file,
+		Dir:   dest,
+		Split: []string{"jobs"},
+		afterTempWrite: func(tempDir string) {
+			_ = os.WriteFile(filepath.Join(tempDir, "jobs", "build.yml"), []byte("x: 99\n"), 0o600)
+		},
+	})
 	if !errors.Is(err, ErrUnpackSelfCheck) {
 		t.Fatalf("error = %v, want ErrUnpackSelfCheck", err)
 	}
@@ -514,5 +536,111 @@ func TestUnpack_NonStringKeyStays(t *testing.T) {
 	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
 	if !strings.Contains(result.Summary, "non-string key") {
 		t.Errorf("summary:\n%s", result.Summary)
+	}
+}
+
+func TestUnpack_GoldenSummaries(t *testing.T) {
+	tests := []struct {
+		name   string
+		file   string
+		split  []string
+		golden string
+	}{
+		{name: "actions", file: "testdata/unpack/actions.yml", split: []string{"jobs"}, golden: "testdata/unpack/golden/actions.summary"},
+		{name: "helm", file: "testdata/unpack/helm.yml", golden: "testdata/unpack/golden/helm.summary"},
+		{name: "compose", file: "testdata/unpack/compose.yml", split: []string{"services.*.environment"}, golden: "testdata/unpack/golden/compose.summary"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := Unpack(context.Background(), UnpackOptions{
+				File:   tt.file,
+				Dir:    "out",
+				Split:  tt.split,
+				DryRun: true,
+			})
+			if err != nil {
+				t.Fatalf("Unpack: %v", err)
+			}
+			want, err := os.ReadFile(tt.golden)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Summary != string(want) {
+				t.Fatalf("summary mismatch\ngot:\n%s\nwant:\n%s", result.Summary, want)
+			}
+		})
+	}
+}
+
+func TestUnpack_StructuredResult(t *testing.T) {
+	result, err := Unpack(context.Background(), UnpackOptions{
+		File:   "testdata/unpack/actions.yml",
+		Dir:    "out",
+		Split:  []string{"jobs"},
+		DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("Unpack: %v", err)
+	}
+	if len(result.Splits) != 1 || result.Splits[0].Path != "jobs" || result.Splits[0].Kind != UnpackSplitMap {
+		t.Fatalf("Splits = %#v", result.Splits)
+	}
+	if strings.Join(result.Splits[0].Files, ",") != "build.yml,lint.yml,test.yml" {
+		t.Errorf("split files = %v", result.Splits[0].Files)
+	}
+	wantKept := map[string]UnpackReason{
+		"name":        UnpackReasonNotSelected,
+		"on":          UnpackReasonNotSelected,
+		"permissions": UnpackReasonNotSelected,
+	}
+	if len(result.Kept) != len(wantKept) {
+		t.Fatalf("Kept = %#v", result.Kept)
+	}
+	for _, k := range result.Kept {
+		if wantKept[k.Path] != k.Reason {
+			t.Errorf("kept %s reason = %q, want %q", k.Path, k.Reason, wantKept[k.Path])
+		}
+		if k.Message == "" {
+			t.Errorf("kept %s missing message", k.Path)
+		}
+	}
+	if len(result.Reordered) != 1 || result.Reordered[0] != "jobs" {
+		t.Errorf("Reordered = %v", result.Reordered)
+	}
+	if result.PackBack.Options.Dir != "out" || result.PackBack.Options.Mode != ModePreserve {
+		t.Errorf("PackBack.Options = %#v", result.PackBack.Options)
+	}
+	if strings.Join(result.PackBack.Flags, " ") != "-m preserve" {
+		t.Errorf("PackBack.Flags = %v", result.PackBack.Flags)
+	}
+	wantFiles := []string{"@.yml", "jobs/build.yml", "jobs/lint.yml", "jobs/test.yml"}
+	if strings.Join(result.Files, ",") != strings.Join(wantFiles, ",") {
+		t.Errorf("Files = %v, want %v", result.Files, wantFiles)
+	}
+	if result.Summary != formatUnpackSummary(result, "out") {
+		t.Fatal("Summary must be rendered from the structured result")
+	}
+}
+
+func TestUnpack_ComposeEnvironmentTree(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "out")
+	unpackTo(t, "testdata/unpack/compose.yml", dest, UnpackOptions{Split: []string{"services.*.environment"}})
+	for _, name := range []string{
+		"services/web/environment/APP_ENV.yml",
+		"services/web/environment/LOG_LEVEL.yml",
+		"services/db/environment/POSTGRES.yml",
+		"services/web/@.yml",
+		"services/db/@.yml",
+	} {
+		if _, err := os.Stat(filepath.Join(dest, name)); err != nil {
+			t.Errorf("missing %s: %v", name, err)
+		}
+	}
+}
+
+func TestPlannedPath_OrderPrefix(t *testing.T) {
+	got := plannedPath(plannedFile{Rel: "alerts/@api.yml", OrderPrefix: 10})
+	if got != "alerts/@010-api.yml" {
+		t.Errorf("plannedPath = %q", got)
 	}
 }

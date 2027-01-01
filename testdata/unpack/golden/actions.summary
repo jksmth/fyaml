@@ -1,0 +1,6 @@
+split jobs into build.yml, lint.yml, test.yml
+kept name: not selected by --split
+kept on: not selected by --split
+kept permissions: not selected by --split
+jobs: keys will be packed in file name order
+pack back with: fyaml pack out -m preserve

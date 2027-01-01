@@ -16,9 +16,9 @@ func TestParseSplitPath(t *testing.T) {
 		{in: "services.*.environment", want: "services.*.environment"},
 		{in: `config["app.yaml"]`, want: `config."app.yaml"`},
 		{in: `["app.yaml"]`, want: `"app.yaml"`},
-		{in: "groups[name]", wantErr: ErrListSplitUnsupported},
-		{in: "rules[labels.severity]", wantErr: ErrListSplitUnsupported},
-		{in: "items[]", wantErr: ErrListSplitUnsupported},
+		{in: "groups[name]", want: "groups.[name]"},
+		{in: "rules[labels.severity]", want: "rules.[labels.severity]"},
+		{in: "items[]", want: "items.[]"},
 		{in: "", wantErr: ErrInvalidSplitPath},
 		{in: "jobs.", wantErr: ErrInvalidSplitPath},
 		{in: ".jobs", wantErr: ErrInvalidSplitPath},
@@ -40,5 +40,36 @@ func TestParseSplitPath(t *testing.T) {
 				t.Errorf("path = %q, want %q", formatSplitPath(got), tt.want)
 			}
 		})
+	}
+}
+
+func TestParseSplitPath_ListSegments(t *testing.T) {
+	got, err := parseSplitPath("groups[name]")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].kind != segField || got[1].kind != segGroupBy || got[1].key != "name" {
+		t.Fatalf("groups[name] = %#v", got)
+	}
+	got, err = parseSplitPath("rules[labels.severity]")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1].kind != segGroupBy || got[1].key != "labels.severity" {
+		t.Fatalf("rules[labels.severity] = %#v", got)
+	}
+	got, err = parseSplitPath("items[]")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1].kind != segPositional {
+		t.Fatalf("items[] = %#v", got)
+	}
+	got, err = parseSplitPath(`config["app.yaml"]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1].kind != segField || got[1].key != "app.yaml" || !got[1].quoted {
+		t.Fatalf("quoted field = %#v", got)
 	}
 }

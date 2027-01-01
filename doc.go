@@ -49,8 +49,7 @@
 //   - ErrUnpackFileRequired
 //   - ErrUnpackDirRequired
 //   - ErrUnpackDestNotEmpty
-//   - ErrUnpackJSON
-//   - ErrUnpackMultiDoc
+//   - ErrUnpackUnsupportedInput
 //   - ErrInvalidSplitPath
 //   - ErrListSplitUnsupported
 //   - ErrUnpackSelfCheck

@@ -1,0 +1,15 @@
+services:
+  web:
+    image: nginx
+    ports:
+      - "80:80"
+    environment:
+      APP_ENV:
+        value: production
+      LOG_LEVEL:
+        value: info
+  db:
+    image: postgres
+    environment:
+      POSTGRES:
+        password: secret

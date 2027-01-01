@@ -167,7 +167,7 @@ fyaml unpack FILE DIR [--split PATH]... [--dry-run] [--force]
 
 - `--split string` - Split this dotted path one level. Repeatable. Each segment is an exact key or `*`. Quote a key that contains dots: `config["app.yaml"]`. With no `--split`, each top-level map is split one level.
 - `--dry-run` - Print the planned tree and summary without writing
-- `--force` - Write into a destination that is not empty
+- `--force` - Write planned files into a destination that is not empty. Existing files that are not planned stay in place. A planned path that already exists is overwritten and reported.
 
 Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 
@@ -177,9 +177,13 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 - A comment on a key whose value would become a folder or file stays in the parent and is reported as `kept: has a comment that a folder can't hold`. Comments deeper inside the value survive.
 - Reordering is allowed and reported.
 - Before writing, unpack packs the planned tree as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. A mismatch writes nothing.
-- List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are rejected. List splitting is not supported yet.
-- JSON input and multi-document input are errors.
+- List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are parsed and rejected. List splitting will be added later.
+- JSON input, multi-document input, and an empty file are errors. An empty file reports `cannot unpack FILE: it is empty`.
+- A `--split` pattern that matches nothing is an error, and the message names the pattern.
 - A top-level list or scalar is an error, and unpack writes nothing: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
+- `--split 'services.*.environment'` splits one level inside each service environment.
+- `--force` writes only the planned files and does not delete anything already in the destination. A planned path that already exists is overwritten and reported.
+- Kept entries are reported as `kept PATH: reason`.
 - A key kept because its quoting, tag, or a file-name quote would change it is reported as `kept PATH: its quoting can't be kept in a file name`, `kept PATH: its tag can't be kept in a file name`, or `kept PATH: a file name would quote this key`.
 - An empty map, a flow-style map, or a map whose explicit tag a file or folder can't hold stays in the parent and is reported as `kept PATH: empty map`, `kept PATH: flow style can't be kept in a file`, `kept PATH: flow style can't be kept in a folder`, `kept PATH: a !!map tag can't be kept in a file`, or `kept PATH: its tag can't be kept in a folder`.
 - `!include` is never reconstructed.
