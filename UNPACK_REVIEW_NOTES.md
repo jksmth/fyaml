@@ -13,9 +13,25 @@ All of these were run against 39b52c7.
 | Use case | What `--force` does now |
 | --- | --- |
 | Re-run with a finer split: `--split jobs`, then `--split 'jobs.*' --force` | Succeeds. The old `jobs/build.yml` stays and overrides the new `jobs/build/env.yml`, so **editing the new file changes nothing**. |
-| Re-run with a coarser split | Succeeds. The old `jobs/build/*.yml` files stay behind as stale duplicates. |
+| Re-run with a coarser split: `--split 'jobs.*'`, then `--split jobs --force` | Succeeds with exit 0. `jobs.build` is now defined twice, by the new `jobs/build.yml` and the old `jobs/build/`. See below. |
 | Re-run after the input lost a job | Refused, naming the stale `jobs/test.yml`. The user has to delete it by hand. |
 | Unpack `workflow.yml` into the folder it is in (H1) | Succeeds. Pack still reads `workflow.yml`, which overrides the new files, so **edits to `jobs/build.yml` change nothing**. |
+
+#### Re-running with a split that writes fewer files
+
+Input: `jobs` with `build` (`env: {A: 1}`, `steps: {run: a}`) and `test` (`run: b`), in block style.
+
+1. `unpack in.yml out --split 'jobs.*'` writes `jobs/build/env.yml`, `jobs/build/steps.yml` and `jobs/test.yml`.
+2. `unpack in.yml out --split jobs --force` writes `jobs/build.yml`, overwrites `jobs/test.yml`, reports the two old files as `left in place`, and exits 0. The self-check passes because both copies hold the same values.
+
+Pack then merges both copies without a warning, and the file wins where they overlap:
+
+- Changing `A` in the old `jobs/build/env.yml` has no effect.
+- **Deleting `steps` from the new `jobs/build.yml` has no effect either.** The old `jobs/build/steps.yml` puts it back.
+
+So neither copy is safe to edit alone, and `left in place` is the only hint. Any re-run that changes the split, finer or coarser, leaves the folder in this state.
+
+### Why it happens
 
 The cause is the same each time. The self-check proves that the folder packs to the right result *now*. It can't show that the new files are the ones pack uses, because a leftover file with the same values passes.
 
@@ -43,7 +59,7 @@ Yes. Refusing a non-empty folder stays the default. `UnpackOptions.Force`, `Unpa
 
 ### If you would rather keep it
 
-Use one rule: **refuse when the destination holds any file pack would load that this run isn't writing**, and name those files. That fixes H1 and the finer and coarser re-runs. `LeftInPlace` would then only list files pack ignores, so it could go. It saves about 60 lines, and re-running with a different split still means deleting files by hand, so the flag would mostly serve re-runs with the same split.
+Use one rule: **refuse when the destination holds any file pack would load that this run isn't writing**, and name those files. That turns H1 and the finer and coarser re-runs into errors that name the old files. `LeftInPlace` would then only list files pack ignores, so it could go. It saves about 60 lines, and re-running with a different split still means deleting files by hand, so the flag would mostly serve re-runs with the same split.
 
 ## Part 2: fixes
 
