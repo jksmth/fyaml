@@ -1193,7 +1193,7 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nt">quoted</span><span class="p">:</span><span class="w"> </span><span class="s">"yes"</span>
 </code></pre></div>
 <p><code>--normalize-values</code> writes the resolved value instead, which is the spelling earlier versions used: <code>0755</code> becomes <code>493</code>, <code>1.10</code> becomes <code>1.1</code>, a date becomes a timestamp, and quotes stay only where the value needs them. <code>--normalize-values</code> cannot be used with <code>--mode preserve</code>. JSON output always converts scalars to JSON types and ignores the flag.</p>
-<p><code>--quote</code> chooses the quotes fyaml adds. By default that is only for keys fyaml creates from file names, such as <code>no.yml</code>. With <code>--normalize-values</code>, <code>--quote</code> also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized.</p>
+<p><code>--quote</code> chooses the quotes fyaml adds. The default is <code>single</code>. By default that is only for keys fyaml creates from file names, such as <code>no.yml</code>. With <code>--normalize-values</code>, <code>--quote</code> also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized. <code>--quote legacy</code> and <code>--quote double</code> restore the other quote styles.</p>
 <p>A file name cannot carry quotes of its own, so canonical mode still quotes a name such as <code>no</code> that YAML 1.1 would read as a boolean.</p>
 <p>Duplicate and merged keys are still compared by resolved value: <code>0x10</code> and <code>16</code> are the same key, and <code>1</code> and <code>"1"</code> are different keys. When equal keys written differently merge across files, the first file's spelling stays and the later value wins. When they appear in one file, the later spelling wins. Canonical mode sorts keys by resolved value, so <code>0x10</code> sorts as <code>16</code>, while the key text stays as written.</p>
 <p>Block and folded scalars keep their style. The parser folds a plain multi-line scalar to one line, and a double-quoted escape such as <code>"\u00e9"</code> is stored as the character it names, so those original spellings are not recovered. An empty value stays empty and still means null.</p>
@@ -1203,45 +1203,54 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>fyaml
 </code></pre></div>
 <p>YAML output uses standard YAML formatting with 2-space indentation by default. You can customize the indent using the <code>--indent</code> flag. YAML indent must be 2-9.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Use 4-space indent</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>fyaml<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
+<p>Block sequences are compact by default: the <code>-</code> lines up with the key. <code>--indent-lists</code> indents those sequences under the key. <code>--compact-sequences</code> is an alias with inverted values (<code>--compact-sequences=false</code> is <code>--indent-lists</code>). These style options apply in both canonical and preserve mode, the same way <code>--indent</code> already does. JSON output ignores them.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Default</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">items</span><span class="p">:</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">first</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># --indent-lists</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nt">items</span><span class="p">:</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">first</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Use 4-space indent</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>fyaml<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
 </code></pre></div>
 <p>Long plain scalars stay on one line by default. <code>--line-width N</code> wraps them at N columns when N is greater than 0:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Wrap at 80 columns</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">80</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Wrap at 80 columns</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">80</span>
 </code></pre></div>
 <p><code>0</code> (the default) and any negative value leave scalars unwrapped:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">0</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span>-1
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">0</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span>-1
 </code></pre></div>
 <h2 id="json">JSON</h2>
 <p>Output JSON using the <code>--format</code> flag:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p>JSON output is formatted with 2-space indentation by default. You can customize the indent using the <code>--indent</code> flag. JSON indent must be 1 or more.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Use 4-space indent for JSON</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Use 4-space indent for JSON</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
 </code></pre></div>
-<p><code>--line-width</code> does not affect JSON. <code>encoding/json</code> writes each string on one line. Passing the flag with <code>--format json</code> is accepted and ignored, the same way <code>--quote</code> and <code>--compact-sequences</code> apply only to YAML.</p>
+<p><code>--line-width</code> does not affect JSON. <code>encoding/json</code> writes each string on one line. Passing the flag with <code>--format json</code> is accepted and ignored, the same way <code>--quote</code> and <code>--indent-lists</code> apply only to YAML.</p>
 <h2 id="binary-data">Binary Data</h2>
 <p><code>!!binary</code> values stay tagged binary in both canonical and preserve YAML. The tag and the original base64 text are kept, including when the decoded bytes are valid UTF-8. The tag may also be written as <code>tag:yaml.org,2002:binary</code>.</p>
 <p>JSON has no binary type. Both modes write the base64 text as a JSON string. Line breaks and other whitespace in a block scalar (<code>!!binary |</code>) are removed so the string is valid base64.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">blob</span><span class="p">:</span><span class="w"> </span><span class="kt">!!binary</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aGVsbG8=</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">blob</span><span class="p">:</span><span class="w"> </span><span class="kt">!!binary</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aGVsbG8=</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">"blob"</span><span class="p">:</span><span class="w"> </span><span class="s2">"aGVsbG8="</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p">{</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">"blob"</span><span class="p">:</span><span class="w"> </span><span class="s2">"aGVsbG8="</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="custom-tags">Custom Tags</h2>
 <p>Custom tags are tags other than the core ones listed at the end of this section. Examples are <code>!Ref</code>, <code>!vault</code>, <code>!&lt;tag:example.com,2000:x&gt;</code>, <code>!!set</code> and <code>!!omap</code>. fyaml processes only its own <code>!include</code> and <code>!include-text</code>, and keeps every other custom tag in canonical YAML:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">BucketName</span><span class="p">:</span><span class="w"> </span><span class="kt">!Ref</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">BucketParam</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">Policy</span><span class="p">:</span><span class="w"> </span><span class="kt">!Sub</span><span class="w"> </span><span class="s">"${Prefix}-policy"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">BucketName</span><span class="p">:</span><span class="w"> </span><span class="kt">!Ref</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">BucketParam</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nt">Policy</span><span class="p">:</span><span class="w"> </span><span class="kt">!Sub</span><span class="w"> </span><span class="s">"${Prefix}-policy"</span>
 </code></pre></div>
 <p>In canonical mode, the text and quotes of every scalar stay as written, including a scalar with a custom tag. Only the program that reads a custom tag knows whether <code>!Ref 12</code> and <code>!Ref "12"</code> differ. Maps and lists with a custom tag are laid out like any other: map keys are sorted, and list order is kept, so <code>!!omap</code> entries stay in order. <code>--normalize-values</code> rewrites untagged scalars and core-tagged scalars, and still leaves custom-tagged scalars as written.</p>
 <p>Tags starting with <code>!!</code> are written in that short form, even if the input has the full <code>!&lt;tag:yaml.org,2002:set&gt;</code>.</p>
 <p>Some YAML parsers reject tags they don't know, for example PyYAML's <code>safe_load</code>.</p>
 <p><strong>JSON output:</strong> JSON has no tags. Both modes drop them, keep the values, and print a warning with the file, line and column where each tag is written:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>[WARN] !Ref at Resources/Bucket.yml:3:15 was dropped because JSON has no tags
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>[WARN] !Ref at Resources/Bucket.yml:3:15 was dropped because JSON has no tags
 </code></pre></div>
 <p>A tag is reported once even if aliases or includes repeat its value. A tag on a value that a later file replaces is not reported. A scalar with a custom tag becomes a JSON string, so <code>!Ref 12</code> is <code>"12"</code>.</p>
 <p><strong>Merging in canonical mode:</strong></p>
@@ -1262,19 +1271,19 @@
 <li><strong>JSON output</strong> (both modes): Non-string keys are converted to strings. For example, <code>123: value</code> becomes <code>"123": value</code>.</li>
 </ul>
 <p><strong>Example:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Input file</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="s">"numeric</span><span class="nv"> </span><span class="s">key"</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="s">"boolean</span><span class="nv"> </span><span class="s">key"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Input file</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="s">"numeric</span><span class="nv"> </span><span class="s">key"</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="s">"boolean</span><span class="nv"> </span><span class="s">key"</span>
 </code></pre></div>
 <p><strong>YAML output (canonical or preserve mode):</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">numeric key</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boolean key</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nt">123</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">numeric key</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boolean key</span>
 </code></pre></div>
 <p><strong>JSON output (canonical or preserve mode):</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nt">"123"</span><span class="p">:</span><span class="w"> </span><span class="s2">"numeric key"</span><span class="p">,</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">  </span><span class="nt">"true"</span><span class="p">:</span><span class="w"> </span><span class="s2">"boolean key"</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="p">{</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">"123"</span><span class="p">:</span><span class="w"> </span><span class="s2">"numeric key"</span><span class="p">,</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">"true"</span><span class="p">:</span><span class="w"> </span><span class="s2">"boolean key"</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="p">}</span>
 </code></pre></div>
 <p><strong>Sort order:</strong> Canonical mode sorts booleans and numbers first by value (<code>false</code> counts as 0 and <code>true</code> as 1), then null, then strings, then dates, then <code>!!binary</code> keys. In strings, digits sort by number, so <code>item2</code> comes before <code>item10</code>.</p>
 <p><strong>Keys that become the same JSON string:</strong> <code>1</code> and <code>"1"</code> are different keys in YAML but the same key in JSON. When a map has both, JSON output keeps the value of the one that comes last in the merged map, before sorting.</p>
@@ -1315,13 +1324,13 @@
 </table>
 <p>YAML 1.1 booleans are the unquoted spellings <code>y</code>, <code>Y</code>, <code>yes</code>, <code>Yes</code>, <code>YES</code>, <code>on</code>, <code>On</code>, <code>ON</code>, and the matching false forms. Quoted values stay strings. Mapping keys use the same rule, so <code>yes:</code> and <code>on:</code> in a YAML 1.1 document are the same boolean key.</p>
 <p>A mapping key read as a YAML 1.1 boolean still converts, and fyaml warns with the file and line. Values do not produce this warning. The warning is written once for each key where it is written, including in preserve mode and JSON. An alias or a repeated <code>!include</code> does not warn again. A GitHub Actions workflow uses <code>on</code> as a key:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CI</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nt">on</span><span class="p">:</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">push</span><span class="p">:</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">    </span><span class="nt">branches</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">main</span><span class="p p-Indicator">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CI</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">on</span><span class="p">:</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">  </span><span class="nt">push</span><span class="p">:</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">    </span><span class="nt">branches</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">main</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>With <code>--yaml-version 1.1</code>, that key is read as boolean <code>true</code> and the pack logs:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>[WARN] key "on" at ci.yml:2:1 is read as boolean true under YAML 1.1
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>[WARN] key "on" at ci.yml:2:1 is read as boolean true under YAML 1.1
 </code></pre></div>
 <p>The default <code>auto</code> leaves that key as the string <code>on</code> unless the file declares <code>%YAML 1.1</code>. Quote the key (<code>"on":</code>) to keep it a string when the document is read as YAML 1.1.</p>
 <p><code>--convert-booleans</code> is an alias: true means <code>--yaml-version 1.1</code>, and false means <code>--yaml-version 1.2</code>. Setting the alias and <code>--yaml-version</code> to different values is an error. The alias is not deprecated.</p>
@@ -1329,9 +1338,9 @@
 <p>Packed output has no <code>%YAML</code> header, so a reader treats it as YAML 1.2. Canonical YAML, <code>--normalize-values</code>, and preserve mode all write a boolean that fyaml read as <code>true</code> or <code>false</code>. JSON writes a real boolean. Preserve mode still keeps comments and key order.</p>
 <p>A YAML 1.2 string such as unquoted <code>yes</code> or <code>on</code> stays as written in default canonical output. A YAML 1.1 reader of that packed file may take those words as booleans. <code>--normalize-values</code> quotes them. That keeps the values-as-written rule: fyaml does not rewrite a string that it read as a string.</p>
 <p>When a document is read as YAML 1.1, a form that fyaml still reads as a string produces a warning with the file and line. That includes base-60 numbers such as <code>1:20</code> and YAML 1.1 timestamps that use a space instead of <code>T</code>. The parser already reads <code>0755</code> as octal and <code>0b1010</code> as binary, so those forms do not warn.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span>auto
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span><span class="m">1</span>.1
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span><span class="m">1</span>.2
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span>auto
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span><span class="m">1</span>.1
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span><span class="m">1</span>.2
 </code></pre></div>
 
 

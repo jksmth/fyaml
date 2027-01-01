@@ -1082,6 +1082,7 @@
 <li><strong>No comments</strong>: Comments are removed from the output</li>
 <li><strong>Values as written</strong>: Scalars keep the text and quotes they were written with, such as <code>0755</code>, <code>1.10</code> and <code>yes</code>. A YAML 1.1 boolean that fyaml read as a boolean is written as <code>true</code> or <code>false</code>. See <a href="../output-format/#values-as-written">Values as written</a> and <a href="../output-format/#yaml-version">YAML version</a></li>
 <li><strong>Custom tags kept</strong>: Tags such as <code>!Ref</code> and <code>!!set</code> stay in the output. See <a href="../output-format/#custom-tags">Custom Tags</a></li>
+<li><strong>YAML style</strong>: Compact block sequences and single quotes for quotes fyaml adds, unless <code>--indent-lists</code> or <code>--quote</code> is set</li>
 <li><strong>Deterministic output</strong></li>
 </ul>
 <p>This mode is ideal for:</p>
@@ -1108,6 +1109,7 @@
 <li>Key ordering from source files is maintained</li>
 <li>Comments are preserved in YAML output</li>
 <li>A YAML 1.1 boolean that fyaml read as a boolean is written as <code>true</code> or <code>false</code>, because the packed file has no <code>%YAML</code> header. See <a href="../output-format/#yaml-version">YAML version</a></li>
+<li>Compact block sequences and the <code>--quote</code> style for quotes fyaml adds, unless <code>--indent-lists</code> or <code>--quote</code> is set. <code>--indent</code> also applies, as it does in canonical mode</li>
 </ul>
 <p><strong>What Preserve Mode Does NOT Guarantee:</strong></p>
 <ul>
