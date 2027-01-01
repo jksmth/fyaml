@@ -368,7 +368,12 @@ func TestUnpack_YAML11PlainKeyMatchesPack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(result.Summary(), "kept jobs.0:30: a file name would quote this key") {
+	want := "kept jobs.0:30: a file name would quote this key"
+	if runtime.GOOS == "windows" {
+		// ':' cannot be a Windows file name, so unpack keeps the key for that reason.
+		want = "kept jobs.0:30: unsafe file name on Windows"
+	}
+	if !strings.Contains(result.Summary(), want) {
 		t.Fatalf("unpack should keep plain key 0:30, matching pack:\n%s", result.Summary())
 	}
 }
