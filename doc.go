@@ -48,6 +48,7 @@
 //   - ErrCheckMismatch
 //   - ErrFileRequired
 //   - ErrDestinationNotEmpty
+//   - ErrUnpackInvalidYAML
 //   - ErrUnpackUnsupportedInput
 //   - ErrInvalidSplitPath
 //   - ErrSplitPathUnmatched

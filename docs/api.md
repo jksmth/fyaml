@@ -727,6 +727,7 @@ var (
     ErrCheckMismatch        = errors.New("output mismatch")
     ErrFileRequired           = errors.New("file is required")
     ErrDestinationNotEmpty    = errors.New("destination is not empty")
+    ErrUnpackInvalidYAML      = errors.New("invalid YAML input")
     ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
     ErrInvalidSplitPath       = errors.New("invalid split path")
     ErrSplitPathUnmatched     = errors.New("split path matched no key")
@@ -782,10 +783,11 @@ if err != nil {
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
 - **ErrFileRequired** - Returned when unpack `File` is empty
 - **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty, and `Force` is false
-- **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, unreadable as YAML, or its top level is a list or scalar
+- **ErrUnpackInvalidYAML** - Returned when unpack input is not valid YAML, including a map that repeats a key
+- **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, or its top level is a list or scalar
 - **ErrInvalidSplitPath** - Returned when a `--split` path is malformed, or uses a list form such as `groups[name]`, which is not supported yet
 - **ErrSplitPathUnmatched** - Returned when a `--split` path matches no key
-- **ErrUnpackSelfCheck** - Returned when packing the planned tree does not match the preserve-mode rendering of the input
+- **ErrUnpackSelfCheck** - Returned when packing the planned tree does not match packing the input, in preserve or canonical mode
 
 ## Examples
 

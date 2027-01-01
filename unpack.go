@@ -189,13 +189,22 @@ func (r *UnpackResult) Summary() string {
 	return formatUnpackSummary(r)
 }
 
+// unpackError matches sentinel with errors.Is while showing only msg. cause is
+// the underlying error, if there is one.
 type unpackError struct {
 	sentinel error
+	cause    error
 	msg      string
 }
 
 func (e unpackError) Error() string { return e.msg }
-func (e unpackError) Unwrap() error { return e.sentinel }
+
+func (e unpackError) Unwrap() []error {
+	if e.cause == nil {
+		return []error{e.sentinel}
+	}
+	return []error{e.sentinel, e.cause}
+}
 
 func unpackFail(sentinel error, msg string) error {
 	return unpackError{sentinel: sentinel, msg: msg}
@@ -359,10 +368,7 @@ func rejectListSplits(specs [][]splitSeg, originals []string) error {
 func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log Logger) (*yaml.Node, error) {
 	docs, err := filetree.DecodeDocuments(data, filename, string(version), log)
 	if err != nil {
-		if len(bytes.TrimSpace(data)) == 0 {
-			return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
-		}
-		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("failed to parse %s: %v", filename, err))
+		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: err, msg: fmt.Sprintf("failed to parse %s: %v", filename, err)}
 	}
 	if len(docs) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
@@ -371,7 +377,7 @@ func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log L
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("multi-document input is not supported: %s", filename))
 	}
 	if key, first := filetree.DuplicateKey(docs[0]); key != nil {
-		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: line %d:%d: mapping key %q already defined at line %d", filename, key.Line, key.Column, key.Value, first.Line))
+		return nil, unpackFail(ErrUnpackInvalidYAML, fmt.Sprintf("cannot unpack %s: line %d:%d: mapping key %q already defined at line %d", filename, key.Line, key.Column, key.Value, first.Line))
 	}
 	return docs[0], nil
 }

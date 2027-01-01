@@ -56,9 +56,13 @@ var (
 	// ErrDestinationNotEmpty is returned when the destination exists and is not empty, and Force is false.
 	ErrDestinationNotEmpty = errors.New("destination is not empty")
 
-	// ErrUnpackUnsupportedInput is returned when the input cannot be unpacked:
-	// it is empty, JSON, multi-document, unreadable as YAML, or its top level
-	// is a list or scalar.
+	// ErrUnpackInvalidYAML is returned when the unpack input is not valid YAML,
+	// including a map that repeats a key.
+	ErrUnpackInvalidYAML = errors.New("invalid YAML input")
+
+	// ErrUnpackUnsupportedInput is returned when the input is a form unpack does
+	// not handle: it is empty, JSON, multi-document, or its top level is a list
+	// or scalar.
 	ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
 
 	// ErrInvalidSplitPath is returned when a --split path is malformed, or uses
