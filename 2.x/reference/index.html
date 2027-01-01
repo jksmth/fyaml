@@ -1135,6 +1135,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#-normalize-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --normalize-values
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#-o-output" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1595,6 +1606,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#-normalize-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        --normalize-values
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#-o-output" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1839,8 +1861,9 @@
 <li><code>--compact-sequences</code> - Use compact sequence style (<code>-</code>) instead of full block (<code>-</code>). Default: false (full block, v3 compatible)</li>
 <li><code>--merge string</code> - Merge strategy: <code>shallow</code> (last wins) or <code>deep</code> (recursive) (default: <code>shallow</code>)</li>
 <li><code>-m, --mode string</code> - Output mode: <code>canonical</code> (sorted keys, no comments) or <code>preserve</code> (authored order and comments) (default: <code>canonical</code>)</li>
+<li><code>--normalize-values</code> - Write canonical YAML values in a standard form (<code>0755</code> as <code>493</code>, <code>1.10</code> as <code>1.1</code>) instead of as written (default: false). Cannot be used with <code>--mode preserve</code>. JSON output ignores it.</li>
 <li><code>-o, --output string</code> - Write output to file. <code>-</code> writes to stdout, or reads stdin when used with <code>--check</code> (default: stdout)</li>
-<li><code>--quote string</code> - String quoting style: <code>single</code>, <code>double</code>, or <code>legacy</code> (default: <code>legacy</code>). An empty value is rejected.</li>
+<li><code>--quote string</code> - Style of quotes added to strings: <code>single</code>, <code>double</code>, or <code>legacy</code> (default: <code>legacy</code>). An empty value is rejected. Quotes already in the input stay as written unless <code>--normalize-values</code> is set.</li>
 <li><code>-V, --version</code> - Print version information and exit</li>
 </ul>
 <p><strong>Examples:</strong></p>
@@ -2487,6 +2510,7 @@
 <li>All map keys are sorted alphabetically</li>
 <li>Comments are removed from output</li>
 <li>Custom tags such as <code>!Ref</code> and <code>!!set</code> are kept</li>
+<li>Scalar values keep the text and quotes they were written with, unless <code>--normalize-values</code> is set</li>
 <li>Deterministic output</li>
 <li>Ideal for tools that don't care about key ordering or comments, and when sorted keys make diffs more readable</li>
 </ul>
@@ -2538,11 +2562,26 @@
 </ul>
 <p><strong>Note:</strong> Both modes are deterministic and suitable for version control and CI/CD. The difference is in key ordering (sorted vs. authored) and comment preservation.</p>
 <p><strong>See also:</strong> <a href="../usage/output-modes/">Usage Guide - Output Modes</a> for detailed documentation and examples.</p>
+<h3 id="-normalize-values"><code>--normalize-values</code></h3>
+<p>Rewrite canonical YAML scalars from their resolved value, for example <code>0755</code> as <code>493</code> and <code>1.10</code> as <code>1.1</code>. The default keeps values as written.</p>
+<p><strong>Usage:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a>fyaml<span class="w"> </span>--normalize-values
+</code></pre></div>
+<p><strong>Default:</strong> <code>false</code></p>
+<p><strong>Behavior:</strong></p>
+<ul>
+<li>Canonical YAML writes <code>0755</code>, <code>1.10</code>, dates, <code>~</code>, <code>yes</code> and quoted strings as they appear in the source</li>
+<li><code>--normalize-values</code> restores the rewritten spelling used by earlier versions</li>
+<li><code>--normalize-values</code> with <code>--mode preserve</code> is an error</li>
+<li>JSON output always converts scalars to JSON types and ignores this flag</li>
+<li><code>--quote</code> styles quotes that fyaml adds. Quotes already in the input stay as written unless <code>--normalize-values</code> is set</li>
+</ul>
+<p><strong>See also:</strong> <a href="../usage/output-format/#values-as-written">Usage Guide - Values as written</a></p>
 <h3 id="-o-output"><code>-o, --output</code></h3>
 <p>Specify the output file path. If not provided, output is written to stdout.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a>fyaml<span class="w"> </span>--output<span class="w"> </span>/path/to/output.yml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a>fyaml<span class="w"> </span>--output<span class="w"> </span>/path/to/output.yml
 </code></pre></div>
 <p><strong>Behavior:</strong></p>
 <ul>
@@ -2553,17 +2592,17 @@
 <li><code>-</code> writes to stdout when <code>--check</code> is not set. With <code>--check</code>, <code>-</code> reads the expected content from stdin</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="c1"># Write to current directory</span>
-<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml
-<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a>
-<a id="__codelineno-47-4" name="__codelineno-47-4" href="#__codelineno-47-4"></a><span class="c1"># Write to specific path</span>
-<a id="__codelineno-47-5" name="__codelineno-47-5" href="#__codelineno-47-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>/tmp/output.yml
-<a id="__codelineno-47-6" name="__codelineno-47-6" href="#__codelineno-47-6"></a>
-<a id="__codelineno-47-7" name="__codelineno-47-7" href="#__codelineno-47-7"></a><span class="c1"># Write to subdirectory (must exist)</span>
-<a id="__codelineno-47-8" name="__codelineno-47-8" href="#__codelineno-47-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>build/config.yml
-<a id="__codelineno-47-9" name="__codelineno-47-9" href="#__codelineno-47-9"></a>
-<a id="__codelineno-47-10" name="__codelineno-47-10" href="#__codelineno-47-10"></a><span class="c1"># Pack specific directory to file</span>
-<a id="__codelineno-47-11" name="__codelineno-47-11" href="#__codelineno-47-11"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-o<span class="w"> </span>output.yml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="c1"># Write to current directory</span>
+<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml
+<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a>
+<a id="__codelineno-48-4" name="__codelineno-48-4" href="#__codelineno-48-4"></a><span class="c1"># Write to specific path</span>
+<a id="__codelineno-48-5" name="__codelineno-48-5" href="#__codelineno-48-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>/tmp/output.yml
+<a id="__codelineno-48-6" name="__codelineno-48-6" href="#__codelineno-48-6"></a>
+<a id="__codelineno-48-7" name="__codelineno-48-7" href="#__codelineno-48-7"></a><span class="c1"># Write to subdirectory (must exist)</span>
+<a id="__codelineno-48-8" name="__codelineno-48-8" href="#__codelineno-48-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>build/config.yml
+<a id="__codelineno-48-9" name="__codelineno-48-9" href="#__codelineno-48-9"></a>
+<a id="__codelineno-48-10" name="__codelineno-48-10" href="#__codelineno-48-10"></a><span class="c1"># Pack specific directory to file</span>
+<a id="__codelineno-48-11" name="__codelineno-48-11" href="#__codelineno-48-11"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-o<span class="w"> </span>output.yml
 </code></pre></div>
 <h2 id="exit-codes">Exit Codes</h2>
 <p>fyaml uses the following exit codes:</p>
@@ -2594,43 +2633,43 @@
 </tbody>
 </table>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="c1"># Success</span>
-<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>fyaml<span class="w">  </span><span class="c1"># exits 0</span>
-<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a>
-<a id="__codelineno-48-4" name="__codelineno-48-4" href="#__codelineno-48-4"></a><span class="c1"># Error - invalid directory</span>
-<a id="__codelineno-48-5" name="__codelineno-48-5" href="#__codelineno-48-5"></a>fyaml<span class="w"> </span>/nonexistent<span class="w">  </span><span class="c1"># exits 1</span>
-<a id="__codelineno-48-6" name="__codelineno-48-6" href="#__codelineno-48-6"></a>
-<a id="__codelineno-48-7" name="__codelineno-48-7" href="#__codelineno-48-7"></a><span class="c1"># Mismatch - config out of date</span>
-<a id="__codelineno-48-8" name="__codelineno-48-8" href="#__codelineno-48-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml<span class="w"> </span>--check<span class="w">  </span><span class="c1"># exits 2 if different</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="c1"># Success</span>
+<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>fyaml<span class="w">  </span><span class="c1"># exits 0</span>
+<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a>
+<a id="__codelineno-49-4" name="__codelineno-49-4" href="#__codelineno-49-4"></a><span class="c1"># Error - invalid directory</span>
+<a id="__codelineno-49-5" name="__codelineno-49-5" href="#__codelineno-49-5"></a>fyaml<span class="w"> </span>/nonexistent<span class="w">  </span><span class="c1"># exits 1</span>
+<a id="__codelineno-49-6" name="__codelineno-49-6" href="#__codelineno-49-6"></a>
+<a id="__codelineno-49-7" name="__codelineno-49-7" href="#__codelineno-49-7"></a><span class="c1"># Mismatch - config out of date</span>
+<a id="__codelineno-49-8" name="__codelineno-49-8" href="#__codelineno-49-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml<span class="w"> </span>--check<span class="w">  </span><span class="c1"># exits 2 if different</span>
 </code></pre></div>
 <h2 id="default-behavior">Default Behavior</h2>
 <h3 id="default-directory">Default Directory</h3>
 <p>If no directory is specified, fyaml packs the current working directory:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="c1"># These are equivalent</span>
-<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>fyaml
-<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a>fyaml<span class="w"> </span>.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="c1"># These are equivalent</span>
+<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>fyaml
+<a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a>fyaml<span class="w"> </span>.
 </code></pre></div>
 <h3 id="default-output">Default Output</h3>
 <p>If no output file is specified, output goes to stdout:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="c1"># Output to stdout</span>
-<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>fyaml
-<a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a>
-<a id="__codelineno-50-4" name="__codelineno-50-4" href="#__codelineno-50-4"></a><span class="c1"># Output to file</span>
-<a id="__codelineno-50-5" name="__codelineno-50-5" href="#__codelineno-50-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-50-6" name="__codelineno-50-6" href="#__codelineno-50-6"></a>
-<a id="__codelineno-50-7" name="__codelineno-50-7" href="#__codelineno-50-7"></a><span class="c1"># Pack specific directory to stdout</span>
-<a id="__codelineno-50-8" name="__codelineno-50-8" href="#__codelineno-50-8"></a>fyaml<span class="w"> </span>config/
+<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a><span class="c1"># Output to stdout</span>
+<a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a>fyaml
+<a id="__codelineno-51-3" name="__codelineno-51-3" href="#__codelineno-51-3"></a>
+<a id="__codelineno-51-4" name="__codelineno-51-4" href="#__codelineno-51-4"></a><span class="c1"># Output to file</span>
+<a id="__codelineno-51-5" name="__codelineno-51-5" href="#__codelineno-51-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-51-6" name="__codelineno-51-6" href="#__codelineno-51-6"></a>
+<a id="__codelineno-51-7" name="__codelineno-51-7" href="#__codelineno-51-7"></a><span class="c1"># Pack specific directory to stdout</span>
+<a id="__codelineno-51-8" name="__codelineno-51-8" href="#__codelineno-51-8"></a>fyaml<span class="w"> </span>config/
 </code></pre></div>
 <h3 id="default-format">Default Format</h3>
 <p>Default output format is YAML:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a><span class="c1"># YAML output (default)</span>
-<a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a>fyaml
-<a id="__codelineno-51-3" name="__codelineno-51-3" href="#__codelineno-51-3"></a>
-<a id="__codelineno-51-4" name="__codelineno-51-4" href="#__codelineno-51-4"></a><span class="c1"># JSON output</span>
-<a id="__codelineno-51-5" name="__codelineno-51-5" href="#__codelineno-51-5"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
-<a id="__codelineno-51-6" name="__codelineno-51-6" href="#__codelineno-51-6"></a>
-<a id="__codelineno-51-7" name="__codelineno-51-7" href="#__codelineno-51-7"></a><span class="c1"># Pack specific directory as JSON</span>
-<a id="__codelineno-51-8" name="__codelineno-51-8" href="#__codelineno-51-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a><span class="c1"># YAML output (default)</span>
+<a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a>fyaml
+<a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a>
+<a id="__codelineno-52-4" name="__codelineno-52-4" href="#__codelineno-52-4"></a><span class="c1"># JSON output</span>
+<a id="__codelineno-52-5" name="__codelineno-52-5" href="#__codelineno-52-5"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
+<a id="__codelineno-52-6" name="__codelineno-52-6" href="#__codelineno-52-6"></a>
+<a id="__codelineno-52-7" name="__codelineno-52-7" href="#__codelineno-52-7"></a><span class="c1"># Pack specific directory as JSON</span>
+<a id="__codelineno-52-8" name="__codelineno-52-8" href="#__codelineno-52-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <h2 id="yaml-version-directives">YAML version directives</h2>
 <p>A <code>%YAML 1.x</code> directive is accepted and does not appear in the packed output. With <code>-v</code>, a debug line names the file and the version.</p>
@@ -2696,11 +2735,11 @@
 <h2 id="troubleshooting">Troubleshooting</h2>
 <h3 id="subcommand-and-directory-name-conflicts">Subcommand and Directory Name Conflicts</h3>
 <p>If you have a directory named <code>pack</code> or <code>version</code>, use the <code>--dir</code> flag to explicitly specify the directory:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a><span class="c1"># Pack directory named "pack"</span>
-<a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
-<a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a>
-<a id="__codelineno-52-4" name="__codelineno-52-4" href="#__codelineno-52-4"></a><span class="c1"># Pack directory named "version"</span>
-<a id="__codelineno-52-5" name="__codelineno-52-5" href="#__codelineno-52-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
+<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a><span class="c1"># Pack directory named "pack"</span>
+<a id="__codelineno-53-2" name="__codelineno-53-2" href="#__codelineno-53-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
+<a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a>
+<a id="__codelineno-53-4" name="__codelineno-53-4" href="#__codelineno-53-4"></a><span class="c1"># Pack directory named "version"</span>
+<a id="__codelineno-53-5" name="__codelineno-53-5" href="#__codelineno-53-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
 </code></pre></div>
 <p>Use <code>--dir</code> to pack that directory. A positional argument together with <code>--dir</code> is an error. See <a href="../usage/troubleshooting/#subcommand-and-directory-name-conflicts">Usage Guide - Subcommand and Directory Name Conflicts</a> for more details.</p>
 <h2 id="see-also">See Also</h2>
