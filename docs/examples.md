@@ -126,11 +126,11 @@ entities:
           tags: []
     metadata:
       related:
-        - attributes:
-            name: related item
-            tags:
-              - tag1
-          id: example2
+      - attributes:
+          name: related item
+          tags:
+          - tag1
+        id: example2
   item2:
     settings:
       entity:
@@ -138,7 +138,7 @@ entities:
         attributes:
           name: another item
           tags:
-            - tag2
+          - tag2
   region: us-east-1
 project: example
 version: 1.0.0

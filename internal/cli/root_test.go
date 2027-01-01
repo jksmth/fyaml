@@ -76,7 +76,7 @@ func TestRootCmd_VerboseFlag_Global(t *testing.T) {
 }
 
 func TestRootCmd_PackFlags(t *testing.T) {
-	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "yaml-version", "indent", "line-width", "chroot", "merge", "mode", "normalize-values", "quote", "compact-sequences"}
+	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "yaml-version", "indent", "line-width", "chroot", "merge", "mode", "normalize-values", "quote", "compact-sequences", "indent-lists"}
 	for _, flagName := range flags {
 		if flag := rootCmd.Flags().Lookup(flagName); flag == nil {
 			t.Errorf("flag %q should exist on rootCmd", flagName)
@@ -127,7 +127,7 @@ func TestRootCmd_InvalidFormat(t *testing.T) {
 	// Set invalid format
 	format = "xml"
 	dir = t.TempDir()
-	quote = "legacy"
+	quote = "single"
 
 	err := rootCmd.RunE(rootCmd, nil)
 	if err == nil {
@@ -156,7 +156,7 @@ func TestRootCmd_InvalidMode(t *testing.T) {
 	format = "yaml"
 	mode = "invalid"
 	dir = t.TempDir()
-	quote = "legacy"
+	quote = "single"
 
 	err := rootCmd.RunE(rootCmd, nil)
 	if err == nil {
@@ -188,7 +188,7 @@ func TestRootCmd_InvalidMergeStrategy(t *testing.T) {
 	mode = "canonical"
 	mergeStrategy = "invalid"
 	dir = t.TempDir()
-	quote = "legacy"
+	quote = "single"
 
 	err := rootCmd.RunE(rootCmd, nil)
 	if err == nil {
@@ -234,7 +234,7 @@ func TestRootCmd_InvalidIndent(t *testing.T) {
 			mergeStrategy = "shallow"
 			indent = tt.indentValue
 			dir = t.TempDir()
-			quote = "legacy"
+			quote = "single"
 
 			err := rootCmd.RunE(rootCmd, nil)
 			if err == nil {
@@ -266,6 +266,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	origMerge := mergeStrategy
 	origChroot := chroot
 	origCompact := compactSequences
+	origIndentLists := indentLists
 	origQuote := quote
 	origSilenceUsage := rootCmd.SilenceUsage
 	origSilenceErrors := rootCmd.SilenceErrors
@@ -284,6 +285,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 		mergeStrategy = origMerge
 		chroot = origChroot
 		compactSequences = origCompact
+		indentLists = origIndentLists
 		quote = origQuote
 		rootCmd.SilenceUsage = origSilenceUsage
 		rootCmd.SilenceErrors = origSilenceErrors
@@ -318,8 +320,9 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	mode = "canonical"
 	mergeStrategy = "shallow"
 	chroot = ""
-	compactSequences = false
-	quote = "legacy"
+	compactSequences = true
+	indentLists = false
+	quote = "single"
 	rootCmd.SilenceUsage = true
 	rootCmd.SilenceErrors = true
 	rootCmd.SetArgs([]string{tmpDir})
@@ -366,7 +369,7 @@ func TestRootCmd_ValidFlags(t *testing.T) {
 					mergeStrategy = s
 					indent = 2
 					dir = t.TempDir()
-					quote = "legacy"
+					quote = "single"
 					clearIncludesFlagChanged()
 
 					err := rootCmd.RunE(rootCmd, nil)

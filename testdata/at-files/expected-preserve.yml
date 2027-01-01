@@ -10,5 +10,5 @@ entities:
       attributes:
         name: sample name # Display name
         actions:
-          - type: execute # Action type
-            command: build.sh # Command to execute
+        - type: execute # Action type
+          command: build.sh # Command to execute

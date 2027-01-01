@@ -14,7 +14,7 @@ quoted: "yes"
 
 `--normalize-values` writes the resolved value instead, which is the spelling earlier versions used: `0755` becomes `493`, `1.10` becomes `1.1`, a date becomes a timestamp, and quotes stay only where the value needs them. `--normalize-values` cannot be used with `--mode preserve`. JSON output always converts scalars to JSON types and ignores the flag.
 
-`--quote` chooses the quotes fyaml adds. By default that is only for keys fyaml creates from file names, such as `no.yml`. With `--normalize-values`, `--quote` also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized.
+`--quote` chooses the quotes fyaml adds. The default is `single`. By default that is only for keys fyaml creates from file names, such as `no.yml`. With `--normalize-values`, `--quote` also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized. `--quote legacy` and `--quote double` restore the other quote styles.
 
 A file name cannot carry quotes of its own, so canonical mode still quotes a name such as `no` that YAML 1.1 would read as a boolean.
 
@@ -33,6 +33,18 @@ fyaml
 ```
 
 YAML output uses standard YAML formatting with 2-space indentation by default. You can customize the indent using the `--indent` flag. YAML indent must be 2-9.
+
+Block sequences are compact by default: the `-` lines up with the key. `--indent-lists` indents those sequences under the key. `--compact-sequences` is an alias with inverted values (`--compact-sequences=false` is `--indent-lists`). These style options apply in both canonical and preserve mode, the same way `--indent` already does. JSON output ignores them.
+
+```yaml
+# Default
+items:
+- name: first
+
+# --indent-lists
+items:
+  - name: first
+```
 
 ```bash
 # Use 4-space indent
@@ -68,7 +80,7 @@ JSON output is formatted with 2-space indentation by default. You can customize 
 fyaml --format json --indent 4
 ```
 
-`--line-width` does not affect JSON. `encoding/json` writes each string on one line. Passing the flag with `--format json` is accepted and ignored, the same way `--quote` and `--compact-sequences` apply only to YAML.
+`--line-width` does not affect JSON. `encoding/json` writes each string on one line. Passing the flag with `--format json` is accepted and ignored, the same way `--quote` and `--indent-lists` apply only to YAML.
 
 ## Binary Data
 

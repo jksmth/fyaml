@@ -8,16 +8,16 @@ entities:
         timeout: 30
       id: example1
       steps:
-        - run:
-            command: |
-              #!/bin/bash
-              echo "Hello World"
-            name: Hello Greeting
-        - run:
-            command: |
-              #!/bin/bash
-              echo "Validating..."
-            name: Validate
+      - run:
+          command: |
+            #!/bin/bash
+            echo "Hello World"
+          name: Hello Greeting
+      - run:
+          command: |
+            #!/bin/bash
+            echo "Validating..."
+          name: Validate
 shared:
   defaults:
     retries: 3

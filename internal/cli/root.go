@@ -38,6 +38,7 @@ var (
 	mergeStrategy          string
 	chroot                 string
 	compactSequences       bool
+	indentLists            bool
 	normalizeValues        bool
 	quote                  string
 )
@@ -157,11 +158,12 @@ func runPack(cmd *cobra.Command, args []string) error {
 		Chroot:                 chroot,
 		Logger:                 log,
 	}
-	// Set compact sequences if flag is set (v4 style is opt-in)
-	if compactSequences {
-		t := true
-		opts.CompactSeqIndent = &t
+
+	parsedIndentLists, err := resolveIndentLists(cmd)
+	if err != nil {
+		return markUsage(cmd, err)
 	}
+	opts.IndentLists = parsedIndentLists
 
 	// Call the public API
 	result, err := fyaml.Pack(context.Background(), opts)
@@ -265,6 +267,35 @@ func resolveYAMLVersion(cmd *cobra.Command) (fyaml.YAMLVersion, error) {
 		return aliasVersion, nil
 	}
 	return fyaml.YAMLVersionAuto, nil
+}
+
+// resolveIndentLists maps --indent-lists and its inverted --compact-sequences
+// alias onto the library IndentLists option. --compact-sequences=false and
+// --no-compact-sequences select IndentListsOn. Setting the alias and
+// --indent-lists to values that disagree is an error.
+func resolveIndentLists(cmd *cobra.Command) (fyaml.IndentLists, error) {
+	flags := cmd.Flags()
+	indentSet := flags.Changed("indent-lists") || flags.Changed("no-indent-lists")
+	aliasSet := flags.Changed("compact-sequences") || flags.Changed("no-compact-sequences")
+	on := indentLists
+	aliasOn := !compactSequences
+	if indentSet && aliasSet && on != aliasOn {
+		return "", usageErrorf("--indent-lists and --compact-sequences are set to different values")
+	}
+	switch {
+	case indentSet:
+		if on {
+			return fyaml.IndentListsOn, nil
+		}
+		return fyaml.IndentListsOff, nil
+	case aliasSet:
+		if aliasOn {
+			return fyaml.IndentListsOn, nil
+		}
+		return fyaml.IndentListsOff, nil
+	default:
+		return "", nil
+	}
 }
 
 // resolveIncludes maps --includes and its --enable-includes alias onto the

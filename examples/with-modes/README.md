@@ -88,7 +88,7 @@ entities:
       attributes:
         name: Alpha
         tags:
-          - first
+        - first
       id: alpha
   item-a:
     entity:
@@ -105,7 +105,7 @@ entities:
       attributes:
         name: Zebra
         tags:
-          - animal
+        - animal
       id: zebra
 ```
 
@@ -120,33 +120,33 @@ entities:
 ```yaml
 entities:
   item-z:
-    # Entity from @group1 - @ directories processed first (alphabetically)
+    # Entity from @group1 - @ directories are processed in alphabetical order
     entity:
       id: item-z
       attributes:
         name: Item Z
   item-a:
-    # Entity from @group2 - @ directories processed in alphabetical order
+    # Entity from @group2 - @ directories are processed in alphabetical order
     entity:
       id: item-a
       attributes:
         name: Item A
   alpha:
-    # Regular file - processed after @ directories, in alphabetical order
+    # This entity has a name that sorts earlier alphabetically
     entity:
       id: alpha
       attributes:
         name: Alpha
         tags:
-          - first
+        - first
   zebra:
-    # Regular file - processed after @ directories, in alphabetical order
+    # This entity has a name that sorts later alphabetically
     entity:
       id: zebra
       attributes:
         name: Zebra
         tags:
-          - animal
+        - animal
 ```
 
 **Key points:**

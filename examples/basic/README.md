@@ -34,18 +34,18 @@ fyaml .
 entities:
   item1:
     entity:
-      id: example1
       attributes:
         name: sample name
         tags:
-          - tag1
-          - tag2
+        - tag1
+        - tag2
+      id: example1
   item2:
     entity:
-      id: example2
       attributes:
         name: another name
         tags: []
+      id: example2
 ```
 
 Note: Keys are sorted alphabetically for deterministic output.

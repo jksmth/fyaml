@@ -93,14 +93,14 @@ entities:
       attributes:
         name: second item
         tags:
-          - tag1
+        - tag1
       id: example2
   item3:
     entity:
       attributes:
         name: third item
         tags:
-          - tag2
+        - tag2
       id: example3
   item4:
     entity:

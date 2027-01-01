@@ -141,10 +141,10 @@ func stringStyle(s string, opts *Options) yaml.Style {
 	if _, isBool := yaml11Bool(s); !isBool && !yaml11Base60.MatchString(s) {
 		return 0
 	}
-	if opts != nil && opts.QuotePreference == "single" {
-		return yaml.SingleQuotedStyle
+	if opts != nil && (opts.QuotePreference == "double" || opts.QuotePreference == "legacy") {
+		return yaml.DoubleQuotedStyle
 	}
-	return yaml.DoubleQuotedStyle
+	return yaml.SingleQuotedStyle
 }
 
 // sortKeys sorts the pairs of a mapping by key.

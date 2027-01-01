@@ -3,8 +3,8 @@ entities:
     entity:
       attributes:
         actions:
-          - command: build.sh
-            type: execute
+        - command: build.sh
+          type: execute
         name: sample name
       id: example1
   runtime:

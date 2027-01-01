@@ -57,13 +57,13 @@ verify-examples: build ## verify example directories
 	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --mode preserve) && \
 		printf '%s\n' "$$out" | head -n 1 | grep -q 'Prometheus' && \
 		printf '%s\n' "$$out" | grep -q '^groups:' && \
-		printf '%s\n' "$$out" | grep -q '^  - name: payments' && \
+		printf '%s\n' "$$out" | grep -q '^- name: payments' && \
 		printf '%s\n' "$$out" | grep -q 'severity: warning' && \
 		! printf '%s\n' "$$out" | grep -q '!include' && \
 		echo "✓ examples/alert-rules (preserve)" || (echo "✗ examples/alert-rules (preserve) failed" && exit 1)
 	@out=$$(./fyaml examples/alert-rules/rules --chroot examples/alert-rules --mode canonical) && \
 		printf '%s\n' "$$out" | head -n 1 | grep -qx 'groups:' && \
-		printf '%s\n' "$$out" | grep -q '^  - interval: 30s' && \
+		printf '%s\n' "$$out" | grep -q '^- interval: 30s' && \
 		echo "✓ examples/alert-rules (canonical)" || (echo "✗ examples/alert-rules (canonical) failed" && exit 1)
 	@out=$$(./fyaml examples/with-custom-tags) && \
 		printf '%s\n' "$$out" | grep -q 'BucketName: !Ref BucketParam' && \

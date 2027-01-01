@@ -85,9 +85,9 @@ func TestPack_Binary_NestedSequenceAndSiblings(t *testing.T) {
 		"empty:\n" +
 		"enabled: true\n" +
 		"items:\n" +
-		"  - !!binary aGVsbG8=\n" +
-		"  - 1\n" +
-		"  - !!binary gIGC\n" +
+		"- !!binary aGVsbG8=\n" +
+		"- 1\n" +
+		"- !!binary gIGC\n" +
 		"name: hello\n" +
 		"nested:\n" +
 		"  blob: !!binary gIGC\n" +
@@ -292,8 +292,8 @@ func TestPack_Binary_TwoFileMerge(t *testing.T) {
 		"  extra: 2\n" +
 		"  text: !!binary aGVsbG8=\n" +
 		"items:\n" +
-		"  - !!binary aGVsbG8=\n" +
-		"  - keep\n"
+		"- !!binary aGVsbG8=\n" +
+		"- keep\n"
 	deep := "" +
 		"group:\n" +
 		"  blob: !!binary gIGC\n" +
@@ -301,8 +301,8 @@ func TestPack_Binary_TwoFileMerge(t *testing.T) {
 		"  keep: 1\n" +
 		"  text: !!binary aGVsbG8=\n" +
 		"items:\n" +
-		"  - !!binary aGVsbG8=\n" +
-		"  - keep\n"
+		"- !!binary aGVsbG8=\n" +
+		"- keep\n"
 	preserveDeep := "" +
 		"group:\n" +
 		"  blob: !!binary gIGC\n" +
@@ -310,8 +310,8 @@ func TestPack_Binary_TwoFileMerge(t *testing.T) {
 		"  extra: 2\n" +
 		"  text: !!binary aGVsbG8=\n" +
 		"items:\n" +
-		"  - !!binary aGVsbG8=\n" +
-		"  - keep\n"
+		"- !!binary aGVsbG8=\n" +
+		"- keep\n"
 	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, false, false), shallow)
 	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeDeep, false, false), deep)
 	assertPack(t, packFiles(t, files, FormatYAML, ModePreserve, MergeShallow, false, false), shallow)

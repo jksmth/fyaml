@@ -102,10 +102,10 @@ func TestLessKey_AllTypes(t *testing.T) {
 // A plain << that is not a merge key is text. go-yaml's decoder dropped it.
 func TestEncode_MergeTextAsValue(t *testing.T) {
 	got, gotJSON := canonicalOf(t, "a: <<\nb: [1, <<, 2]\n", nil)
-	if want := "a: <<\nb:\n  - 1\n  - <<\n  - 2\n"; got != want {
+	if want := "a: <<\nb:\n- 1\n- <<\n- 2\n"; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if got, _ := canonicalOf(t, "a: <<\nb: [1, <<, 2]\n", &Options{NormalizeValues: true}); got != "a: \"<<\"\nb:\n  - 1\n  - \"<<\"\n  - 2\n" {
+	if got, _ := canonicalOf(t, "a: <<\nb: [1, <<, 2]\n", &Options{NormalizeValues: true}); got != "a: '<<'\nb:\n- 1\n- '<<'\n- 2\n" {
 		t.Errorf("normalized got:\n%s", got)
 	}
 	if want := "{\n  \"a\": \"\\u003c\\u003c\",\n  \"b\": [\n    1,\n    \"\\u003c\\u003c\",\n    2\n  ]\n}"; gotJSON != want {

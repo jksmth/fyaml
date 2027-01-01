@@ -308,8 +308,8 @@ type PackOptions struct {
     NormalizeValues        bool          // Rewrite canonical YAML values from their resolved form
     Chroot                 string        // Security boundary for includes (default: Dir)
     Indent                 int           // Indentation spaces (default: 2)
-    CompactSeqIndent       *bool         // Sequence indentation style (default: non-compact/full block)
-    Quote                  Quote         // String quoting preference (default: QuoteLegacy)
+    IndentLists            IndentLists   // Block sequence indentation (default: IndentListsOff)
+    Quote                  Quote         // String quoting preference (default: QuoteSingle)
     LineWidth              int           // YAML wrap width; 0 (default) or negative means no wrapping
     Logger                 Logger        // Optional logger (default: no-op)
 }
@@ -328,9 +328,9 @@ type PackOptions struct {
 - **NormalizeValues** - If true, canonical YAML rewrites scalars from their resolved value, for example `0755` as `493`. The default (`false`) keeps values as written. JSON output always converts values to JSON types and ignores this field. `NormalizeValues` with `ModePreserve` returns `ErrNormalizeValuesPreserve`. Matches the `--normalize-values` CLI flag.
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.
 - **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, fyaml rejects values outside 2-9 with `ErrInvalidIndent`. For JSON, any value of 1 or more is accepted.
-- **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = default v3-compatible full block (`-`). `true` = compact v4 style (`-`). `false` = full block. Only affects YAML output.
-- **Quote** - Style of the quotes that fyaml adds to strings in YAML output. Empty means `QuoteLegacy`. `QuoteSingle` prefers single quotes. `QuoteDouble` prefers double quotes. `QuoteLegacy` uses mixed quoting. Quotes in the input are kept as written, unless `NormalizeValues` is true. Unknown values return `ErrInvalidQuote`. Only affects YAML output.
-- **LineWidth** - Preferred column width for wrapping long plain scalars in YAML output. `0` (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as `WithLineWidth`. JSON output ignores this field, the same way `Quote` and `CompactSeqIndent` only affect YAML. Matches the `--line-width` CLI flag, which also defaults to `0`.
+- **IndentLists** - Controls block sequence indentation in YAML output. Empty means `IndentListsOff`: compact sequences aligned with the key. `IndentListsOn` indents sequences under the key. Unknown values return `ErrInvalidIndentLists`. Only affects YAML output. Matches the `--indent-lists` CLI flag.
+- **Quote** - Style of the quotes that fyaml adds to strings in YAML output. Empty means `QuoteSingle`. `QuoteDouble` prefers double quotes. `QuoteLegacy` uses mixed quoting. Quotes in the input are kept as written, unless `NormalizeValues` is true. Unknown values return `ErrInvalidQuote`. Only affects YAML output.
+- **LineWidth** - Preferred column width for wrapping long plain scalars in YAML output. `0` (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as `WithLineWidth`. JSON output ignores this field, the same way `Quote` and `IndentLists` only affect YAML. Matches the `--line-width` CLI flag, which also defaults to `0`.
 - **Logger** - Optional logger for warnings and verbose output. If nil, no logging is performed. fyaml writes nothing to stderr itself, so to collect warnings, pass a `Logger` whose `Warnf` keeps them.
 
 **Example:**
@@ -425,16 +425,38 @@ type Quote string
 
 **Constants:**
 
-- `QuoteLegacy` - Mixed quoting (default)
-- `QuoteSingle` - Prefer single quotes
+- `QuoteSingle` - Prefer single quotes (default)
 - `QuoteDouble` - Prefer double quotes
+- `QuoteLegacy` - Mixed quoting
 
 **Example:**
 
 ```go
 opts := fyaml.PackOptions{
     Dir:   "./config",
-    Quote: fyaml.QuoteSingle,
+    Quote: fyaml.QuoteLegacy,
+}
+```
+
+### `IndentLists`
+
+Controls whether block sequences are indented under their key.
+
+```go
+type IndentLists string
+```
+
+**Constants:**
+
+- `IndentListsOff` - Compact sequences aligned with the key (default)
+- `IndentListsOn` - Indent sequences under the key
+
+**Example:**
+
+```go
+opts := fyaml.PackOptions{
+    Dir:         "./config",
+    IndentLists: fyaml.IndentListsOn,
 }
 ```
 
@@ -573,6 +595,7 @@ var (
     ErrInvalidMergeStrategy = errors.New("invalid merge strategy")
     ErrInvalidIncludes      = errors.New("invalid includes setting")
     ErrInvalidQuote         = errors.New("invalid quote")
+    ErrInvalidIndentLists   = errors.New("invalid indent-lists setting")
     ErrInvalidYAMLVersion   = errors.New("invalid YAML version")
     ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
     ErrInvalidIndent        = errors.New("invalid indent")
@@ -620,6 +643,7 @@ if err != nil {
 - **ErrInvalidMergeStrategy** - Returned when `MergeStrategy` is not `MergeShallow` or `MergeDeep`
 - **ErrInvalidIncludes** - Returned when `Includes` is not `IncludesOn` or `IncludesOff`
 - **ErrInvalidQuote** - Returned when `Quote` is not `QuoteSingle`, `QuoteDouble`, or `QuoteLegacy`
+- **ErrInvalidIndentLists** - Returned when `IndentLists` is not `IndentListsOn` or `IndentListsOff`
 - **ErrInvalidYAMLVersion** - Returned when `YAMLVersion` is not `auto`, `1.1`, or `1.2`
 - **ErrNormalizeValuesPreserve** - Returned when `NormalizeValues` is true and `Mode` is `ModePreserve`
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
@@ -808,7 +832,8 @@ When options are not specified, `Pack()` applies sensible defaults:
 - **Format** - `FormatYAML`
 - **Mode** - `ModeCanonical`
 - **Merge** - `MergeShallow`
-- **Quote** - `QuoteLegacy`
+- **Quote** - `QuoteSingle`
+- **IndentLists** - `IndentListsOff`
 - **Includes** - `IncludesOn`
 - **NormalizeValues** - `false`
 - **Indent** - `2`
@@ -824,9 +849,11 @@ opts2 := fyaml.PackOptions{
     Dir:           "./config",
     Format:        fyaml.FormatYAML,
     Mode:          fyaml.ModeCanonical,
-    Merge: fyaml.MergeShallow,
+    Merge:         fyaml.MergeShallow,
     Includes:      fyaml.IncludesOn,
     Indent:        2,
+    IndentLists:   fyaml.IndentListsOff,
+    Quote:         fyaml.QuoteSingle,
 }
 ```
 

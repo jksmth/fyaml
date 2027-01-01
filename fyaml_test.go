@@ -449,6 +449,56 @@ func TestPack_InvalidIncludes(t *testing.T) {
 	}
 }
 
+func TestPack_InvalidIndentLists(t *testing.T) {
+	for _, value := range []IndentLists{"invalid", "true", "ON"} {
+		t.Run(string(value), func(t *testing.T) {
+			_, err := Pack(context.Background(), PackOptions{Dir: t.TempDir(), IndentLists: value})
+			if !errors.Is(err, ErrInvalidIndentLists) {
+				t.Errorf("error = %v, want ErrInvalidIndentLists", err)
+			}
+			if err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", value)) {
+				t.Errorf("error should quote the invalid indent-lists value, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestPack_DefaultStyle(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"items.yml":  "items:\n  - name: first\n",
+		"dir/no.yml": "flag: no\n",
+	})
+
+	got, err := Pack(context.Background(), PackOptions{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "dir:\n  'no':\n    flag: no\nitems:\n- name: first\n"
+	if string(got) != want {
+		t.Fatalf("default style\ngot:\n%s\nwant:\n%s", got, want)
+	}
+
+	got, err = Pack(context.Background(), PackOptions{Dir: dir, IndentLists: IndentListsOn, Quote: QuoteLegacy})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = "dir:\n  \"no\":\n    flag: no\nitems:\n  - name: first\n"
+	if string(got) != want {
+		t.Fatalf("v1 style\ngot:\n%s\nwant:\n%s", got, want)
+	}
+
+	got, err = Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "items:\n- name: first\n") {
+		t.Fatalf("preserve default should use compact sequences, got:\n%s", got)
+	}
+	if !strings.Contains(string(got), "  no:\n") {
+		t.Fatalf("preserve default should keep filename keys as written, got:\n%s", got)
+	}
+}
+
 func TestPack_ConvertBooleans(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"config.yml": `enabled: on

@@ -4,20 +4,20 @@
 block: |
   line1
   line2
-core: "7"
+core: '7'
 count: 3
 dir:
-  "no":
-    flag: "no"
-  "yes":
-    flag: "yes"
+  'no':
+    flag: 'no'
+  'yes':
+    flag: 'yes'
 empty: null
 folded: |
   one two
-legacy: "yes"
+legacy: 'yes'
 mask: 16
 permissions: 493
-quoted: "yes"
+quoted: 'yes'
 ratio: 1.1
 released: 2026-12-31T00:00:00Z
 services:
