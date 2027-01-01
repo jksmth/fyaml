@@ -198,8 +198,8 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 
 func (st *planState) planChild(key, val *yaml.Node, path []string, display string, atRoot, splitOne bool, collisions map[string][]string, stayed *yaml.Node) ([]plannedFile, string, error) {
 	childPath, childDisplay := childPathOf(path, display, key)
-	open, childSplitOne := st.childOpen(childPath, splitOne)
-	if !open {
+	match := st.matchSplit(childPath, splitOne)
+	if !match.open {
 		appendMap(stayed, key, val)
 		st.keep(childDisplay, UnpackReasonNotSelected, "not selected by --split")
 		return nil, "", nil
@@ -217,32 +217,49 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		}
 		return st.stay(stayed, key, val, childDisplay, UnpackReasonNameCollision, collisionMessage(key.Value, sibling)), "", nil
 	}
-	if atRoot || childSplitOne || hasDeeperSplit(childPath, st.specs) {
-		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, childSplitOne, stayed)
+	if atRoot || match.splitOne || match.deeper {
+		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, match.splitOne, stayed)
 	}
 	return st.planFileChild(key, val, childDisplay, stayed)
 }
 
-func (st *planState) childOpen(path []string, splitOne bool) (bool, bool) {
-	open, childSplitOne, matchIdx := shouldOpen(path, st.specs)
-	for _, idx := range matchIdx {
-		st.matched[idx] = true
+type splitMatch struct {
+	open     bool
+	splitOne bool
+	deeper   bool
+}
+
+// matchSplit reports how --split applies to path. A parent split-one opens
+// every child. A wildcard prefix opens the child and splits it one level.
+func (st *planState) matchSplit(path []string, splitOne bool) splitMatch {
+	var match splitMatch
+	for i, spec := range st.specs {
+		if splitPathMatches(path, spec) {
+			match.open = true
+			match.splitOne = true
+			st.matched[i] = true
+			continue
+		}
+		if !splitPathHasPrefix(path, spec) {
+			continue
+		}
+		match.open = true
+		match.deeper = true
+		if spec[len(path)].kind == segWild {
+			match.splitOne = true
+		}
 	}
 	if splitOne {
-		open = true
+		match.open = true
 	}
-	if wildcardPrefix(path, st.specs) {
-		open = true
-		childSplitOne = true
-	}
-	return open, childSplitOne
+	return match
 }
 
 func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, childDisplay string, atRoot, splitOne, childSplitOne bool, stayed *yaml.Node) ([]plannedFile, string, error) {
 	if reason, msg := folderMapStayReason(val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
-	deeperOne := childSplitOne || wildcardPrefix(childPath, st.specs)
+	deeperOne := childSplitOne || st.matchSplit(childPath, false).splitOne
 	keptMark := len(st.plan.kept)
 	childFiles, _, wrote, childStayed, err := st.planMap(val, childPath, childDisplay, false, deeperOne)
 	if err != nil {
@@ -324,42 +341,6 @@ func prefixFiles(dir string, files []plannedFile) []plannedFile {
 		out[i] = f
 	}
 	return out
-}
-
-func shouldOpen(path []string, specs [][]splitSeg) (open, splitOne bool, matched []int) {
-	for i, spec := range specs {
-		if splitPathMatches(path, spec) {
-			open = true
-			splitOne = true
-			matched = append(matched, i)
-			continue
-		}
-		if splitPathHasPrefix(path, spec) {
-			open = true
-			if spec[len(path)].kind == segWild {
-				splitOne = true
-			}
-		}
-	}
-	return open, splitOne, matched
-}
-
-func wildcardPrefix(path []string, specs [][]splitSeg) bool {
-	for _, spec := range specs {
-		if splitPathHasPrefix(path, spec) && spec[len(path)].kind == segWild {
-			return true
-		}
-	}
-	return false
-}
-
-func hasDeeperSplit(path []string, specs [][]splitSeg) bool {
-	for _, spec := range specs {
-		if splitPathHasPrefix(path, spec) {
-			return true
-		}
-	}
-	return false
 }
 
 func logPlan(log Logger, plan *unpackPlan) {
