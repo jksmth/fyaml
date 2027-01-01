@@ -33,7 +33,7 @@ See [docs/usage.md#output-format](docs/usage.md#output-format) and [docs/referen
 **Status:** Extension
 **Default:** On. Pass `--includes=false` (library: `Includes: fyaml.IncludesOff`) to turn includes off.
 
-Process include directives to include content from other files. Supports three mechanisms: `!include` (parsed YAML structures), `!include-text` (raw text content), and `<<include()>>` (backward-compatible alias for `!include-text`). Includes stay confined by `--chroot`.
+Process include directives to include content from other files. Supports three mechanisms: `!include` (parsed YAML structures), `!include-text` (raw text content), and `<<include()>>` (backward-compatible alias for `!include-text`). Includes stay confined by `--chroot`. A path with a leading `/` resolves from the chroot root; any other path is relative to the including file.
 
 **Note:** This extension is not part of the FYAML specification. Enabling includes by default is a v2 breaking change. With `--includes=false`, include tags and `<<include(file)>>` directives are passed through unchanged. fyaml writes a warning that names the file and says `--includes` is required. The warning covers a directive that is the whole scalar and a directive inside a longer string.
 

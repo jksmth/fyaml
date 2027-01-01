@@ -103,7 +103,7 @@ func registerPackFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&mergeStrategy, "merge", "shallow",
 		"Merge strategy: shallow (last wins) or deep (recursive)")
 	cmd.Flags().StringVar(&chroot, "chroot", "",
-		"Security/confinement boundary for includes (default: same as DIR)")
+		"Chroot root for includes; a leading / in an include path resolves from this directory (default: same as DIR)")
 	cmd.Flags().BoolVar(&indentLists, "indent-lists", false,
 		"Indent block sequences under their key")
 	cmd.Flags().BoolVar(&compactSequences, "compact-sequences", true,

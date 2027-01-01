@@ -444,9 +444,10 @@ When includes are enabled (the default), fyaml processes three include mechanism
 **Behavior:**
 
 - **Chroot boundary**: All includes must resolve to paths within the chroot boundary (defaults to pack directory)
-- **Relative paths**: File paths are resolved relative to the file containing the include
-  - For nested includes, paths in included files are resolved relative to the included file's location, not the original file
-- **Absolute paths**: Allowed but must be within the chroot boundary
+- **Chroot-root paths**: A path with a leading `/` resolves from the chroot root. `--chroot` defaults to DIR, so the plain case roots at DIR
+- **Relative paths**: Any other path is resolved relative to the file containing the include
+  - For nested includes, those paths in included files are resolved relative to the included file's location, not the original file
+- **Absolute filesystem paths**: Not supported. A leading `/` always means the chroot root
 - **Nested includes**:
   - `!include` supports nested includes — included YAML files can contain their own `!include`, `!include-text`, or `<<include()>>` directives
   - `!include-text` and `<<include()>>` are single-level only — the included text content is not processed for further includes
@@ -553,7 +554,8 @@ fyaml config1 --chroot /path/to/project-root
 - If not set: Includes must be within the pack directory (DIR) - default behavior
 - If set: Includes can come from outside DIR but must be within the chroot boundary
 - Does NOT affect what gets packed - DIR still controls which files appear in output
-- Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag
+- A path with a leading `/` in `!include`, `!include-text`, or `<<include()>>` resolves from the chroot root
+- Any other path remains relative to the file containing the include
 
 **Use Case: Shared Includes**
 

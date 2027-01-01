@@ -46,7 +46,9 @@ func (f *Fragment) UnmarshalYAML(n *yaml.Node) error {
 // TagProcessor is a function that processes a YAML node with a specific tag.
 type TagProcessor = func(n *yaml.Node, baseDir string, chroot string) error
 
-// resolvePath resolves a path relative to baseDir and validates it's within chroot.
+// resolvePath resolves an include path and validates it's within chroot.
+// A path with a leading / is resolved from the chroot root. Any other path
+// is resolved relative to baseDir. Real absolute filesystem paths are not used.
 // Returns the absolute chroot, the relative path within chroot, and any error.
 func resolvePath(path string, baseDir string, chroot string) (absChroot string, relPath string, err error) {
 	// Resolve chroot to absolute path
@@ -56,15 +58,17 @@ func resolvePath(path string, baseDir string, chroot string) (absChroot string, 
 	}
 
 	// Resolve the include path to absolute
-	var absIncludePath string
-	if filepath.IsAbs(path) {
-		absIncludePath = filepath.Clean(path)
+	var includePath string
+	if strings.HasPrefix(path, "/") {
+		// Strip the leading slash so filepath.Join keeps absChroot. Join drops
+		// earlier elements when a later one is itself absolute.
+		includePath = filepath.Join(absChroot, filepath.FromSlash(strings.TrimLeft(path, "/")))
 	} else {
-		includePath := filepath.Join(baseDir, path)
-		absIncludePath, err = filepath.Abs(includePath)
-		if err != nil {
-			return "", "", fmt.Errorf("could not resolve path %s for inclusion: %w", includePath, err)
-		}
+		includePath = filepath.Join(baseDir, path)
+	}
+	absIncludePath, err := filepath.Abs(includePath)
+	if err != nil {
+		return "", "", fmt.Errorf("could not resolve path %s for inclusion: %w", includePath, err)
 	}
 
 	// Convert to relative path within chroot. filepath.Rel returns a cleaned path.
@@ -91,7 +95,8 @@ func relPathEscapesChroot(relPath string) bool {
 }
 
 // LoadFileText reads a file and returns its contents as a string.
-// Paths are resolved relative to baseDir and must be within chroot.
+// A path with a leading / is resolved from the chroot root. Any other path
+// is resolved relative to baseDir. The result must stay within chroot.
 func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
 	if err != nil {
@@ -116,7 +121,8 @@ func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 }
 
 // LoadFileFragment reads in and parses a given file returning a YAML node.
-// Paths are resolved relative to baseDir and must be within chroot.
+// A path with a leading / is resolved from the chroot root. Any other path
+// is resolved relative to baseDir. The result must stay within chroot.
 func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, error) {
 	node, _, err := loadFileFragment(path, baseDir, chroot, nil)
 	return node, err
@@ -124,7 +130,8 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 
 // loadFileFragment parses path as a YAML node. loadOpts, when set, are applied
 // to that parse so aliases in the fragment can use the caller's anchor policy.
-// Paths are resolved relative to baseDir and must be within chroot.
+// A path with a leading / is resolved from the chroot root. Any other path
+// is resolved relative to baseDir. The result must stay within chroot.
 // The returned bytes are the file contents that were parsed.
 func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yaml.Option) (*yaml.Node, []byte, error) {
 	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
@@ -459,8 +466,9 @@ func ContainsIncludeDirective(s string) bool {
 // may hold several. Matches are replaced by index in a single pass, so included
 // content is copied through unchanged and is never scanned for further directives.
 //
-// Paths use the same resolution as other includes: relative to baseDir and
-// inside chroot. A missing file is an error.
+// Paths use the same resolution as other includes: a leading / is the chroot
+// root, any other path is relative to baseDir, and the result must stay inside
+// chroot. A missing file is an error.
 //
 // This function supports the <<include(file)>> directive syntax, which was
 // inspired by CircleCI's orb pack implementation.

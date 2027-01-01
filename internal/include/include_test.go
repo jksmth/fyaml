@@ -416,8 +416,8 @@ func TestInlineIncludes_PreservesNonIncludeValues(t *testing.T) {
 	}
 }
 
-func TestMaybeIncludeFile_AbsolutePathWithinChroot(t *testing.T) {
-	// Test that absolute paths within chroot are allowed
+func TestMaybeIncludeFile_ChrootRootPath(t *testing.T) {
+	// A leading / resolves from the chroot root, including from a subdirectory.
 	tmpDir := t.TempDir()
 	absTmpDir, err := filepath.Abs(tmpDir)
 	if err != nil {
@@ -425,51 +425,36 @@ func TestMaybeIncludeFile_AbsolutePathWithinChroot(t *testing.T) {
 	}
 
 	scriptFile := filepath.Join(tmpDir, "script.sh")
-	scriptContent := "echo 'absolute path within root'"
+	scriptContent := "echo 'chroot root path'"
 	if err := os.WriteFile(scriptFile, []byte(scriptContent), 0600); err != nil {
 		t.Fatalf("Failed to create script: %v", err)
 	}
 
-	absScriptFile, err := filepath.Abs(scriptFile)
-	if err != nil {
-		t.Fatalf("Failed to get absolute script path: %v", err)
+	subDir := filepath.Join(tmpDir, "nested")
+	if err := os.MkdirAll(subDir, 0700); err != nil {
+		t.Fatalf("Failed to create subdir: %v", err)
 	}
 
-	// Use absolute path in include - should work since it's within chroot
-	result, err := MaybeIncludeFile(fmt.Sprintf("<<include(%s)>>", absScriptFile), tmpDir, absTmpDir)
+	result, err := MaybeIncludeFile("<<include(/script.sh)>>", subDir, absTmpDir)
 	if err != nil {
-		t.Errorf("MaybeIncludeFile() with absolute path within chroot error = %v", err)
+		t.Errorf("MaybeIncludeFile() with chroot-root path error = %v", err)
 	}
 	if result != scriptContent {
 		t.Errorf("MaybeIncludeFile() = %q, want %q", result, scriptContent)
 	}
 }
 
-func TestMaybeIncludeFile_AbsolutePathOutsideChroot(t *testing.T) {
-	// Test that absolute paths outside chroot are rejected
+func TestMaybeIncludeFile_ChrootRootPathEscapes(t *testing.T) {
+	// /../outside.yml is resolved from the chroot root and still cannot leave it.
 	tmpDir := t.TempDir()
 	absTmpDir, err := filepath.Abs(tmpDir)
 	if err != nil {
 		t.Fatalf("Failed to get absolute path: %v", err)
 	}
 
-	// Create a file outside the chroot
-	outsideDir := t.TempDir()
-	scriptFile := filepath.Join(outsideDir, "script.sh")
-	scriptContent := "echo 'outside chroot'"
-	if err := os.WriteFile(scriptFile, []byte(scriptContent), 0600); err != nil {
-		t.Fatalf("Failed to create script: %v", err)
-	}
-
-	absScriptFile, err := filepath.Abs(scriptFile)
-	if err != nil {
-		t.Fatalf("Failed to get absolute script path: %v", err)
-	}
-
-	// Use absolute path outside chroot - should fail
-	_, err = MaybeIncludeFile(fmt.Sprintf("<<include(%s)>>", absScriptFile), tmpDir, absTmpDir)
+	_, err = MaybeIncludeFile("<<include(/../outside.yml)>>", tmpDir, absTmpDir)
 	if err == nil {
-		t.Error("MaybeIncludeFile() expected error for absolute path outside chroot")
+		t.Error("MaybeIncludeFile() expected error for chroot-root path that escapes")
 	}
 	if !strings.Contains(err.Error(), "escapes chroot boundary") {
 		t.Errorf("MaybeIncludeFile() error = %v, want 'escapes chroot boundary'", err)
@@ -1569,11 +1554,6 @@ func TestRelPathEscapesChroot(t *testing.T) {
 
 func TestResolvePath_DotDotPathElement(t *testing.T) {
 	pack, sub, absPack := writeDotDotPack(t)
-	outside := t.TempDir()
-	outsideFile := filepath.Join(outside, "outside.yml")
-	if err := os.WriteFile(outsideFile, []byte("nope: 1\n"), 0600); err != nil {
-		t.Fatalf("Failed to write outside file: %v", err)
-	}
 
 	tests := []struct {
 		name    string
@@ -1592,8 +1572,9 @@ func TestResolvePath_DotDotPathElement(t *testing.T) {
 		{name: "parent outside", path: "../outside.yml", baseDir: pack},
 		{name: "two parents outside", path: "../../outside.yml", baseDir: pack},
 		{name: "collapse then parent outside", path: "sub/../../outside.yml", baseDir: pack},
-		{name: "absolute outside hostname", path: "/etc/hostname", baseDir: pack},
-		{name: "absolute outside file", path: outsideFile, baseDir: pack},
+		{name: "chroot root path from subdirectory", path: "/inside.yml", baseDir: sub, wantRel: "inside.yml"},
+		{name: "chroot root escape", path: "/../outside.yml", baseDir: pack},
+		{name: "chroot root escape from subdirectory", path: "/../outside.yml", baseDir: sub},
 		{name: "dotdot alone", path: "..", baseDir: pack},
 		{name: "dotdot alone from subdirectory", path: "../..", baseDir: sub},
 	}
@@ -1638,7 +1619,8 @@ func TestInclude_DotDotNamesAreNotEscapes(t *testing.T) {
 		{name: "collapse parent stays inside", path: "sub/../inside.yml", baseDir: pack, want: "inside: 1"},
 		{name: "parent outside", path: "../outside.yml", baseDir: pack},
 		{name: "two parents outside", path: "../../outside.yml", baseDir: pack},
-		{name: "absolute outside hostname", path: "/etc/hostname", baseDir: pack},
+		{name: "chroot root path from subdirectory", path: "/inside.yml", baseDir: sub, want: "inside: 1"},
+		{name: "chroot root escape", path: "/../outside.yml", baseDir: pack},
 		{name: "dotdot alone", path: "..", baseDir: pack},
 	}
 

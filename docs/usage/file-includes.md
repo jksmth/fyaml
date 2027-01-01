@@ -32,12 +32,18 @@ All includes are confined to the chroot boundary (security boundary):
 
 - **Default behavior**: Includes must be within the pack directory (DIR)
 - **With `--chroot` flag**: Includes can come from outside DIR but must be within the chroot boundary
-- Paths are resolved relative to the file containing the include
-  - For nested includes, paths in included files are resolved relative to the included file's location
-- Absolute paths are allowed but must be within the chroot boundary
-- Attempts to escape the chroot boundary (e.g., `../../etc/passwd`) are rejected
+- A path with a leading `/` resolves from the chroot root. `--chroot` defaults to DIR, so `/scripts/a.sh` is `DIR/scripts/a.sh`
+- Any other path is resolved relative to the file containing the include
+  - For nested includes, those paths in included files are resolved relative to the included file's location
+- Real absolute filesystem paths are not supported. A leading `/` always means the chroot root
+- Attempts to escape the chroot boundary (e.g., `../../etc/passwd` or `/../outside.yml`) are rejected
 
 **Note:** The chroot boundary is a security/confinement boundary (like Unix `chroot`). It controls where includes can come from, but does NOT affect what gets packed - that's still controlled by DIR.
+
+```yaml
+run: !include-text /scripts/a.sh # from the chroot root
+cfg: !include ./local.yml # from this file
+```
 
 ## Including YAML Structures (`!include`)
 
@@ -345,6 +351,7 @@ fyaml config2 --chroot .
 **Key Points:**
 
 - Relative paths in `!include` tags remain relative to the file containing the tag (portable)
+- A path with a leading `/` resolves from the chroot root, so `/shared-includes/common.yaml` is the same file from `config1` and `config2` when both use `--chroot .`
 - `DIR` (config1 or config2) still controls what gets packed - only files in that directory appear in output
 - `--chroot` sets the security boundary, allowing includes from `shared-includes/` directory
 - You can run `fyaml` from anywhere - relative paths work the same regardless of CWD
