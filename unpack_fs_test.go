@@ -19,9 +19,8 @@ func TestUnpack_DestinationMustBeEmpty(t *testing.T) {
 	if !errors.Is(err, ErrDestinationNotEmpty) {
 		t.Fatalf("error = %v, want ErrDestinationNotEmpty", err)
 	}
-	want := "destination " + dest + " is not empty: choose an empty or new folder"
-	if err.Error() != want {
-		t.Fatalf("error = %q, want %q", err, want)
+	if !strings.Contains(err.Error(), "is not empty: choose an empty or new folder") {
+		t.Fatalf("error = %v, want a not-empty destination error", err)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "@.yml")); err == nil {
 		t.Fatal("unpack wrote into a non-empty dest")

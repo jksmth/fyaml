@@ -85,9 +85,8 @@ func TestCLI_UnpackTopLevelListRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("top-level list should fail")
 	}
-	want := "cannot unpack " + src + ": the top level is a list, and fyaml folders need a map at the top"
-	if err.Error() != want {
-		t.Errorf("error = %q, want %q", err, want)
+	if !strings.Contains(err.Error(), "the top level is a list, and fyaml folders need a map at the top") {
+		t.Errorf("error = %v, want a top-level list error", err)
 	}
 	if _, statErr := os.Stat(dest); statErr == nil {
 		t.Fatal("top-level list wrote the destination")

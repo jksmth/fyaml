@@ -442,6 +442,8 @@ func sortedKeys(files map[string][]byte) []string {
 	for k := range files {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	sort.Slice(keys, func(i, j int) bool {
+		return filetree.PathLess(keys[i], keys[j])
+	})
 	return keys
 }

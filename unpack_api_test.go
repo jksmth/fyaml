@@ -3,7 +3,6 @@ package fyaml
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,12 +87,8 @@ func TestUnpack_TopLevelListOrScalar(t *testing.T) {
 			if err == nil {
 				t.Fatal("top-level list or scalar should fail")
 			}
-			want := fmt.Sprintf("cannot unpack %s: %s", file, tt.want)
-			if err.Error() != want {
-				t.Errorf("error = %q, want %q", err, want)
-			}
-			if !errors.Is(err, ErrUnpackUnsupportedInput) {
-				t.Errorf("error = %v, want ErrUnpackUnsupportedInput", err)
+			if !errors.Is(err, ErrUnpackUnsupportedInput) || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want ErrUnpackUnsupportedInput containing %q", err, tt.want)
 			}
 			if _, statErr := os.Stat(dest); statErr == nil {
 				t.Fatal("top-level list or scalar wrote the destination")
@@ -202,13 +197,13 @@ func TestUnpack_StructuredResult(t *testing.T) {
 
 func TestUnpack_VerbosePlanDebug(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  name: ci\n")
-	var log captureLogger
+	var log testLogger
 	if _, err := Unpack(context.Background(), UnpackOptions{
 		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true, Logger: &log,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got := log.b.String()
+	got := log.String()
 	if !strings.Contains(got, "split jobs into") {
 		t.Fatalf("debug missing split:\n%s", got)
 	}

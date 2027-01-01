@@ -3,7 +3,6 @@ package fyaml
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +12,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v4"
+
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 )
 
 func writeUnpackInput(t *testing.T, name, body string) string {
@@ -77,11 +78,39 @@ func assertPackBack(t *testing.T, file, dest string) {
 
 func decodeValue(t *testing.T, data []byte) any {
 	t.Helper()
-	var v any
-	if err := yaml.Unmarshal(data, &v); err != nil {
+	docs, err := filetree.DecodeDocuments(data, "test.yml", string(YAMLVersionAuto), nil)
+	if err != nil {
 		t.Fatalf("decode: %v\n%s", err, data)
 	}
-	return v
+	if len(docs) == 0 {
+		return nil
+	}
+	return nodeValue(docs[0])
+}
+
+func nodeValue(n *yaml.Node) any {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == yaml.AliasNode {
+		return nodeValue(n.Alias)
+	}
+	switch n.Kind {
+	case yaml.MappingNode:
+		out := map[string]any{}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			out[n.Content[i].Value] = nodeValue(n.Content[i+1])
+		}
+		return out
+	case yaml.SequenceNode:
+		out := make([]any, len(n.Content))
+		for i, child := range n.Content {
+			out[i] = nodeValue(child)
+		}
+		return out
+	default:
+		return n.Value
+	}
 }
 
 var commentPattern = regexp.MustCompile(`(?m)(?:^|\s)#.*$`)
@@ -93,15 +122,6 @@ func commentTexts(data []byte) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-type captureLogger struct{ b strings.Builder }
-
-func (c *captureLogger) Debugf(format string, args ...interface{}) {
-	fmt.Fprintf(&c.b, format+"\n", args...)
-}
-func (c *captureLogger) Warnf(format string, args ...interface{}) {
-	fmt.Fprintf(&c.b, format+"\n", args...)
 }
 
 func TestUnpack_GoldenRoundTrip(t *testing.T) {
@@ -366,25 +386,25 @@ func TestUnpack_IncludeDirectiveMatchesPack(t *testing.T) {
 
 func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 	empty := writeUnpackInput(t, "empty.yml", "{}\n")
-	var emptyLog captureLogger
+	var emptyLog testLogger
 	if _, err := Unpack(context.Background(), UnpackOptions{
 		File: empty, Dir: unpackDest(t), DryRun: true, Logger: &emptyLog,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(emptyLog.b.String(), "fyaml-unpack-") || strings.Contains(emptyLog.b.String(), "no YAML/JSON files found") {
-		t.Errorf("self-check warning leaked:\n%s", emptyLog.b.String())
+	if strings.Contains(emptyLog.String(), "fyaml-unpack-") || strings.Contains(emptyLog.String(), "no YAML/JSON files found") {
+		t.Errorf("self-check warning leaked:\n%s", emptyLog.String())
 	}
 
 	file := writeUnpackInput(t, "v11.yml", "yes: 1\njobs:\n  build:\n    x: 1\n")
-	var log captureLogger
+	var log testLogger
 	if _, err := Unpack(context.Background(), UnpackOptions{
 		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
 		YAMLVersion: YAMLVersion11, Logger: &log,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got := log.b.String()
+	got := log.String()
 	if strings.Count(got, "YAML 1.1") != 1 {
 		t.Errorf("YAML 1.1 warning should appear once, got:\n%s", got)
 	}

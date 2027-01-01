@@ -223,8 +223,8 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 	if opts.YAMLVersion == "" {
 		opts.YAMLVersion = YAMLVersionAuto
 	}
-	if opts.YAMLVersion != YAMLVersionAuto && opts.YAMLVersion != YAMLVersion11 && opts.YAMLVersion != YAMLVersion12 {
-		return nil, fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, opts.YAMLVersion)
+	if err := opts.YAMLVersion.validate(); err != nil {
+		return nil, err
 	}
 
 	log := opts.Logger
@@ -347,7 +347,8 @@ func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log L
 		if errors.As(err, &reserved) {
 			return nil, unpackError{sentinel: ErrUnpackUnsupportedInput, cause: err, msg: reserved.Error()}
 		}
-		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: err, msg: fmt.Sprintf("failed to parse %s: %v", filename, err)}
+		wrapped := fmt.Errorf("failed to parse %s: %w", filename, err)
+		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: wrapped, msg: wrapped.Error()}
 	}
 	if len(docs) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))

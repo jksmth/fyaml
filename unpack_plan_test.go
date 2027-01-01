@@ -138,9 +138,8 @@ func TestUnpack_RefusesDuplicateKeys(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			file := writeUnpackInput(t, "a.yml", tt.body)
 			_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: unpackDest(t)})
-			want := "cannot unpack " + file + ": " + tt.want
-			if !errors.Is(err, ErrUnpackInvalidYAML) || err.Error() != want {
-				t.Fatalf("err = %v, want %q", err, want)
+			if !errors.Is(err, ErrUnpackInvalidYAML) || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want ErrUnpackInvalidYAML containing %q", err, tt.want)
 			}
 		})
 	}

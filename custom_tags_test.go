@@ -16,23 +16,15 @@ func anchorsSetting(on bool) AnchorScope {
 	return ""
 }
 
-// warnings is a Logger that keeps warnings, as a library caller might.
-type warnings struct{ got []string }
-
-func (w *warnings) Debugf(string, ...interface{}) {}
-func (w *warnings) Warnf(format string, args ...interface{}) {
-	w.got = append(w.got, fmt.Sprintf(format, args...))
-}
-
 func packWarnings(t *testing.T, opts PackOptions) (out string, warned []string) {
 	t.Helper()
-	w := &warnings{}
+	w := &testLogger{}
 	opts.Logger = w
 	result, err := Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
-	return string(result), w.got
+	return string(result), w.lines()
 }
 
 func TestPack_CustomTags_Golden(t *testing.T) {
@@ -207,7 +199,7 @@ func TestPack_HideTagIsReserved(t *testing.T) {
 		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
 			for _, format := range []Format{FormatYAML, FormatJSON} {
 				t.Run(fmt.Sprintf("%s/%s/%s", tt.name, mode, format), func(t *testing.T) {
-					w := &warnings{}
+					w := &testLogger{}
 					_, err := Pack(context.Background(), PackOptions{
 						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, Anchors: anchorsSetting(tt.anchors), Logger: w,
 					})
@@ -215,8 +207,8 @@ func TestPack_HideTagIsReserved(t *testing.T) {
 					if err == nil || err.Error() != want {
 						t.Fatalf("error = %v, want %s", err, want)
 					}
-					if len(w.got) != 0 {
-						t.Errorf("unexpected warnings: %q", w.got)
+					if len(w.lines()) != 0 {
+						t.Errorf("unexpected warnings: %q", w.lines())
 					}
 				})
 			}
