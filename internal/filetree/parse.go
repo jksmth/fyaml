@@ -2,15 +2,12 @@
 package filetree
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"path/filepath"
 	"strings"
 
 	"github.com/jksmth/fyaml/v2/internal/include"
-	"github.com/jksmth/fyaml/v2/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -86,58 +83,12 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
 
-	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
-	versions := documentVersions(buf)
-	var documents []*yaml.Node
 	dirLog := opts.log()
 	if opts != nil && opts.collectingAnchors {
 		dirLog = nil
 	}
-	err = yamldirective.Accept(buf, n.FullPath, dirLog, func(data []byte) error {
-		documents = documents[:0]
-		loader, err := yaml.NewLoader(bytes.NewReader(data), loaderOpts...)
-		if err != nil {
-			return err
-		}
-		docIndex := 0
-		for {
-			var doc yaml.Node
-			if err := loader.Load(&doc); err != nil {
-				if err == io.EOF {
-					return nil
-				}
-				return err
-			}
-			ver := documentVersion(versions, docIndex)
-			docIndex++
-			// Skip documents with no content. A null scalar (an explicit empty
-			// document, for example) still has content and is rejected later as a non-map.
-			if len(doc.Content) == 0 {
-				continue
-			}
-			content := doc.Content[0]
-			if opts != nil && opts.anchorDocs != nil {
-				opts.anchorDocs[content] = docIndex - 1
-			}
-			warn := opts == nil || !opts.collectingAnchors
-			applyYAMLVersion(content, n.packRelPath(opts), ver, opts, warn)
-			if opts != nil && opts.honorYAML11(ver) {
-				opts.log().Debugf("%s document %d read as YAML 1.1", n.FullPath, docIndex)
-			}
-			// Keep all user documents (supports multi-document files).
-			// mergeDocuments validates that all documents are mappings.
-			documents = append(documents, content)
-		}
-	})
-	if err != nil {
-		return nil, formatYAMLError(err, n.FullPath, n.packRelPath(opts))
-	}
-	for _, doc := range documents {
-		if err := recordTags(doc, n.packRelPath(opts), opts); err != nil {
-			return nil, err
-		}
-	}
-	return documents, nil
+	warn := opts == nil || !opts.collectingAnchors
+	return decodeYAMLBytes(buf, n.FullPath, n.packRelPath(opts), opts, loaderOpts, dirLog, warn, true)
 }
 
 // processIncludesForDocuments processes includes for each document.

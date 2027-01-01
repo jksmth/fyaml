@@ -3,6 +3,7 @@ package fyaml
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -339,6 +340,10 @@ func rejectListSplits(specs [][]splitSeg, originals []string) error {
 func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log Logger) (*yaml.Node, error) {
 	docs, err := filetree.DecodeDocuments(data, filename, string(version), log)
 	if err != nil {
+		var reserved *filetree.ReservedTagError
+		if errors.As(err, &reserved) {
+			return nil, unpackError{sentinel: ErrUnpackUnsupportedInput, cause: err, msg: reserved.Error()}
+		}
 		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: err, msg: fmt.Sprintf("failed to parse %s: %v", filename, err)}
 	}
 	if len(docs) == 0 {
