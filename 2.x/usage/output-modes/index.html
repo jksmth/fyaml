@@ -1113,6 +1113,7 @@
 <li>Keys fyaml creates from file or directory names are quoted when a plain scalar would be read as something other than a string, the same way canonical mode quotes them. Authored keys inside files stay as written</li>
 <li>Mapping keys are the same key when they have the same type and value, as in canonical mode. <code>1</code> and <code>"1"</code> stay separate, while <code>1</code> and <code>0x1</code> are one key. When two keys are the same, the later value wins and the earlier spelling stays</li>
 <li>When several files contribute <code>&lt;&lt;</code> to the same map, one <code>&lt;&lt;</code> list is written with the later file first, keeping each value as written</li>
+<li>Custom tags follow the same merge rules as canonical mode, including a tag on a file's top-level map and the later custom tag when maps or keys are merged. See <a href="../output-format/#custom-tags">Custom Tags</a></li>
 </ul>
 <p><strong>What Preserve Mode Does NOT Guarantee:</strong></p>
 <ul>

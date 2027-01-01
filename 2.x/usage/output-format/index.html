@@ -1243,7 +1243,7 @@
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="custom-tags">Custom Tags</h2>
-<p>Custom tags are tags other than the core ones listed at the end of this section. Examples are <code>!Ref</code>, <code>!vault</code>, <code>!&lt;tag:example.com,2000:x&gt;</code>, <code>!!set</code> and <code>!!omap</code>. fyaml processes only its own <code>!include</code> and <code>!include-text</code>, and keeps every other custom tag in canonical YAML:</p>
+<p>Custom tags are tags other than the core ones listed at the end of this section. Examples are <code>!Ref</code>, <code>!vault</code>, <code>!&lt;tag:example.com,2000:x&gt;</code>, <code>!!set</code> and <code>!!omap</code>. fyaml processes only its own <code>!include</code> and <code>!include-text</code>, and keeps every other custom tag in YAML:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">BucketName</span><span class="p">:</span><span class="w"> </span><span class="kt">!Ref</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">BucketParam</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nt">Policy</span><span class="p">:</span><span class="w"> </span><span class="kt">!Sub</span><span class="w"> </span><span class="s">"${Prefix}-policy"</span>
 </code></pre></div>
@@ -1254,15 +1254,15 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>[WARN] !Ref at Resources/Bucket.yml:3:15 was dropped because JSON has no tags
 </code></pre></div>
 <p>A tag is reported once even if aliases or includes repeat its value. A tag on a value that a later file replaces is not reported. A scalar with a custom tag becomes a JSON string, so <code>!Ref 12</code> is <code>"12"</code>.</p>
-<p><strong>Merging in canonical mode:</strong></p>
+<p><strong>Merging:</strong></p>
 <ul>
 <li>A value that replaces another brings its own tag, or none.</li>
 <li>When two maps are merged, the result has the later map's tag. If the later map has no custom tag, the earlier one stays.</li>
 <li>A tag on the top-level map of a file goes to the map that the file fills: <code>!Role</code> at the top of <code>roles/admin.yml</code> tags the value of <code>admin</code>. In an <code>@</code> file or a root-level file, that is the parent map.</li>
 <li>A tag does not make a different key. <code>!x a</code> and <code>a</code> are duplicates in one map, and are merged across files. The merged key follows the same rule as merged maps.</li>
-<li>A YAML merge (<code>&lt;&lt;: *base</code>) copies the entries of <code>base</code> with their tags, but not a custom tag on <code>base</code> itself. Canonical YAML and JSON warn about this for each <code>&lt;&lt;</code>. <code>base</code> keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in <code>&lt;&lt;: !Defaults {a: 1}</code>.</li>
+<li>A YAML merge (<code>&lt;&lt;: *base</code>) copies the entries of <code>base</code> with their tags, but not a custom tag on <code>base</code> itself. Canonical YAML and JSON warn about this for each <code>&lt;&lt;</code>. <code>base</code> keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in <code>&lt;&lt;: !Defaults {a: 1}</code>. Preserve YAML keeps the <code>&lt;&lt;</code> and the tag on its source.</li>
 </ul>
-<p>Preserve mode YAML also keeps custom tags, with two exceptions: it drops a tag on the top-level map of a file, and when maps or keys are merged it keeps only the earlier file's tag.</p>
+<p>Canonical and preserve YAML follow the same tag rules when files, documents, maps and keys are merged.</p>
 <p><strong>Reserved tag:</strong> <code>!hide</code> is reserved for a future version of fyaml. Using it anywhere is an error.</p>
 <p><strong>Core tags</strong> are not custom tags. They are <code>!!str</code>, <code>!!int</code>, <code>!!float</code>, <code>!!bool</code>, <code>!!null</code>, <code>!!timestamp</code>, <code>!!binary</code>, <code>!!map</code>, <code>!!seq</code> and <code>!!merge</code>. Canonical YAML keeps a core tag on a scalar, as in <code>!!str 7</code>. JSON applies the tag and does not write it. <code>--normalize-values</code> also applies scalar core tags in YAML and drops them, except for <code>!!binary</code>. A core tag on the wrong kind of value, such as <code>!!str {a: 1}</code>, is ignored.</p>
 <h2 id="non-string-map-keys">Non-String Map Keys</h2>
