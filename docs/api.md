@@ -781,7 +781,7 @@ if err != nil {
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
 - **ErrFileRequired** - Returned when unpack `File` is empty
 - **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty, and `Force` is false
-- **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, or its top level is a list or scalar
+- **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, unreadable as YAML, or its top level is a list or scalar
 - **ErrInvalidSplitPath** - Returned when a `--split` path is malformed
 - **ErrSplitPathUnmatched** - Returned when a `--split` path matches no key
 - **ErrListSplitUnsupported** - Returned when a `--split` path uses a list form

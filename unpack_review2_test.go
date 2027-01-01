@@ -239,10 +239,14 @@ func TestUnpack_ForceRollbackRestoresOverwrite(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "jobs", "build.yml"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "@.yml"), []byte("name: old\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "@.yml"), []byte("name: old\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := writeUnpackTree(dir, map[string][]byte{
+	before, err := os.Stat(filepath.Join(dir, "@.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = writeUnpackTree(dir, map[string][]byte{
 		"@.yml":          []byte("name: CI\n"),
 		"jobs/build.yml": []byte("x: 1\n"),
 		"jobs/test.yml":  []byte("y: 2\n"),
@@ -256,6 +260,13 @@ func TestUnpack_ForceRollbackRestoresOverwrite(t *testing.T) {
 	}
 	if string(body) != "name: old\n" {
 		t.Fatalf("rollback did not restore overwritten @.yml: %s", body)
+	}
+	after, err := os.Stat(filepath.Join(dir, "@.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Mode().Perm() != before.Mode().Perm() {
+		t.Fatalf("rollback changed mode from %v to %v", before.Mode().Perm(), after.Mode().Perm())
 	}
 }
 

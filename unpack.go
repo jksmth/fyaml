@@ -388,6 +388,9 @@ func checkPlannedDirs(dir string, files map[string][]byte) error {
 		if info.IsDir() {
 			return fmt.Errorf("cannot write %s: a directory with that name already exists in %s", rel, dir)
 		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("cannot write %s: %s is not a regular file", rel, rel)
+		}
 	}
 	return nil
 }
@@ -446,6 +449,9 @@ func checkDestSymlinks(dir string, files map[string][]byte) error {
 			}
 			if i < len(parts)-1 && !info.IsDir() {
 				return fmt.Errorf("cannot write %s: %s is not a directory", rel, strings.Join(parts[:i+1], "/"))
+			}
+			if i == len(parts)-1 && !info.Mode().IsRegular() {
+				return fmt.Errorf("cannot write %s: %s is not a regular file", rel, rel)
 			}
 		}
 	}

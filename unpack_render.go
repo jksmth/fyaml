@@ -3,11 +3,15 @@ package fyaml
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 
 	"go.yaml.in/yaml/v4"
 
@@ -434,96 +438,123 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 	defer func() { _ = root.Close() }()
 
 	type staged struct {
-		rel, dest, tmp, backup string
-		created                bool
-		overwritten            bool
+		rel, dest, tmp, aside string
+		created               bool
+		overwritten           bool
 	}
 	var items []staged
 	var createdDirs []string
-	seq := 0
-	rollback := func() {
-		for _, item := range items {
+	rollback := func() error {
+		var restoreErr error
+		dirs := map[string]bool{".": true}
+		for i := range items {
+			item := &items[i]
+			dirs[filepath.Dir(item.dest)] = true
 			if item.tmp != "" {
 				_ = root.Remove(item.tmp)
+				item.tmp = ""
+			}
+			if item.aside != "" {
+				if err := root.Rename(item.aside, item.dest); err != nil {
+					if restoreErr == nil {
+						restoreErr = fmt.Errorf("failed to restore %s from %s: %w", item.rel, filepath.ToSlash(item.aside), err)
+					}
+					continue
+				}
+				item.aside = ""
+				continue
 			}
 			if item.created {
 				_ = root.Remove(item.dest)
-			}
-			if item.backup != "" {
-				_ = root.Rename(item.backup, item.dest)
-				_ = root.Remove(item.backup)
 			}
 		}
 		for i := len(createdDirs) - 1; i >= 0; i-- {
 			_ = root.Remove(createdDirs[i])
 		}
+		for dir := range dirs {
+			_ = syncRootDir(root, dir)
+		}
+		return restoreErr
+	}
+	fail := func(err error) ([]string, error) {
+		if restoreErr := rollback(); restoreErr != nil {
+			return nil, fmt.Errorf("%w; %v", err, restoreErr)
+		}
+		return nil, err
 	}
 	for _, rel := range sortedKeys(files) {
 		dest := filepath.FromSlash(rel)
 		if err := mkdirTracked(root, filepath.Dir(dest), &createdDirs); err != nil {
-			rollback()
-			return nil, err
+			return fail(err)
 		}
-		seq++
-		tmp := tempBeside(dest, seq, "unpack")
-		f, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		tmp, f, err := createRootTemp(root, filepath.Dir(dest), ".unpack-")
 		if err != nil {
-			rollback()
-			return nil, fmt.Errorf("failed to create temp file for %s: %w", rel, err)
+			return fail(fmt.Errorf("failed to create temp file for %s: %w", rel, err))
 		}
 		if _, err := f.Write(files[rel]); err != nil {
 			_ = f.Close()
 			_ = root.Remove(tmp)
-			rollback()
-			return nil, fmt.Errorf("failed to write %s: %w", rel, err)
+			return fail(fmt.Errorf("failed to write %s: %w", rel, err))
+		}
+		if err := f.Sync(); err != nil {
+			_ = f.Close()
+			_ = root.Remove(tmp)
+			return fail(fmt.Errorf("failed to write %s: %w", rel, err))
 		}
 		if err := f.Close(); err != nil {
 			_ = root.Remove(tmp)
-			rollback()
-			return nil, fmt.Errorf("failed to write %s: %w", rel, err)
+			return fail(fmt.Errorf("failed to write %s: %w", rel, err))
 		}
 		info, statErr := root.Lstat(dest)
+		if statErr == nil && !info.Mode().IsRegular() {
+			_ = root.Remove(tmp)
+			return fail(fmt.Errorf("cannot write %s: %s is not a regular file", rel, rel))
+		}
 		overwritten := statErr == nil && info.Mode().IsRegular()
-		backup := ""
-		if overwritten {
-			backup = tempBeside(dest, seq, "unpack-bak")
-			body, err := root.ReadFile(dest)
+		aside := ""
+		if overwritten && force {
+			aside, err = uniqueRootName(root, filepath.Dir(dest), ".unpack-")
 			if err != nil {
 				_ = root.Remove(tmp)
-				rollback()
-				return nil, fmt.Errorf("failed to back up %s: %w", rel, err)
+				return fail(fmt.Errorf("failed to set aside %s: %w", rel, err))
 			}
-			// #nosec G306 - backup stays in the destination folder and is removed after the write
-			if err := root.WriteFile(backup, body, 0o600); err != nil {
+			if err := root.Rename(dest, aside); err != nil {
 				_ = root.Remove(tmp)
-				rollback()
-				return nil, fmt.Errorf("failed to back up %s: %w", rel, err)
+				return fail(fmt.Errorf("failed to set aside %s: %w", rel, err))
 			}
 		}
 		items = append(items, staged{
 			rel:         rel,
 			dest:        dest,
 			tmp:         tmp,
-			backup:      backup,
-			created:     os.IsNotExist(statErr),
+			aside:       aside,
+			created:     os.IsNotExist(statErr) || aside != "",
 			overwritten: overwritten,
 		})
 	}
 	var overwritten []string
+	dirs := map[string]bool{".": true}
 	for i := range items {
 		if err := placeStagedFile(root, items[i].tmp, items[i].dest, force); err != nil {
-			rollback()
-			return nil, fmt.Errorf("failed to write %s: %w", items[i].rel, err)
+			return fail(fmt.Errorf("failed to write %s: %w", items[i].rel, err))
 		}
 		items[i].tmp = ""
+		dirs[filepath.Dir(items[i].dest)] = true
 		if items[i].overwritten {
 			overwritten = append(overwritten, items[i].rel)
 		}
 	}
+	for dir := range dirs {
+		if err := syncRootDir(root, dir); err != nil {
+			return fail(fmt.Errorf("failed to sync destination: %w", err))
+		}
+	}
 	for i := range items {
-		if items[i].backup != "" {
-			_ = root.Remove(items[i].backup)
-			items[i].backup = ""
+		if items[i].aside != "" {
+			if err := root.Remove(items[i].aside); err != nil {
+				return nil, fmt.Errorf("failed to remove aside file %s: %w", filepath.ToSlash(items[i].aside), err)
+			}
+			items[i].aside = ""
 		}
 	}
 	if overwritten == nil {
@@ -578,13 +609,57 @@ func copyStagedFileExclusive(root *os.Root, tmp, dest string) error {
 	return root.Remove(tmp)
 }
 
-func tempBeside(dest string, seq int, kind string) string {
-	dir, _ := splitRel(filepath.ToSlash(dest))
-	name := fmt.Sprintf(".%s-%d", kind, seq)
-	if dir == "" {
-		return name
+func createRootTemp(root *os.Root, dir, prefix string) (string, *os.File, error) {
+	for attempt := 0; attempt < 10000; attempt++ {
+		name, err := uniqueRootName(root, dir, prefix)
+		if err != nil {
+			return "", nil, err
+		}
+		f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			return name, f, nil
+		}
+		if !os.IsExist(err) {
+			return "", nil, err
+		}
 	}
-	return filepath.FromSlash(dir) + name
+	return "", nil, fmt.Errorf("failed to create a unique temp file")
+}
+
+func uniqueRootName(root *os.Root, dir, prefix string) (string, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return "", err
+	}
+	name := prefix + hex.EncodeToString(buf[:])
+	if dir != "." && dir != "" {
+		name = filepath.Join(dir, name)
+	}
+	if _, err := root.Lstat(name); err == nil {
+		return uniqueRootName(root, dir, prefix)
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+	return name, nil
+}
+
+func syncRootDir(root *os.Root, dir string) error {
+	if dir == "" {
+		dir = "."
+	}
+	f, err := root.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	if err := f.Sync(); err != nil && !syncUnsupported(err) {
+		return err
+	}
+	return nil
+}
+
+func syncUnsupported(err error) bool {
+	return errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.EPERM) || errors.Is(err, errors.ErrUnsupported)
 }
 
 func mkdirTracked(root *os.Root, dir string, created *[]string) error {
@@ -604,7 +679,17 @@ func mkdirTracked(root *os.Root, dir string, created *[]string) error {
 	if err := mkdirTracked(root, parent, created); err != nil {
 		return err
 	}
-	if err := root.Mkdir(dir, 0o750); err != nil && !os.IsExist(err) {
+	if err := root.Mkdir(dir, 0o750); err != nil {
+		if os.IsExist(err) {
+			info, statErr := root.Lstat(dir)
+			if statErr != nil {
+				return fmt.Errorf("failed to create directory for %s: %w", filepath.ToSlash(dir), err)
+			}
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				return fmt.Errorf("cannot write %s: %s is not a directory", filepath.ToSlash(dir), filepath.ToSlash(dir))
+			}
+			return nil
+		}
 		return fmt.Errorf("failed to create directory for %s: %w", filepath.ToSlash(dir), err)
 	}
 	*created = append(*created, dir)

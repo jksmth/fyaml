@@ -52,7 +52,8 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 		log = logger.Nop()
 	}
 	forceStay := map[string]string{}
-	for attempt := 0; attempt < 64; attempt++ {
+	limit := countNodeKeys(root) + 1
+	for attempt := 0; attempt < limit; attempt++ {
 		plan, err := planUnpackOnce(root, ext, specs, originals, forceStay, log)
 		if err != nil {
 			return nil, err
@@ -76,6 +77,20 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 		}
 	}
 	return nil, fmt.Errorf("%w: a cross-file alias would pack before its anchor", ErrUnpackSelfCheck)
+}
+
+func countNodeKeys(n *yaml.Node) int {
+	if n == nil {
+		return 0
+	}
+	count := 0
+	if n.Kind == yaml.MappingNode {
+		count += len(n.Content) / 2
+	}
+	for _, c := range n.Content {
+		count += countNodeKeys(c)
+	}
+	return count
 }
 
 func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals []string, forceStay map[string]string, log Logger) (*unpackPlan, error) {
@@ -616,7 +631,7 @@ func collectAliasConflicts(m *yaml.Node, path []string, display, prefix string, 
 				continue
 			}
 			owner := anchorEntry[name]
-			force := placementForAlias(sorted, owner, e)
+			force := placementForAlias(sorted, owner, e, name, display, plan.ext)
 			if force.path != "" {
 				*out = append(*out, force)
 			}
@@ -624,15 +639,9 @@ func collectAliasConflicts(m *yaml.Node, path []string, display, prefix string, 
 	}
 }
 
-func placementForAlias(sorted []packEntry, owner, user packEntry) stayForce {
-	userPath := user.display
-	if userPath == "" {
-		userPath = user.key
-	}
-	ownerPath := owner.display
-	if ownerPath == "" {
-		ownerPath = owner.key
-	}
+func placementForAlias(sorted []packEntry, owner, user packEntry, alias, level, ext string) stayForce {
+	userPath := aliasUserPath(user, alias, level, ext)
+	ownerPath := aliasOwnerPath(owner, alias, level, ext)
 	// Prefer keeping the anchor-defining entry in the parent @ file when that
 	// file packs before the alias user.
 	if owner.key != "" && parentPacksBefore(sorted, user) {
@@ -654,6 +663,87 @@ func placementForAlias(sorted []packEntry, owner, user packEntry) stayForce {
 		}
 	}
 	return stayForce{}
+}
+
+func aliasUserPath(user packEntry, alias, level, ext string) string {
+	if user.key != "" {
+		if user.display != "" {
+			return user.display
+		}
+		return user.key
+	}
+	if path := aliasKeyPath(user.node, alias, level); path != "" {
+		return path
+	}
+	return parentFileName(level, ext)
+}
+
+func aliasOwnerPath(owner packEntry, alias, level, ext string) string {
+	if owner.key != "" {
+		if owner.display != "" {
+			return owner.display
+		}
+		return owner.key
+	}
+	if path := anchorKeyPath(owner.node, alias, level); path != "" {
+		return path
+	}
+	return parentFileName(level, ext)
+}
+
+func parentFileName(level, ext string) string {
+	name := "@" + ext
+	if level == "" {
+		return name
+	}
+	return level + "/" + name
+}
+
+func aliasKeyPath(n *yaml.Node, alias, level string) string {
+	return findKeyPath(n, level, func(cur *yaml.Node) bool {
+		if cur.Kind != yaml.AliasNode {
+			return false
+		}
+		name := cur.Value
+		if name == "" && cur.Alias != nil {
+			name = cur.Alias.Anchor
+		}
+		return name == alias
+	})
+}
+
+func anchorKeyPath(n *yaml.Node, alias, level string) string {
+	return findKeyPath(n, level, func(cur *yaml.Node) bool {
+		return cur.Anchor == alias
+	})
+}
+
+func findKeyPath(n *yaml.Node, level string, match func(*yaml.Node) bool) string {
+	if n == nil || n.Kind != yaml.MappingNode {
+		return ""
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key := n.Content[i]
+		val := n.Content[i+1]
+		path := keyDisplay(key)
+		if level != "" {
+			path = level + "." + path
+		}
+		if nodeContains(val, match) || nodeContains(key, match) {
+			return path
+		}
+	}
+	return ""
+}
+
+func nodeContains(n *yaml.Node, match func(*yaml.Node) bool) bool {
+	found := false
+	walkNode(n, func(cur *yaml.Node) {
+		if match(cur) {
+			found = true
+		}
+	})
+	return found
 }
 
 func parentPacksBefore(sorted []packEntry, user packEntry) bool {

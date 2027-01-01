@@ -167,7 +167,7 @@ fyaml unpack FILE DIR [--split PATH]... [--dry-run] [--force] [--yaml-version au
 
 - `--split string` - Split this dotted path one level. Repeatable. Each segment is an exact key or `*`. Quote a key that contains dots: `config["app.yaml"]`. With no `--split`, each top-level map is split one level.
 - `--dry-run` - Print the planned tree and summary without writing. Runs the same destination checks as a write.
-- `--force` - Write planned files into a destination that is not empty. Existing files that are not planned stay in place. A planned path that already exists is overwritten and reported. The self-check includes existing files and loadable file symlinks that pack would load. If they change the packed result, or packing the merged view fails, unpack writes nothing and names those files. If the packed result still matches, leftovers are reported as `left in place PATH`. A failed write restores overwritten files from a temporary copy in the same folder.
+- `--force` - Write planned files into a destination that is not empty. Existing files that are not planned stay in place. A planned path that already exists is overwritten and reported. The self-check includes existing files and loadable file symlinks that pack would load. If they change the packed result, or packing the merged view fails, unpack writes nothing and names those files. If the packed result still matches, leftovers are reported as `left in place PATH`. A failed write renames each overwritten file back from a unique aside name in the same folder. If a restore fails, the aside file stays and the error names that path. A crash can leave `.unpack-*` files, which pack ignores and which are safe to delete.
 - `--yaml-version string` - YAML version used to read the input: `auto`, `1.1`, or `1.2` (default: `auto`). Same values as pack.
 
 Unpack flags are registered only on `unpack`. Pack flags are not accepted.
@@ -181,7 +181,7 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 - `Kept` lists every key left in a parent `@` file, including nested levels that stayed unselected.
 - An empty root map `{}` writes `@.yml` or `@.yaml`, matching the input, and reports that file name.
 - Concurrent unpack runs on the same destination are unsupported.
-- Unpack refuses a planned path whose parent or target is a symlink.
+- Unpack refuses a planned path whose parent or target is a symlink, or whose target is not a regular file.
 - List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are parsed and rejected. List splitting will be added later.
 - JSON input, multi-document input, and an empty file are errors. An empty file reports `cannot unpack FILE: it is empty`.
 - A `--split` pattern that matches nothing is an error, and the message names the pattern.
