@@ -531,6 +531,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../unpack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unpack a YAML File
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../basic-usage/" class="md-nav__link">
         
   
@@ -1109,7 +1137,7 @@
 
 <h1 id="troubleshooting">Troubleshooting</h1>
 <h2 id="subcommand-and-directory-name-conflicts">Subcommand and Directory Name Conflicts</h2>
-<p>If you have a directory named <code>pack</code> or <code>version</code>, you might encounter a conflict because these are also subcommand names. By default, <code>fyaml pack</code> will always invoke the pack subcommand, not try to pack a directory named "pack".</p>
+<p>If you have a directory named <code>pack</code>, <code>unpack</code>, or <code>version</code>, you might encounter a conflict because these are also subcommand names. By default, <code>fyaml pack</code> will always invoke the pack subcommand, not try to pack a directory named "pack".</p>
 <p><strong>Solution:</strong> Use the <code>--dir</code> flag to explicitly specify the directory:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Pack a directory named "pack"</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
