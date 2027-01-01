@@ -170,7 +170,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	copyMapMeta(stayed, m)
 	var files []plannedFile
 	var extracted []string
-	collisions := nameCollisions(m)
+	collisions := nameCollisions(m, st.ext)
 	keptMark := len(st.plan.kept)
 
 	for i := 0; i+1 < len(m.Content); i += 2 {

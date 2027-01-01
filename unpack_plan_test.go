@@ -104,6 +104,7 @@ func TestUnpack_ReasonPerCause(t *testing.T) {
 		{"alias", "jobs:\n  one: &x\n    a: 1\n  two: *x\n  three:\n    a: 1\n", "jobs.two", UnpackReasonAlias},
 		{"non-string key", "jobs:\n  1:\n    a: 1\n  two:\n    a: 1\n", "jobs.1", UnpackReasonNonStringKey},
 		{"case collision", "jobs:\n  A:\n    a: 1\n  a:\n    a: 1\n  two:\n    a: 1\n", "jobs.A", UnpackReasonNameCollision},
+		{"file and folder share a name", "jobs:\n  foo:\n    a: 1\n  foo.yml:\n    a: 1\n  two:\n    a: 1\n", `jobs["foo.yml"]`, UnpackReasonNameCollision},
 		{"anchor on value", "jobs:\n  one: &x\n    a: 1\n  two:\n    a: 1\n", "jobs.one", UnpackReasonAnchor},
 	}
 	for _, tt := range tests {

@@ -3,6 +3,7 @@ package fyaml
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
@@ -81,7 +82,7 @@ func yaml11BoolKey(s string) bool {
 
 // nameCollisions groups the keys of m that could use the same file or folder
 // name, by nameFold of each key. Every key in a group stays in the parent file.
-func nameCollisions(m *yaml.Node) map[string][]string {
+func nameCollisions(m *yaml.Node, ext string) map[string][]string {
 	groups := map[string][]string{}
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		key := m.Content[i]
@@ -89,19 +90,28 @@ func nameCollisions(m *yaml.Node) map[string][]string {
 			groups[nameFold(key.Value)] = append(groups[nameFold(key.Value)], key.Value)
 		}
 	}
+	out := map[string][]string{}
 	for fold, names := range groups {
-		if len(names) == 1 {
-			delete(groups, fold)
+		// The file for foo and the folder for foo.yml would share one path.
+		group := slices.Concat(names, groups[fold+ext])
+		if base, ok := strings.CutSuffix(fold, ext); ok {
+			group = append(group, groups[base]...)
+		}
+		if len(group) > 1 {
+			out[fold] = group
 		}
 	}
-	return groups
+	return out
 }
 
 func collisionMessage(name, sibling string) string {
-	if nfcName(name) == nfcName(sibling) {
+	switch {
+	case nfcName(name) == nfcName(sibling):
 		return "same name as a sibling after Unicode normalisation"
+	case nameFold(name) == nameFold(sibling):
+		return fmt.Sprintf("case-insensitive collision with %s", sibling)
 	}
-	return fmt.Sprintf("case-insensitive collision with %s", sibling)
+	return fmt.Sprintf("its file or folder name could match that of %s", sibling)
 }
 
 func derivedKeyStay(key *yaml.Node) (UnpackReason, string) {
