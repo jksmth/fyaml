@@ -296,7 +296,7 @@ func TestUnpack_Errors(t *testing.T) {
 		{name: "json", file: "a.json", body: `{"a":1}`, wantErr: ErrUnpackUnsupportedInput, substr: "JSON input is not supported"},
 		{name: "multi", file: "a.yml", body: "a: 1\n---\nb: 2\n", wantErr: ErrUnpackUnsupportedInput, substr: "multi-document input is not supported"},
 		{name: "empty", file: "empty.yml", body: "", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
-		{name: "unmatched", file: "a.yml", body: "a: 1\n", split: []string{"jobs"}, wantErr: ErrInvalidSplitPath, substr: "jobs did not match any key"},
+		{name: "unmatched", file: "a.yml", body: "a: 1\n", split: []string{"jobs"}, wantErr: ErrSplitPathUnmatched, substr: "jobs did not match any key"},
 		{name: "list split", file: "a.yml", body: "groups: []\n", split: []string{"groups[name]"}, wantErr: ErrListSplitUnsupported, substr: "list splitting is not supported yet"},
 		{name: "items", file: "a.yml", body: "items: []\n", split: []string{"items[]"}, wantErr: ErrListSplitUnsupported, substr: "#137"},
 		{name: "bad path", file: "a.yml", body: "a: 1\n", split: []string{"jobs."}, wantErr: ErrInvalidSplitPath, substr: "invalid split path"},
@@ -502,13 +502,14 @@ func TestUnpack_CustomTagMapFileStillSplits(t *testing.T) {
 func TestUnpack_SelfCheckFailureHook(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  test:\n    y: 2\n")
 	dest := filepath.Join(t.TempDir(), "out")
+	unpackAfterTempWrite = func(tempDir string) {
+		_ = os.WriteFile(filepath.Join(tempDir, "jobs", "build.yml"), []byte("x: 99\n"), 0o600)
+	}
+	t.Cleanup(func() { unpackAfterTempWrite = nil })
 	_, err := Unpack(context.Background(), UnpackOptions{
 		File:  file,
 		Dir:   dest,
 		Split: []string{"jobs"},
-		afterTempWrite: func(tempDir string) {
-			_ = os.WriteFile(filepath.Join(tempDir, "jobs", "build.yml"), []byte("x: 99\n"), 0o600)
-		},
 	})
 	if !errors.Is(err, ErrUnpackSelfCheck) {
 		t.Fatalf("error = %v, want ErrUnpackSelfCheck", err)
@@ -686,6 +687,259 @@ func TestUnpack_ComposeEnvironmentTree(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dest, name)); err != nil {
 			t.Errorf("missing %s: %v", name, err)
 		}
+	}
+}
+
+func TestUnpack_UppercaseExtensions(t *testing.T) {
+	body := "jobs:\n  build:\n    x: 1\n  test:\n    y: 2\n"
+	for _, name := range []string{"in.YML", "in.Yaml", "in.YAML"} {
+		t.Run(name, func(t *testing.T) {
+			file := writeUnpackInput(t, name, body)
+			dest := filepath.Join(t.TempDir(), "out")
+			result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+			wantExt := ".yml"
+			if strings.HasSuffix(strings.ToLower(name), ".yaml") {
+				wantExt = ".yaml"
+			}
+			for _, rel := range result.Files {
+				if !strings.HasSuffix(rel, wantExt) {
+					t.Errorf("file %s does not use %s", rel, wantExt)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(dest, "jobs", "build"+wantExt)); err != nil {
+				t.Fatalf("missing packed file: %v", err)
+			}
+			got := packPreserve(t, dest)
+			if len(strings.TrimSpace(string(got))) == 0 {
+				t.Fatal("pack of unpacked tree loaded no files")
+			}
+			if !strings.Contains(string(got), "build:") {
+				t.Fatalf("packed output:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestUnpack_NestedReorderAndStays(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    env:\n      A:\n        x: 1\n  test:\n    z: 3\n")
+	result, err := Unpack(context.Background(), UnpackOptions{
+		File: file, Dir: filepath.Join(t.TempDir(), "out"), Split: []string{"jobs.build"}, DryRun: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Reordered) != 1 || result.Reordered[0] != "jobs" {
+		t.Fatalf("Reordered = %v, want [jobs]", result.Reordered)
+	}
+	if result.RootReordered {
+		t.Fatal("root should not be reported reordered")
+	}
+	found := false
+	for _, k := range result.Kept {
+		if k.Path == "jobs.test" && k.Reason == UnpackReasonNotSelected {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("nested stay missing: %#v", result.Kept)
+	}
+
+	file = writeUnpackInput(t, "b.yml", "alpha: keep\nzeta:\n  x: 1\n")
+	result, err = Unpack(context.Background(), UnpackOptions{
+		File: file, Dir: filepath.Join(t.TempDir(), "out"), DryRun: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.RootReordered || len(result.Reordered) != 0 {
+		t.Fatalf("kept alpha plus extracted zeta should not reorder: root=%v nested=%v", result.RootReordered, result.Reordered)
+	}
+}
+
+func TestUnpack_YAMLVersionMatchesPack(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "%YAML 1.2\n---\njobs:\n  build:\n    ok: yes\n")
+	dest := filepath.Join(t.TempDir(), "out")
+	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	got := packPreserve(t, dest)
+	if !strings.Contains(string(got), "yes") {
+		t.Fatalf("YAML 1.2 should keep yes as a string:\n%s", got)
+	}
+	if result.PackBack.Options.YAMLVersion != YAMLVersionAuto {
+		t.Errorf("PackBack version = %q", result.PackBack.Options.YAMLVersion)
+	}
+
+	file = writeUnpackInput(t, "b.yml", "%YAML 1.1\n---\njobs:\n  build:\n    a: yes\n    b: y\n")
+	dest = filepath.Join(t.TempDir(), "out11")
+	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}, YAMLVersion: YAMLVersion11})
+	got, err := Pack(context.Background(), result.PackBack.Options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "true") {
+		t.Fatalf("YAML 1.1 should read yes and y as booleans:\n%s", got)
+	}
+	if strings.Join(result.PackBack.Flags, " ") != "-m preserve --yaml-version 1.1" {
+		t.Errorf("flags = %v", result.PackBack.Flags)
+	}
+}
+
+func TestUnpack_ForceLeftoversAndRollback(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  test:\n    y: 2\n")
+	dest := filepath.Join(t.TempDir(), "out")
+	if err := os.MkdirAll(dest, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dest, "notes.yml"), []byte("extra: 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, Split: []string{"jobs"}, Force: true})
+	if !errors.Is(err, ErrUnpackSelfCheck) {
+		t.Fatalf("leftover yaml should fail self-check, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "notes.yml") {
+		t.Errorf("error should name the leftover: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dest, "jobs")); statErr == nil {
+		t.Fatal("failed force unpack wrote planned files")
+	}
+
+	if err := os.Remove(filepath.Join(dest, "notes.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dest, "readme.txt"), []byte("keep\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}, Force: true})
+	if !strings.Contains(result.Summary(), "left in place readme.txt") {
+		t.Errorf("leftover should be reported:\n%s", result.Summary())
+	}
+	if _, err := os.Stat(filepath.Join(dest, "readme.txt")); err != nil {
+		t.Fatal("pre-existing file was removed")
+	}
+
+	blocked := filepath.Join(t.TempDir(), "blocked")
+	if err := os.MkdirAll(filepath.Join(blocked, "jobs", "build.yml"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Unpack(context.Background(), UnpackOptions{File: file, Dir: blocked, Split: []string{"jobs"}, Force: true})
+	if err == nil {
+		t.Fatal("planned path that is a directory should fail")
+	}
+	if _, statErr := os.Stat(filepath.Join(blocked, "@.yml")); statErr == nil {
+		t.Fatal("failed write left a file created in this run")
+	}
+	if _, statErr := os.Stat(filepath.Join(blocked, "jobs", "build.yml")); statErr != nil {
+		t.Fatal("pre-existing directory was removed")
+	}
+
+	direct := filepath.Join(t.TempDir(), "direct")
+	if err := os.MkdirAll(filepath.Join(direct, "jobs", "build.yml"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	_, err = writeUnpackTree(direct, map[string][]byte{
+		"@.yml":          []byte("name: CI\n"),
+		"jobs/build.yml": []byte("x: 1\n"),
+		"jobs/test.yml":  []byte("y: 2\n"),
+	})
+	if err == nil {
+		t.Fatal("write onto a directory should fail")
+	}
+	if _, statErr := os.Stat(filepath.Join(direct, "@.yml")); statErr == nil {
+		t.Fatal("rollback left @.yml")
+	}
+	if _, statErr := os.Stat(filepath.Join(direct, "jobs", "test.yml")); statErr == nil {
+		t.Fatal("rollback left a file created in this run")
+	}
+	if _, statErr := os.Stat(filepath.Join(direct, "jobs", "build.yml")); statErr != nil {
+		t.Fatal("pre-existing directory was removed")
+	}
+}
+
+func TestUnpack_StrictOrderOutsideSplitMaps(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    z: 1\n    a: 2\n")
+	dest := filepath.Join(t.TempDir(), "out")
+	unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	body, err := os.ReadFile(filepath.Join(dest, "jobs", "build.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Index(string(body), "z:") > strings.Index(string(body), "a:") {
+		t.Fatalf("file order changed:\n%s", body)
+	}
+	got := packPreserve(t, dest)
+	if strings.Index(string(got), "z:") > strings.Index(string(got), "a:") {
+		t.Fatalf("packed order inside the file changed:\n%s", got)
+	}
+}
+
+func TestUnpack_NameSafety(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  café:\n    x: 1\n  cafe\u0301:\n    y: 2\n  CON:\n    z: 3\n  \"trail.\":\n    w: 4\n  ok:\n    q: 5\n")
+	dest := filepath.Join(t.TempDir(), "out")
+	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	summary := result.Summary()
+	for _, want := range []string{"café", "CON", "trail."} {
+		if !strings.Contains(summary, want) {
+			t.Errorf("summary missing kept %s:\n%s", want, summary)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dest, "jobs", "ok.yml")); err != nil {
+		t.Fatalf("safe key should split: %v\n%s", err, summary)
+	}
+}
+
+func TestUnpack_EmptyRootAndAPI(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "{}\n")
+	dest := filepath.Join(t.TempDir(), "out")
+	result := unpackTo(t, file, dest, UnpackOptions{})
+	if !strings.Contains(result.Summary(), "empty map: wrote @.yml") {
+		t.Fatalf("summary:\n%s", result.Summary())
+	}
+	body, err := os.ReadFile(filepath.Join(dest, "@.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "{}") {
+		t.Fatalf("@.yml = %s", body)
+	}
+	if result.RootReordered {
+		t.Fatal("empty root should not be reordered")
+	}
+}
+
+func TestUnpack_MinorFindings(t *testing.T) {
+	file := writeUnpackInput(t, "alias.yml", "base: &k name\njobs:\n  *k:\n    x: 1\n  build:\n    y: 2\n")
+	result, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: "out", Split: []string{"jobs"}, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(result.Summary(), "*k") && !strings.Contains(result.Summary(), "alias") {
+		// alias keys stay; the display must not be a node kind number
+		if strings.Contains(result.Summary(), "kept 4:") || strings.Contains(result.Summary(), "kept 8:") {
+			t.Fatalf("alias key displayed as a node kind:\n%s", result.Summary())
+		}
+	}
+
+	file = writeUnpackInput(t, "deep.yml", "jobs:\n  build:\n    env:\n      A:\n        x: 1\n    steps:\n      y: 2\n  test:\n    z: 3\n")
+	dest := filepath.Join(t.TempDir(), "out")
+	unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs", "jobs.build"}})
+	if _, err := os.Stat(filepath.Join(dest, "jobs", "build", "env.yml")); err != nil {
+		t.Fatalf("deeper split should write jobs/build/env.yml: %v", err)
+	}
+
+	file = writeUnpackInput(t, "tag.yml", "!Root\njobs:\n  build:\n    x: 1\n")
+	dest = filepath.Join(t.TempDir(), "tagged")
+	result = unpackTo(t, file, dest, UnpackOptions{})
+	got := packPreserve(t, dest)
+	if !strings.Contains(string(got), "!Root") && !strings.Contains(result.Summary(), "kept") {
+		t.Fatalf("root tag was lost:\npacked:\n%s\nsummary:\n%s", got, result.Summary())
+	}
+
+	long := strings.Repeat("a", 256)
+	file = writeUnpackInput(t, "long.yml", "jobs:\n  "+long+":\n    x: 1\n  ok:\n    y: 2\n")
+	dest = filepath.Join(t.TempDir(), "long")
+	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	if !strings.Contains(result.Summary(), "unsafe") && !strings.Contains(result.Summary(), "kept jobs.") {
+		t.Fatalf("long name should stay:\n%s", result.Summary())
 	}
 }
 

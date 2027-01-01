@@ -90,6 +90,9 @@ func TestRootCmd_PackFlags(t *testing.T) {
 		if flag := versionCmd.Flags().Lookup(flagName); flag != nil {
 			t.Errorf("pack flag %q should not exist on versionCmd", flagName)
 		}
+		if flagName == "yaml-version" {
+			continue
+		}
 		if flag := unpackCmd.Flags().Lookup(flagName); flag != nil {
 			t.Errorf("pack flag %q should not exist on unpackCmd", flagName)
 		}

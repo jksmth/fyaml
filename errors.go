@@ -63,6 +63,9 @@ var (
 	// ErrInvalidSplitPath is returned when a --split path is malformed.
 	ErrInvalidSplitPath = errors.New("invalid split path")
 
+	// ErrSplitPathUnmatched is returned when a --split path matches no key.
+	ErrSplitPathUnmatched = errors.New("split path matched no key")
+
 	// ErrListSplitUnsupported is returned when a --split path uses a list form.
 	ErrListSplitUnsupported = errors.New("list splitting is not supported yet")
 

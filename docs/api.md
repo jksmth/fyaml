@@ -349,6 +349,7 @@ type UnpackOptions struct {
     Split  []string // Dotted paths to split; empty splits each top-level map one level
     DryRun bool     // Plan and self-check without writing
     Force  bool     // Write planned files into a destination that is not empty
+    YAMLVersion YAMLVersion // Same type and semantics as PackOptions.YAMLVersion; empty means auto
     Logger Logger   // Optional logger; same type and semantics as PackOptions.Logger
 }
 ```
@@ -359,12 +360,13 @@ Unset fields use the documented defaults. `Split` empty means each top-level map
 
 ```go
 type UnpackResult struct {
-    Files       []string
-    Splits      []UnpackSplit
-    Kept        []UnpackKept
-    Reordered   []string
-    PackBack    UnpackPackBack
-    Overwritten []string
+    Files         []string
+    Splits        []UnpackSplit
+    Kept          []UnpackKept
+    RootReordered bool
+    Reordered     []string
+    PackBack      UnpackPackBack
+    Overwritten   []string
 }
 
 func (r *UnpackResult) Tree() string
@@ -388,7 +390,7 @@ type UnpackPackBack struct {
 }
 ```
 
-`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` records the path, a typed `UnpackReason`, and the human message. `Reordered` lists the paths whose keys will pack in file name order. An empty path means the top level. `PackBack.Options` can be passed to `Pack`. `Force` fills `Overwritten` with existing files that were replaced.
+`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is a display path and is not guaranteed unique. `RootReordered` is true when the top-level keys will pack in file name order. `Reordered` lists only non-root paths whose keys will pack in file name order. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. `Force` fills `Overwritten` with existing files that were replaced.
 
 The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases.
 
@@ -724,6 +726,7 @@ var (
     ErrDestinationNotEmpty    = errors.New("destination is not empty")
     ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
     ErrInvalidSplitPath       = errors.New("invalid split path")
+    ErrSplitPathUnmatched     = errors.New("split path matched no key")
     ErrListSplitUnsupported   = errors.New("list splitting is not supported yet")
     ErrUnpackSelfCheck        = errors.New("unpack self-check failed")
 )
@@ -775,6 +778,13 @@ if err != nil {
 - **ErrNormalizeValuesPreserve** - Returned when `NormalizeValues` is true and `Mode` is `ModePreserve`
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
+- **ErrFileRequired** - Returned when unpack `File` is empty
+- **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty, and `Force` is false
+- **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, or its top level is a list or scalar
+- **ErrInvalidSplitPath** - Returned when a `--split` path is malformed
+- **ErrSplitPathUnmatched** - Returned when a `--split` path matches no key
+- **ErrListSplitUnsupported** - Returned when a `--split` path uses a list form
+- **ErrUnpackSelfCheck** - Returned when packing the planned tree does not match the preserve-mode rendering of the input
 
 ## Examples
 

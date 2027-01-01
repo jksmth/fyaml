@@ -371,6 +371,8 @@ func resetPackFlags(t *testing.T) {
 	unpackSplit = nil
 	unpackDryRun = false
 	unpackForce = false
+	unpackYAMLVersion = "auto"
+	_ = unpackCmd.Flags().Set("yaml-version", "auto")
 	if flag := unpackCmd.Flags().Lookup("split"); flag != nil {
 		flag.Changed = false
 	}

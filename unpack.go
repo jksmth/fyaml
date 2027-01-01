@@ -4,15 +4,19 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"github.com/jksmth/fyaml/v2/internal/logger"
 )
+
+// unpackAfterTempWrite is a test seam. When set, it runs after the planned
+// tree is written to the self-check temporary directory.
+var unpackAfterTempWrite func(tempDir string)
 
 // UnpackOptions configures how a YAML file is split into a folder tree.
 // Unset fields use the documented defaults.
@@ -38,16 +42,18 @@ type UnpackOptions struct {
 
 	// Force allows writing into a destination that already exists and is not empty.
 	// Unpack writes only the planned files and does not delete anything already there.
+	// Existing files that pack would load are included in the self-check. If they
+	// change the packed result, Unpack writes nothing.
 	Force bool
+
+	// YAMLVersion selects YAML 1.1 or 1.2 scalar rules, with the same type and
+	// semantics as PackOptions.YAMLVersion. Empty means YAMLVersionAuto.
+	YAMLVersion YAMLVersion
 
 	// Logger is an optional logger for warnings and verbose output. If nil, no logging
 	// is performed. fyaml writes nothing to stderr itself: to collect warnings, pass a
 	// Logger whose Warnf keeps them.
 	Logger Logger
-
-	// afterTempWrite is a test seam. When set, it runs after the planned tree
-	// is written to the self-check temporary directory.
-	afterTempWrite func(tempDir string)
 }
 
 // UnpackSplitKind is the kind of value a split extracted.
@@ -105,6 +111,8 @@ const (
 )
 
 // UnpackKept is one entry that stayed in a parent @ file.
+// Path is a display path for the summary. It is not guaranteed to be unique:
+// two keys can render to the same display path.
 type UnpackKept struct {
 	Path    string
 	Reason  UnpackReason
@@ -112,6 +120,7 @@ type UnpackKept struct {
 }
 
 // UnpackPackBack is what a caller needs to pack an unpacked tree back.
+// Future list splitting may set more PackOptions fields.
 type UnpackPackBack struct {
 	// Options can be passed to Pack. Dir is the unpack destination.
 	Options PackOptions
@@ -128,14 +137,20 @@ type UnpackResult struct {
 	Files []string
 	// Splits are the maps that were split.
 	Splits []UnpackSplit
-	// Kept are the entries left in a parent @ file.
+	// Kept lists every key left in a parent @ file, at the root and at every
+	// opened nested level. Path is a display path and is not guaranteed unique.
 	Kept []UnpackKept
-	// Reordered are the paths whose keys will pack in file name order.
+	// RootReordered is true when the top-level keys will pack in file name order.
+	RootReordered bool
+	// Reordered are the non-root paths whose keys will pack in file name order.
 	Reordered []string
 	// PackBack is what is needed to pack the tree back.
 	PackBack UnpackPackBack
 	// Overwritten are existing destination files that Force replaced.
 	Overwritten []string
+
+	leftovers []string
+	emptyRoot bool
 }
 
 // Tree returns the planned directory tree printed by --dry-run.
@@ -190,6 +205,12 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 	if opts.Dir == "" {
 		return nil, fmt.Errorf("%w", ErrDirectoryRequired)
 	}
+	if opts.YAMLVersion == "" {
+		opts.YAMLVersion = YAMLVersionAuto
+	}
+	if opts.YAMLVersion != YAMLVersionAuto && opts.YAMLVersion != YAMLVersion11 && opts.YAMLVersion != YAMLVersion12 {
+		return nil, fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, opts.YAMLVersion)
+	}
 
 	log := opts.Logger
 	if log == nil {
@@ -210,7 +231,7 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", opts.File))
 	}
 
-	root, err := loadUnpackDocument(data, opts.File)
+	root, err := loadUnpackDocument(data, opts.File, opts.YAMLVersion, log)
 	if err != nil {
 		return nil, err
 	}
@@ -247,14 +268,16 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 	if err != nil {
 		return nil, err
 	}
-	if err := selfCheckUnpack(ctx, ext, data, rendered, plan.hasInclude, log, opts.afterTempWrite); err != nil {
+	leftovers, err := selfCheckUnpack(ctx, ext, data, rendered, plan, opts, log)
+	if err != nil {
 		return nil, err
 	}
-	result := buildUnpackResult(plan, rendered, opts.Dir)
+	result := buildUnpackResult(plan, rendered, opts)
+	result.leftovers = leftovers
 	if opts.DryRun {
 		return result, nil
 	}
-	overwritten, err := writeUnpackTree(opts.Dir, rendered, opts.Force)
+	overwritten, err := writeUnpackTree(opts.Dir, rendered)
 	if err != nil {
 		return nil, err
 	}
@@ -265,8 +288,10 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 func unpackExt(file string) (string, error) {
 	ext := filepath.Ext(file)
 	switch strings.ToLower(ext) {
-	case ".yml", ".yaml":
-		return ext, nil
+	case ".yml":
+		return ".yml", nil
+	case ".yaml":
+		return ".yaml", nil
 	case ".json":
 		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("%s: JSON input is not supported (unpack reads a .yml or .yaml file)", file))
 	default:
@@ -302,24 +327,13 @@ func rejectListSplits(specs [][]splitSeg, originals []string) error {
 	return nil
 }
 
-func loadUnpackDocument(data []byte, filename string) (*yaml.Node, error) {
-	loader, err := yaml.NewLoader(bytes.NewReader(data))
+func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log Logger) (*yaml.Node, error) {
+	docs, err := filetree.DecodeDocuments(data, filename, string(version), log)
 	if err != nil {
+		if len(bytes.TrimSpace(data)) == 0 {
+			return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
+		}
 		return nil, fmt.Errorf("failed to parse %s: %w", filename, err)
-	}
-	var docs []*yaml.Node
-	for {
-		var doc yaml.Node
-		if err := loader.Load(&doc); err != nil {
-			if err == io.EOF {
-				break
-			}
-			return nil, fmt.Errorf("failed to parse %s: %w", filename, err)
-		}
-		if len(doc.Content) == 0 {
-			continue
-		}
-		docs = append(docs, doc.Content[0])
 	}
 	if len(docs) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"unicode"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -41,7 +40,7 @@ func collisionReason(name string, lowerNames map[string]string) (UnpackReason, s
 	if lowerNames == nil {
 		return "", ""
 	}
-	prev, ok := lowerNames[strings.ToLower(name)]
+	prev, ok := lowerNames[nameFold(name)]
 	if !ok {
 		return "", ""
 	}
@@ -107,7 +106,7 @@ func caseCollisions(m *yaml.Node) map[string]bool {
 		if reason, _ := extractBlockReason(key, val, nil); reason != "" {
 			continue
 		}
-		lower := strings.ToLower(key.Value)
+		lower := nameFold(key.Value)
 		groups[lower] = append(groups[lower], key.Value)
 	}
 	out := map[string]bool{}
@@ -189,27 +188,19 @@ func isStringKey(key *yaml.Node) bool {
 	}
 }
 
-func unsafeNameReason(name string) (UnpackReason, string) {
-	if name == "" {
-		return UnpackReasonUnsafeName, "empty key"
-	}
-	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, 0) {
-		return UnpackReasonUnsafeName, "unsafe file name"
-	}
-	if strings.HasPrefix(name, "@") || strings.HasPrefix(name, ".") {
-		return UnpackReasonUnsafeName, "unsafe file name"
-	}
-	for _, r := range name {
-		if r == 0 || unicode.IsControl(r) {
-			return UnpackReasonUnsafeName, "unsafe file name"
-		}
-	}
-	return "", ""
-}
-
 func keyDisplay(key *yaml.Node) string {
+	if key.Kind == yaml.AliasNode {
+		name := key.Value
+		if name == "" && key.Alias != nil {
+			name = key.Alias.Anchor
+		}
+		if name == "" {
+			return "*alias"
+		}
+		return "*" + name
+	}
 	if key.Kind != yaml.ScalarNode {
-		return fmt.Sprintf("%v", key.Kind)
+		return "non-string key"
 	}
 	if strings.Contains(key.Value, ".") {
 		return fmt.Sprintf("%q", key.Value)

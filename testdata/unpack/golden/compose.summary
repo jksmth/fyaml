@@ -3,7 +3,8 @@ split services.web into environment/
 split services.web.environment into APP_ENV.yml, LOG_LEVEL.yml
 split services.db into environment/
 split services.db.environment into POSTGRES.yml
-services.web: keys will be packed in file name order
-services.db: keys will be packed in file name order
+kept services.web.image: not selected by --split
+kept services.web.ports: not selected by --split
+kept services.db.image: not selected by --split
 services: keys will be packed in file name order
 pack back with: fyaml pack out -m preserve

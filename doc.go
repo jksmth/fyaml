@@ -50,6 +50,7 @@
 //   - ErrDestinationNotEmpty
 //   - ErrUnpackUnsupportedInput
 //   - ErrInvalidSplitPath
+//   - ErrSplitPathUnmatched
 //   - ErrListSplitUnsupported
 //   - ErrUnpackSelfCheck
 //

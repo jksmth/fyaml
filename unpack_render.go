@@ -53,20 +53,29 @@ func dumpPreserve(n *yaml.Node) ([]byte, error) {
 	return filetree.EncodeYAML(n, opts)
 }
 
-func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, dir string) *UnpackResult {
+func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, opts UnpackOptions) *UnpackResult {
 	flags := []string{"-m", "preserve"}
 	includes := IncludesOn
 	if plan.hasInclude {
 		flags = append(flags, "--includes=false")
 		includes = IncludesOff
 	}
+	version := opts.YAMLVersion
+	if version == "" {
+		version = YAMLVersionAuto
+	}
+	if version != YAMLVersionAuto {
+		flags = append(flags, "--yaml-version", string(version))
+	}
 	result := &UnpackResult{
-		Files:     sortedKeys(rendered),
-		Splits:    plan.splits,
-		Kept:      plan.kept,
-		Reordered: plan.reordered,
+		Files:         sortedKeys(rendered),
+		Splits:        plan.splits,
+		Kept:          plan.kept,
+		RootReordered: plan.rootReordered,
+		Reordered:     plan.reordered,
+		emptyRoot:     plan.emptyRoot,
 		PackBack: UnpackPackBack{
-			Options: PackOptions{Dir: dir, Mode: ModePreserve, Includes: includes},
+			Options: PackOptions{Dir: opts.Dir, Mode: ModePreserve, Includes: includes, YAMLVersion: version},
 			Flags:   flags,
 		},
 	}
@@ -98,15 +107,20 @@ func formatUnpackSummary(result *UnpackResult) string {
 	for _, k := range result.Kept {
 		fmt.Fprintf(&b, "kept %s: %s\n", k.Path, k.Message)
 	}
+	if result.emptyRoot {
+		fmt.Fprintf(&b, "empty map: wrote @.yml\n")
+	}
 	for _, path := range result.Reordered {
-		if path == "" {
-			fmt.Fprintf(&b, "top-level keys will be packed in file name order\n")
-			continue
-		}
 		fmt.Fprintf(&b, "%s: keys will be packed in file name order\n", path)
+	}
+	if result.RootReordered {
+		fmt.Fprintf(&b, "top-level keys will be packed in file name order\n")
 	}
 	for _, path := range result.Overwritten {
 		fmt.Fprintf(&b, "overwrote %s\n", path)
+	}
+	for _, path := range result.leftovers {
+		fmt.Fprintf(&b, "left in place %s\n", path)
 	}
 	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", dir, strings.Join(result.PackBack.Flags, " "))
 	return b.String()
@@ -165,57 +179,88 @@ func writeTree(b *strings.Builder, n *treeNode, prefix string) {
 	}
 }
 
-func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[string][]byte, hasInclude bool, log Logger, afterTempWrite func(string)) error {
+func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[string][]byte, plan *unpackPlan, opts UnpackOptions, log Logger) ([]string, error) {
 	tmp, err := os.MkdirTemp("", "fyaml-unpack-*")
 	if err != nil {
-		return fmt.Errorf("failed to create temp directory: %w", err)
+		return nil, fmt.Errorf("failed to create temp directory: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 
-	if err := writeFiles(tmp, rendered); err != nil {
-		return err
+	leftovers, err := stageSelfCheckTree(tmp, opts, rendered)
+	if err != nil {
+		return nil, err
 	}
-	if afterTempWrite != nil {
-		afterTempWrite(tmp)
+	if unpackAfterTempWrite != nil {
+		unpackAfterTempWrite(tmp)
 	}
 
 	includes := IncludesOn
-	if hasInclude {
+	if plan.hasInclude {
 		includes = IncludesOff
+	}
+	version := opts.YAMLVersion
+	if version == "" {
+		version = YAMLVersionAuto
 	}
 
 	expectedDir, err := os.MkdirTemp("", "fyaml-unpack-expected-*")
 	if err != nil {
-		return fmt.Errorf("failed to create temp directory: %w", err)
+		return nil, fmt.Errorf("failed to create temp directory: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(expectedDir) }()
 	// #nosec G703 -- expectedDir is a fresh temp directory created above
 	if err := os.WriteFile(filepath.Join(expectedDir, "@"+ext), data, 0o600); err != nil {
-		return err
+		return nil, err
 	}
 
 	packOpts := PackOptions{
-		Dir:      tmp,
-		Mode:     ModePreserve,
-		Includes: includes,
-		Logger:   log,
+		Dir:         tmp,
+		Mode:        ModePreserve,
+		Includes:    includes,
+		YAMLVersion: version,
+		Logger:      log,
 	}
 	got, err := Pack(ctx, packOpts)
 	if err != nil {
-		return fmt.Errorf("%w: packing the planned tree: %v", ErrUnpackSelfCheck, err)
+		return nil, fmt.Errorf("%w: packing the planned tree: %v", ErrUnpackSelfCheck, err)
 	}
 
 	expectedOpts := packOpts
 	expectedOpts.Dir = expectedDir
 	want, err := Pack(ctx, expectedOpts)
 	if err != nil {
-		return fmt.Errorf("%w: preserve-mode rendering of the input: %v", ErrUnpackSelfCheck, err)
+		return nil, fmt.Errorf("%w: preserve-mode rendering of the input: %v", ErrUnpackSelfCheck, err)
 	}
 
-	if bytes.Equal(got, want) || preserveEqualIgnoreMapOrder(got, want) {
-		return nil
+	if countLoadable(tmp) == 0 || countLoadable(expectedDir) == 0 {
+		return nil, fmt.Errorf("%w: pack loaded no files", ErrUnpackSelfCheck)
 	}
-	return selfCheckDiff(got, want)
+	if len(bytes.TrimSpace(want)) > 0 && len(bytes.TrimSpace(got)) == 0 {
+		return nil, fmt.Errorf("%w: packed output is empty", ErrUnpackSelfCheck)
+	}
+	if bytes.Equal(got, want) || preserveEqualSplitOrder(got, want, plan.splitPaths, version) {
+		return leftovers, nil
+	}
+	if blockers := loadableLeftovers(leftovers); len(blockers) > 0 {
+		return nil, fmt.Errorf("%w: leftover files change the packed result: %s", ErrUnpackSelfCheck, strings.Join(blockers, ", "))
+	}
+	return nil, selfCheckDiff(got, want)
+}
+
+func stageSelfCheckTree(tmp string, opts UnpackOptions, rendered map[string][]byte) ([]string, error) {
+	var leftovers []string
+	if opts.Force {
+		if info, err := os.Stat(opts.Dir); err == nil && info.IsDir() {
+			if err := copyTree(opts.Dir, tmp); err != nil {
+				return nil, err
+			}
+			leftovers = leftoverFiles(opts.Dir, rendered)
+		}
+	}
+	if err := writeFiles(tmp, rendered); err != nil {
+		return nil, err
+	}
+	return leftovers, nil
 }
 
 func selfCheckDiff(got, want []byte) error {
@@ -241,18 +286,22 @@ func selfCheckDiff(got, want []byte) error {
 }
 
 func preserveEqualIgnoreMapOrder(got, want []byte) bool {
-	g, err := loadUnpackDocument(got, "packed")
-	if err != nil {
-		return false
-	}
-	w, err := loadUnpackDocument(want, "expected")
-	if err != nil {
-		return false
-	}
-	return nodesEqualIgnoreMapOrder(g, w)
+	return preserveEqualSplitOrder(got, want, nil, YAMLVersionAuto)
 }
 
-func nodesEqualIgnoreMapOrder(a, b *yaml.Node) bool {
+func preserveEqualSplitOrder(got, want []byte, splitPaths map[string]bool, version YAMLVersion) bool {
+	g, err := loadUnpackDocument(got, "packed", version, nil)
+	if err != nil {
+		return false
+	}
+	w, err := loadUnpackDocument(want, "expected", version, nil)
+	if err != nil {
+		return false
+	}
+	return nodesEqualAt(g, w, "", splitPaths)
+}
+
+func nodesEqualAt(a, b *yaml.Node, path string, splitPaths map[string]bool) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
@@ -266,17 +315,44 @@ func nodesEqualIgnoreMapOrder(a, b *yaml.Node) bool {
 		return aliasEqual(a, b)
 	}
 	if a.Kind == yaml.MappingNode {
-		return mapsEqualIgnoreOrder(a, b)
+		if splitPaths == nil || splitPaths[path] {
+			return mapsEqualIgnoreOrder(a, b, path, splitPaths)
+		}
+		return mapsEqualInOrder(a, b, path, splitPaths)
 	}
 	if len(a.Content) != len(b.Content) {
 		return false
 	}
 	for i := range a.Content {
-		if !nodesEqualIgnoreMapOrder(a.Content[i], b.Content[i]) {
+		if !nodesEqualAt(a.Content[i], b.Content[i], path, splitPaths) {
 			return false
 		}
 	}
 	return true
+}
+
+func mapsEqualInOrder(a, b *yaml.Node, path string, splitPaths map[string]bool) bool {
+	if len(a.Content) != len(b.Content) {
+		return false
+	}
+	for i := 0; i+1 < len(a.Content); i += 2 {
+		if !nodesEqualAt(a.Content[i], b.Content[i], path, splitPaths) {
+			return false
+		}
+		child := childComparePath(path, a.Content[i])
+		if !nodesEqualAt(a.Content[i+1], b.Content[i+1], child, splitPaths) {
+			return false
+		}
+	}
+	return true
+}
+
+func childComparePath(path string, key *yaml.Node) string {
+	name := keyDisplay(key)
+	if path == "" {
+		return name
+	}
+	return path + "." + name
 }
 
 func aliasEqual(a, b *yaml.Node) bool {
@@ -290,7 +366,7 @@ func aliasEqual(a, b *yaml.Node) bool {
 	return av == bv && a.Value == b.Value
 }
 
-func mapsEqualIgnoreOrder(a, b *yaml.Node) bool {
+func mapsEqualIgnoreOrder(a, b *yaml.Node, path string, splitPaths map[string]bool) bool {
 	if len(a.Content) != len(b.Content) {
 		return false
 	}
@@ -301,7 +377,8 @@ func mapsEqualIgnoreOrder(a, b *yaml.Node) bool {
 			if used[j/2] {
 				continue
 			}
-			if nodesEqualIgnoreMapOrder(a.Content[i], b.Content[j]) && nodesEqualIgnoreMapOrder(a.Content[i+1], b.Content[j+1]) {
+			child := childComparePath(path, a.Content[i])
+			if nodesEqualAt(a.Content[i], b.Content[j], path, splitPaths) && nodesEqualAt(a.Content[i+1], b.Content[j+1], child, splitPaths) {
 				used[j/2] = true
 				found = true
 				break
@@ -314,57 +391,98 @@ func mapsEqualIgnoreOrder(a, b *yaml.Node) bool {
 	return true
 }
 
-func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string, error) {
+func writeUnpackTree(dir string, files map[string][]byte) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("failed to create destination %s: %w", dir, err)
 	}
-	if !force {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return nil, err
+	type staged struct {
+		rel, dest, tmp string
+		created        bool
+		overwritten    bool
+	}
+	var items []staged
+	var createdDirs []string
+	rollback := func() {
+		for _, item := range items {
+			if item.tmp != "" {
+				_ = os.Remove(item.tmp)
+			}
+			if item.created {
+				_ = os.Remove(item.dest)
+			}
 		}
-		if len(entries) > 0 {
-			return nil, unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("%s: %s (use --force to write into it)", ErrDestinationNotEmpty, dir))
+		for i := len(createdDirs) - 1; i >= 0; i-- {
+			_ = os.Remove(createdDirs[i])
 		}
 	}
-	var overwritten []string
 	for _, rel := range sortedKeys(files) {
-		path := filepath.Join(dir, filepath.FromSlash(rel))
-		if _, err := os.Stat(path); err == nil {
-			overwritten = append(overwritten, rel)
-		}
-		if err := writeFileAtomic(path, files[rel]); err != nil {
+		dest := filepath.Join(dir, filepath.FromSlash(rel))
+		parent := filepath.Dir(dest)
+		if err := mkdirTracked(parent, dir, &createdDirs); err != nil {
+			rollback()
 			return nil, err
+		}
+		tmp, err := os.CreateTemp(parent, ".unpack-*")
+		if err != nil {
+			rollback()
+			return nil, fmt.Errorf("failed to create temp file for %s: %w", dest, err)
+		}
+		tmpName := tmp.Name()
+		if _, err := tmp.Write(files[rel]); err != nil {
+			_ = tmp.Close()
+			_ = os.Remove(tmpName)
+			rollback()
+			return nil, fmt.Errorf("failed to write %s: %w", dest, err)
+		}
+		if err := tmp.Chmod(0o644); err != nil {
+			_ = tmp.Close()
+			_ = os.Remove(tmpName)
+			rollback()
+			return nil, fmt.Errorf("failed to write %s: %w", dest, err)
+		}
+		if err := tmp.Close(); err != nil {
+			_ = os.Remove(tmpName)
+			rollback()
+			return nil, fmt.Errorf("failed to write %s: %w", dest, err)
+		}
+		_, statErr := os.Stat(dest)
+		items = append(items, staged{
+			rel:         rel,
+			dest:        dest,
+			tmp:         tmpName,
+			created:     os.IsNotExist(statErr),
+			overwritten: statErr == nil,
+		})
+	}
+	var overwritten []string
+	for i := range items {
+		if err := os.Rename(items[i].tmp, items[i].dest); err != nil {
+			rollback()
+			return nil, fmt.Errorf("failed to write %s: %w", items[i].dest, err)
+		}
+		items[i].tmp = ""
+		if items[i].overwritten {
+			overwritten = append(overwritten, items[i].rel)
 		}
 	}
 	return overwritten, nil
 }
 
-func writeFileAtomic(path string, body []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return fmt.Errorf("failed to create directory for %s: %w", path, err)
+func mkdirTracked(dir, root string, created *[]string) error {
+	if dir == root || dir == "." {
+		return os.MkdirAll(dir, 0o750)
 	}
-	tmp, err := os.CreateTemp(dir, ".unpack-*")
-	if err != nil {
-		return fmt.Errorf("failed to create temp file for %s: %w", path, err)
+	if _, err := os.Stat(dir); err == nil {
+		return nil
 	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if _, err := tmp.Write(body); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("failed to write %s: %w", path, err)
+	parent := filepath.Dir(dir)
+	if err := mkdirTracked(parent, root, created); err != nil {
+		return err
 	}
-	if err := tmp.Chmod(0o644); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("failed to write %s: %w", path, err)
+	if err := os.Mkdir(dir, 0o750); err != nil && !os.IsExist(err) {
+		return fmt.Errorf("failed to create directory for %s: %w", dir, err)
 	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("failed to write %s: %w", path, err)
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("failed to write %s: %w", path, err)
-	}
+	*created = append(*created, dir)
 	return nil
 }
 
@@ -380,6 +498,78 @@ func writeFiles(dir string, files map[string][]byte) error {
 		}
 	}
 	return nil
+}
+
+func copyTree(src, dst string) error {
+	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if info.IsDir() {
+			return os.MkdirAll(target, 0o750)
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+			return err
+		}
+		return os.WriteFile(target, body, 0o644)
+	})
+}
+
+func countLoadable(dir string) int {
+	n := 0
+	_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		if loadableName(info.Name()) {
+			n++
+		}
+		return nil
+	})
+	return n
+}
+
+func leftoverFiles(dir string, rendered map[string][]byte) []string {
+	var out []string
+	_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		rel, relErr := filepath.Rel(dir, path)
+		if relErr != nil {
+			return relErr
+		}
+		rel = filepath.ToSlash(rel)
+		if _, planned := rendered[rel]; !planned {
+			out = append(out, rel)
+		}
+		return nil
+	})
+	sort.Strings(out)
+	return out
+}
+
+func loadableLeftovers(leftovers []string) []string {
+	var out []string
+	for _, rel := range leftovers {
+		if loadableName(filepath.Base(rel)) {
+			out = append(out, rel)
+		}
+	}
+	return out
+}
+
+func loadableName(name string) bool {
+	return strings.HasSuffix(name, ".yml") || strings.HasSuffix(name, ".yaml") || strings.HasSuffix(name, ".json")
 }
 
 func sortedKeys(files map[string][]byte) []string {

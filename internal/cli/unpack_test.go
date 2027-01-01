@@ -8,18 +8,21 @@ import (
 )
 
 func TestUnpackCmd_FlagsAreLocal(t *testing.T) {
-	for _, name := range []string{"split", "dry-run", "force"} {
+	for _, name := range []string{"split", "dry-run", "force", "yaml-version"} {
 		if unpackCmd.Flags().Lookup(name) == nil {
 			t.Errorf("unpack flag %q missing", name)
+		}
+		if versionCmd.Flags().Lookup(name) != nil {
+			t.Errorf("unpack flag %q leaked onto version", name)
+		}
+		if name == "yaml-version" {
+			continue
 		}
 		if rootCmd.Flags().Lookup(name) != nil {
 			t.Errorf("unpack flag %q leaked onto root", name)
 		}
 		if packCmd.Flags().Lookup(name) != nil {
 			t.Errorf("unpack flag %q leaked onto pack", name)
-		}
-		if versionCmd.Flags().Lookup(name) != nil {
-			t.Errorf("unpack flag %q leaked onto version", name)
 		}
 	}
 	for _, name := range []string{"mode", "format", "output", "anchors", "includes"} {
@@ -88,6 +91,26 @@ func TestCLI_UnpackTopLevelListRejected(t *testing.T) {
 	}
 	if _, statErr := os.Stat(dest); statErr == nil {
 		t.Fatal("top-level list wrote the destination")
+	}
+}
+
+func TestCLI_UnpackYAMLVersion(t *testing.T) {
+	restorePackFlags(t)
+	src := filepath.Join(t.TempDir(), "in.yml")
+	if err := os.WriteFile(src, []byte("%YAML 1.1\n---\njobs:\n  build:\n    flag: yes\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "out")
+	stdout, stderr, err := execRoot(t, []string{"unpack", src, dest, "--split", "jobs", "--yaml-version", "1.1"})
+	if err != nil {
+		t.Fatalf("unpack: %v\n%s", err, stderr)
+	}
+	if !strings.Contains(stdout, "--yaml-version 1.1") {
+		t.Errorf("summary:\n%s", stdout)
+	}
+	flag := unpackCmd.Flags().Lookup("split")
+	if flag == nil || !strings.Contains(flag.Usage, "config[") {
+		t.Errorf("short split help should mention the quoted-key form: %#v", flag)
 	}
 }
 

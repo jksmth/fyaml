@@ -10,9 +10,10 @@ import (
 )
 
 var (
-	unpackSplit  []string
-	unpackDryRun bool
-	unpackForce  bool
+	unpackSplit       []string
+	unpackDryRun      bool
+	unpackForce       bool
+	unpackYAMLVersion string
 )
 
 var unpackCmd = &cobra.Command{
@@ -35,7 +36,10 @@ rendering of the input. If they differ, unpack writes nothing.
 --dry-run prints the planned tree and summary and writes nothing.
 --force allows a destination that is not empty. Unpack writes only the
 planned files, leaves every other existing file in place, and reports
-each existing file it overwrites.`,
+each existing file it overwrites. Existing files that pack would load
+are included in the self-check. If they change the packed result,
+unpack writes nothing and names those files.
+--yaml-version selects auto, 1.1, or 1.2, the same values as pack.`,
 	Args: unpackArgs,
 	RunE: runUnpack,
 }
@@ -48,13 +52,18 @@ func unpackArgs(cmd *cobra.Command, args []string) error {
 }
 
 func runUnpack(cmd *cobra.Command, args []string) error {
+	version, err := fyaml.ParseYAMLVersion(unpackYAMLVersion)
+	if err != nil {
+		return err
+	}
 	opts := fyaml.UnpackOptions{
-		File:   args[0],
-		Dir:    args[1],
-		Split:  unpackSplit,
-		DryRun: unpackDryRun,
-		Force:  unpackForce,
-		Logger: log,
+		File:        args[0],
+		Dir:         args[1],
+		Split:       unpackSplit,
+		DryRun:      unpackDryRun,
+		Force:       unpackForce,
+		YAMLVersion: version,
+		Logger:      log,
 	}
 	result, err := fyaml.Unpack(context.Background(), opts)
 	if err != nil {
@@ -69,10 +78,12 @@ func runUnpack(cmd *cobra.Command, args []string) error {
 
 func registerUnpackFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArrayVar(&unpackSplit, "split", nil,
-		"Split this dotted path one level; repeatable. A segment is an exact key or *")
+		"Split this dotted path one level; repeatable. A segment is an exact key or *. Quote a key that contains dots: config[\"app.yaml\"]")
 	cmd.Flags().BoolVar(&unpackDryRun, "dry-run", false,
 		"Print the planned tree and summary without writing")
 	cmd.Flags().BoolVar(&unpackForce, "force", false,
 		"Write planned files into a destination that is not empty")
+	cmd.Flags().StringVar(&unpackYAMLVersion, "yaml-version", "auto",
+		"YAML version used to read the input: auto, 1.1, or 1.2")
 	registerBoolNegations(cmd.Flags())
 }
