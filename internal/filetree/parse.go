@@ -16,6 +16,7 @@ import (
 
 // parseYAMLFile reads and parses a YAML file, applying includes and boolean conversion.
 // For multi-document files, all documents are merged into a single result.
+// Canonical mode resolves each document first, so << is applied before that merge.
 // Returns the root yaml.Node, or nil if the file is empty/not YAML.
 func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 	if n.Info.IsDir() || !isYaml(n.Info) {
@@ -192,9 +193,20 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 // mergeDocuments merges multiple documents into a single node.
 // Returns the merged node, or the single document if only one exists.
 // Returns an error if any document is not a map.
+//
+// Canonical mode resolves << in each document before the documents are merged,
+// so a later document's merge cannot replace an earlier one. That is the same
+// result as packing each document as its own file. Preserve mode keeps << and
+// combines the merge keys when the maps are merged.
 func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node, error) {
 	if len(documents) == 0 {
 		return nil, nil
+	}
+
+	id := keyText
+	canonical := opts.canonical()
+	if canonical {
+		id = keyValue
 	}
 
 	// Validate and merge all documents in a single loop
@@ -203,8 +215,18 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 		if doc.Kind != yaml.MappingNode {
 			return nil, fmt.Errorf("expected map for document %d, got %v in %s", i+1, doc.Kind, n.FullPath)
 		}
+		if canonical {
+			resolved, err := resolveNode(doc, opts.origins())
+			if err != nil {
+				return nil, formatYAMLError(err, n.FullPath)
+			}
+			doc = resolved
+			if i == 0 {
+				merged = resolved
+			}
+		}
 		if i > 0 {
-			mergeMapping(merged, doc, opts, keyText)
+			mergeMapping(merged, doc, opts, id)
 		}
 	}
 

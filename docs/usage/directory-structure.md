@@ -420,6 +420,7 @@ debug: true # From second document (new key)
 
 - All documents must be maps (consistent with file requirement)
 - Documents merge in order (first to last, "later wins")
+- In canonical mode and JSON, each document's `<<` merge is resolved before the documents are merged, the same as packing each document as its own file
 - Respects `--merge` (shallow/deep)
 - Works identically for regular files, `@` files, and root files
 
