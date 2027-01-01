@@ -144,6 +144,24 @@ func TestUnpack_ForceRefusesDestinationSymlink(t *testing.T) {
 	}
 }
 
+func TestUnpack_RefusesSymlinkedDestination(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
+	outside := t.TempDir()
+	dest := unpackDest(t)
+	if err := os.Symlink(outside, dest); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	for _, dir := range []string{dest, dest + string(filepath.Separator)} {
+		_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dir})
+		if err == nil || !strings.Contains(err.Error(), "is a symlink") {
+			t.Errorf("Dir %q: err = %v, want a symlink error", dir, err)
+		}
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 0 {
+		t.Fatalf("unpack wrote through the symlink: %v, %v", entries, err)
+	}
+}
+
 func TestUnpack_DryRunDestinationChecks(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
 	asFile := filepath.Join(t.TempDir(), "dest")

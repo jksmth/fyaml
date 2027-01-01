@@ -414,7 +414,8 @@ func checkPlannedDirs(dir string, files map[string][]byte) error {
 }
 
 func checkDest(dir string, force bool) error {
-	info, err := os.Lstat(dir)
+	// Clean drops a trailing slash, which would make Lstat follow a symlink.
+	info, err := os.Lstat(filepath.Clean(dir))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil
