@@ -37,14 +37,15 @@ type Options struct {
 	PackDir        string // Absolute pack directory; include-cycle paths are relative to it (empty: use Chroot)
 
 	// YAML processing
-	ConvertBooleans bool              // Convert unquoted YAML 1.1 booleans to true/false
-	Mode            Mode              // Marshaling mode: canonical (default) or preserve
-	MergeStrategy   MergeStrategy     // Merge strategy: shallow (default) or deep
-	EnableAnchors   bool              // Enable cross-file anchor resolution
-	anchorRegistry  *anchorRegistry   // Internal: populated during processing when cross-file anchors enabled
-	anchorPlugin    *fyamlAnchors     // Internal: Alias-Data plugin, created once per Options
-	anchorHint      *anchorHintPolicy // Internal: names the file that defines an unknown alias when anchors are off
-	tagOrigins      *tagOrigins       // Internal: where custom tags were written, for warnings
+	YAMLVersion       string            // auto, 1.1, or 1.2. Empty means auto.
+	collectingAnchors bool              // Internal: skip YAML 1.1 warnings while collecting anchors
+	Mode              Mode              // Marshaling mode: canonical (default) or preserve
+	MergeStrategy     MergeStrategy     // Merge strategy: shallow (default) or deep
+	EnableAnchors     bool              // Enable cross-file anchor resolution
+	anchorRegistry    *anchorRegistry   // Internal: populated during processing when cross-file anchors enabled
+	anchorPlugin      *fyamlAnchors     // Internal: Alias-Data plugin, created once per Options
+	anchorHint        *anchorHintPolicy // Internal: names the file that defines an unknown alias when anchors are off
+	tagOrigins        *tagOrigins       // Internal: where custom tags were written, for warnings
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.

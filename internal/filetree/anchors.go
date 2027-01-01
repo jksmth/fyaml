@@ -70,6 +70,8 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		Chroot:                 opts.Chroot,
 		PackDir:                opts.PackDir,
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
+		YAMLVersion:            opts.YAMLVersion,
+		collectingAnchors:      true,
 		anchorRegistry:         registry,
 		tagOrigins:             opts.origins(),
 		Indent:                 opts.Indent,

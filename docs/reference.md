@@ -65,7 +65,7 @@ fyaml [global flags] [DIR] [flags]
 
 - `-c, --check` - Compare generated output to `--output` file or stdin (if `--output` omitted or set to `-`), exit non-zero if different
 - `--chroot string` - Security/confinement boundary for includes (default: same as DIR)
-- `--convert-booleans` - Convert unquoted YAML 1.1 booleans to `true`/`false`
+- `--yaml-version string` - YAML version used to read files: `auto`, `1.1`, or `1.2` (default: `auto`). `--convert-booleans` is an alias: true is `1.1`, false is `1.2`.
 - `--dir string` - Explicitly specify directory to pack (avoids subcommand conflicts)
 - `--enable-anchors` - Enable anchor references across different files (extension)
 - `--includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (default: true; `--includes=false` leaves them unresolved). `--enable-includes` is an alias.
@@ -239,80 +239,28 @@ elif [ $exit_code -ne 0 ]; then
 fi
 ```
 
-### `--convert-booleans`
+### `--yaml-version`
 
-Convert `on`/`off` and `yes`/`no` values to `true`/`false` booleans.
+Choose how files are read: `auto`, `1.1`, or `1.2`.
 
 **Usage:**
 
 ```bash
-fyaml --convert-booleans
+fyaml --yaml-version auto
 ```
 
-**Default:** `false` (disabled)
-
-**When to use:**
-
-If your YAML files use `on`/`off` or `yes`/`no` for boolean values, they'll be treated as strings by default. Use this flag to convert them to actual boolean values.
+**Default:** `auto`
 
 **Behavior:**
 
-- Unquoted values (`on`, `off`, `yes`, `no`, `y`, `n`, etc.) are converted to `true`/`false`
-- Quoted strings (`"on"`, `'yes'`) are preserved as strings
-- Non-boolean strings are unchanged
+- `auto` applies YAML 1.1 booleans only to a document that declares `%YAML 1.1`. Every other document is YAML 1.2.
+- `1.1` reads every document as YAML 1.1, including mapping keys.
+- `1.2` ignores `%YAML` headers and reads every document as YAML 1.2.
+- Quoted values stay strings.
+- Packed YAML writes a boolean that was read as YAML 1.1 as `true` or `false`, because the output has no `%YAML` header.
+- `--convert-booleans` is an alias: true is `1.1`, false is `1.2`. Setting both flags to different values is an error.
 
-**Conversions:**
-
-| Input               | Output  |
-| ------------------- | ------- |
-| `on`, `On`, `ON`    | `true`  |
-| `off`, `Off`, `OFF` | `false` |
-| `yes`, `Yes`, `YES` | `true`  |
-| `no`, `No`, `NO`    | `false` |
-| `y`, `Y`            | `true`  |
-| `n`, `N`            | `false` |
-
-**Examples:**
-
-```bash
-# Convert on/off to true/false
-fyaml --convert-booleans
-
-# Combine with other flags
-fyaml --convert-booleans --enable-anchors
-fyaml --convert-booleans -o output.yml
-
-# Pack specific directory with conversion
-fyaml config/ --convert-booleans
-```
-
-**Example transformation:**
-
-Input (`config/settings.yml`):
-
-```yaml
-enabled: on
-debug: off
-entity:
-  id: example1
-  attributes:
-    name: "sample_item"
-```
-
-Output with `--convert-booleans`:
-
-```yaml
-debug: false
-enabled: true
-entity:
-  attributes:
-    name: sample_item
-  id: example1
-```
-
-**Note:** fyaml always outputs YAML 1.2 format where only `true` and `false` are booleans.
-
-**See also:** [Usage Guide - Converting YAML 1.1 Booleans](usage/output-format.md#converting-yaml-11-booleans) for more details and examples.
+**See also:** [Usage Guide - YAML version](usage/output-format.md#yaml-version).
 
 ### `--dir`
 
@@ -917,7 +865,7 @@ fyaml --mode preserve --format json -o output.json
 
 # Combine with other flags
 fyaml config/ --mode preserve -o output.yml
-fyaml -m preserve --convert-booleans
+fyaml -m preserve --yaml-version 1.1
 ```
 
 **When to Use Each Mode:**
@@ -1060,7 +1008,7 @@ fyaml config/ --format json
 
 ## YAML version directives
 
-A `%YAML 1.x` directive is accepted and does not appear in the packed output. With `-v`, a debug line names the file and the version.
+A `%YAML 1.x` directive is accepted and does not appear in the packed output. With `-v`, a debug line names the file and the version. `--yaml-version auto` applies YAML 1.1 booleans to a document that declares `%YAML 1.1`. See [`--yaml-version`](#--yaml-version).
 
 ## Error Messages
 

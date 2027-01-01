@@ -2,7 +2,7 @@
 
 ## Values as written
 
-Canonical YAML keeps each scalar as it was written. `0755`, `1.10`, `2026-12-31`, `0x10`, `~`, `yes` and `.inf` stay in that form, and a quoted string keeps its quotes. Keys are still sorted, files are still merged, and comments are still dropped.
+Canonical YAML keeps each scalar as it was written. `0755`, `1.10`, `2026-12-31`, `0x10`, `~`, `yes` and `.inf` stay in that form, and a quoted string keeps its quotes. Keys are still sorted, files are still merged, and comments are still dropped. A YAML 1.1 boolean that fyaml read as a boolean is written as `true` or `false`, because the packed file has no `%YAML` header and a YAML 1.2 reader would otherwise see a string. See [YAML version](#yaml-version).
 
 ```yaml
 permissions: 0755
@@ -175,84 +175,30 @@ A warning is printed to stderr in both cases.
 
 Both modes are deterministic, making output suitable for version control and comparison. This means you can safely commit the generated output to version control and use the `--check` flag (see [Verify Output Matches Existing File](common-patterns.md#verify-output-matches-existing-file)) in CI to ensure the source files and generated output stay in sync.
 
-## Converting YAML 1.1 Booleans
+## YAML version
 
-If your YAML files use `on`/`off` or `yes`/`no` for boolean values, fyaml will treat them as strings by default. This can cause issues if your tools expect actual boolean values.
+`--yaml-version` chooses how files are read: `auto`, `1.1`, or `1.2`. The default is `auto`.
 
-**The Problem:**
+| Setting | What fyaml reads                                                                               |
+| ------- | ---------------------------------------------------------------------------------------------- |
+| `auto`  | A document that declares `%YAML 1.1` uses YAML 1.1 booleans. Every other document is YAML 1.2. |
+| `1.1`   | Every document uses YAML 1.1 booleans, including mapping keys.                                 |
+| `1.2`   | Every document is YAML 1.2. `%YAML` headers are ignored.                                       |
 
-If your source file contains:
+YAML 1.1 booleans are the unquoted spellings `y`, `Y`, `yes`, `Yes`, `YES`, `on`, `On`, `ON`, and the matching false forms. Quoted values stay strings. Mapping keys use the same rule, so `yes:` and `on:` in a YAML 1.1 document are the same boolean key.
 
-```yaml
-entity:
-  id: example1
-  attributes:
-    enabled: on
-    active: yes
-```
+`--convert-booleans` is an alias: true means `--yaml-version 1.1`, and false means `--yaml-version 1.2`. Setting the alias and `--yaml-version` to different values is an error. The alias is not deprecated.
 
-The output will be:
+Each `!include` file uses its own `%YAML` header under `auto`. The including file's header does not apply to the included file.
 
-```yaml
-entity:
-  attributes:
-    active: yes # String, not boolean
-    enabled: on # String, not boolean
-  id: example1
-```
+Packed output has no `%YAML` header, so a reader treats it as YAML 1.2. Canonical YAML, `--normalize-values`, and preserve mode all write a boolean that fyaml read as `true` or `false`. JSON writes a real boolean. Preserve mode still keeps comments and key order.
 
-A YAML 1.1 reader takes unquoted `yes` and `on` as booleans. `--normalize-values` quotes those strings, which is the spelling earlier versions wrote.
+A YAML 1.2 string such as unquoted `yes` or `on` stays as written in default canonical output. A YAML 1.1 reader of that packed file may take those words as booleans. `--normalize-values` quotes them. That keeps the values-as-written rule: fyaml does not rewrite a string that it read as a string.
 
-This can cause validation errors or unexpected behavior in tools that expect boolean values.
-
-**The Solution:**
-
-Use the `--convert-booleans` flag to automatically convert these values:
+When a document is read as YAML 1.1, a form that fyaml still reads as a string produces a warning with the file and line. That includes base-60 numbers such as `1:20` and YAML 1.1 timestamps that use a space instead of `T`. The parser already reads `0755` as octal and `0b1010` as binary, so those forms do not warn.
 
 ```bash
-fyaml --convert-booleans
+fyaml --yaml-version auto
+fyaml --yaml-version 1.1
+fyaml --yaml-version 1.2
 ```
-
-Now the output will be:
-
-```yaml
-entity:
-  attributes:
-    active: true # Boolean, not string
-    enabled: true # Boolean, not string
-  id: example1
-```
-
-**What Gets Converted:**
-
-The flag converts unquoted values to booleans:
-
-| Input          | Output (with `--convert-booleans`) |
-| -------------- | ---------------------------------- |
-| `enabled: on`  | `enabled: true`                    |
-| `enabled: off` | `enabled: false`                   |
-| `enabled: yes` | `enabled: true`                    |
-| `enabled: no`  | `enabled: false`                   |
-| `enabled: y`   | `enabled: true`                    |
-| `enabled: n`   | `enabled: false`                   |
-
-**Important:** Quoted values are preserved as strings. If you want a value to remain a string, quote it:
-
-| Input           | Output                   |
-| --------------- | ------------------------ |
-| `enabled: "on"` | `enabled: "on"` (string) |
-| `name: on_call` | `name: on_call` (string) |
-
-**Best Practice:**
-
-For new files, use `true`/`false` directly in your source files. This avoids the need for the conversion flag:
-
-```yaml
-entity:
-  id: example1
-  attributes:
-    enabled: true # Recommended: use true/false directly
-    active: true
-```
-
-**Technical Note:** fyaml outputs YAML 1.2 format, which only recognizes `true`/`false` as booleans. Values like `on`/`off` and `yes`/`no` were valid booleans in YAML 1.1 but are treated as strings in YAML 1.2. The `--convert-booleans` flag converts these legacy values to their YAML 1.2 equivalents.

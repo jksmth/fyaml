@@ -1,6 +1,6 @@
-# Boolean Conversion Example
+# YAML Version Example
 
-This example demonstrates the `--convert-booleans` flag, which converts YAML 1.1 boolean values (`on`/`off`, `yes`/`no`) to YAML 1.2 boolean values (`true`/`false`).
+This example shows `--yaml-version`. The default `auto` reads YAML 1.1 booleans only in a file that declares `%YAML 1.1`. `--yaml-version 1.1` reads every file as YAML 1.1. `--convert-booleans` is an alias for that setting.
 
 ## Structure
 
@@ -8,20 +8,24 @@ This example demonstrates the `--convert-booleans` flag, which converts YAML 1.1
 with-booleans/
   config/
     settings.yml
+    legacy.yml
 ```
 
 ## Usage
 
-### Without Boolean Conversion (Default)
+### Default (`auto`)
 
 ```bash
 fyaml examples/with-booleans
 ```
 
-This treats `on`/`off` and `yes`/`no` as strings:
+`settings.yml` has no `%YAML 1.1` header, so `on`/`off` and `yes`/`no` stay strings. `legacy.yml` declares `%YAML 1.1`, so those words become booleans and the packed file writes `true`/`false`:
 
 ```yaml
 config:
+  legacy:
+    debug: false
+    enabled: true
   settings:
     debug: off
     enabled: on
@@ -29,18 +33,19 @@ config:
     feature2: no
 ```
 
-These values stay strings. A YAML 1.1 reader takes the unquoted words as booleans. `--normalize-values` quotes them, which is the spelling earlier versions wrote.
+A YAML 1.1 reader takes the unquoted words in `settings` as booleans. `--normalize-values` quotes those strings.
 
-### With Boolean Conversion
+### Every file as YAML 1.1
 
 ```bash
-fyaml examples/with-booleans --convert-booleans
+fyaml examples/with-booleans --yaml-version 1.1
 ```
-
-This converts YAML 1.1 booleans to YAML 1.2 booleans:
 
 ```yaml
 config:
+  legacy:
+    debug: false
+    enabled: true
   settings:
     debug: false
     enabled: true
@@ -59,9 +64,18 @@ feature1: yes
 feature2: no
 ```
 
+**`config/legacy.yml`:**
+
+```yaml
+%YAML 1.1
+---
+debug: off
+enabled: on
+```
+
 ## Conversions
 
-The `--convert-booleans` flag converts the following values:
+When a document is read as YAML 1.1, unquoted values convert as follows:
 
 | Input               | Output  |
 | ------------------- | ------- |
@@ -72,39 +86,10 @@ The `--convert-booleans` flag converts the following values:
 | `y`, `Y`            | `true`  |
 | `n`, `N`            | `false` |
 
-**Note:** Quoted strings (e.g., `"on"`, `'yes'`) are preserved as strings and not converted.
-
-## Key Points
-
-- **Unquoted values only**: Only unquoted values are converted. Quoted strings remain strings.
-- **Case insensitive**: Conversion is case-insensitive (`on`, `On`, `ON` all convert to `true`)
-- **YAML 1.2 values**: Unquoted `on`/`off` and `yes`/`no` stay strings. Canonical YAML writes them as they appear in the source. `--convert-booleans` turns them into `true`/`false`.
-- **Useful for legacy configs**: Helps migrate YAML 1.1 configurations to YAML 1.2
-
-## Example with Quoted Values
-
-If your file contains:
-
-```yaml
-debug: off # Converts to false
-enabled: "on" # Stays as string "on"
-feature1: "yes" # Stays as string "yes"
-feature2: no # Converts to false
-```
-
-With `--convert-booleans`, the output is:
-
-```yaml
-config:
-  settings:
-    debug: false
-    enabled: "on"
-    feature1: "yes"
-    feature2: false
-```
+Quoted strings (e.g. `"on"`, `'yes'`) stay strings. Mapping keys use the same rule.
 
 ## Notes
 
-- This flag is useful when working with legacy YAML files that use YAML 1.1 boolean syntax
-- Quoted values are intentionally preserved as strings to allow explicit string values when needed
-- The conversion only applies to scalar values, not to keys or other YAML structures
+- Packed output has no `%YAML` header, so a boolean read as YAML 1.1 is written as `true` or `false`.
+- `--yaml-version 1.2` ignores headers and leaves `yes` as a string.
+- `--convert-booleans` is an alias for `--yaml-version 1.1`.

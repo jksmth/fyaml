@@ -29,6 +29,7 @@ var (
 	includes               bool
 	enableIncludes         bool
 	convertBooleans        bool
+	yamlVersion            string
 	enableAnchors          bool
 	followExternalSymlinks bool
 	indent                 int
@@ -134,6 +135,11 @@ func runPack(cmd *cobra.Command, args []string) error {
 		return markUsage(cmd, err)
 	}
 
+	parsedYAMLVersion, err := resolveYAMLVersion(cmd)
+	if err != nil {
+		return markUsage(cmd, err)
+	}
+
 	// Build PackOptions from flags
 	opts := fyaml.PackOptions{
 		Dir:                    targetDir,
@@ -141,7 +147,7 @@ func runPack(cmd *cobra.Command, args []string) error {
 		Mode:                   parsedMode,
 		Merge:                  parsedMerge,
 		Includes:               parsedIncludes,
-		ConvertBooleans:        convertBooleans,
+		YAMLVersion:            parsedYAMLVersion,
 		NormalizeValues:        normalizeValues,
 		EnableAnchors:          enableAnchors,
 		FollowExternalSymlinks: followExternalSymlinks,
@@ -226,6 +232,39 @@ func init() {
 
 	rootCmd.AddCommand(packCmd)
 	rootCmd.AddCommand(versionCmd)
+}
+
+// resolveYAMLVersion maps --yaml-version and its --convert-booleans alias onto
+// the library YAMLVersion option. The alias true means 1.1 and false means 1.2.
+// Setting both flags to different values is an error.
+func resolveYAMLVersion(cmd *cobra.Command) (fyaml.YAMLVersion, error) {
+	flags := cmd.Flags()
+	versionSet := flags.Changed("yaml-version")
+	aliasSet := flags.Changed("convert-booleans") || flags.Changed("no-convert-booleans")
+
+	parsed := fyaml.YAMLVersionAuto
+	if versionSet {
+		var err error
+		parsed, err = fyaml.ParseYAMLVersion(yamlVersion)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	aliasVersion := fyaml.YAMLVersion12
+	if convertBooleans {
+		aliasVersion = fyaml.YAMLVersion11
+	}
+	if versionSet && aliasSet && parsed != aliasVersion {
+		return "", usageErrorf("--yaml-version and --convert-booleans are set to different values")
+	}
+	if versionSet {
+		return parsed, nil
+	}
+	if aliasSet {
+		return aliasVersion, nil
+	}
+	return fyaml.YAMLVersionAuto, nil
 }
 
 // resolveIncludes maps --includes and its --enable-includes alias onto the

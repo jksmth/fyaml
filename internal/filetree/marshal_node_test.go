@@ -128,8 +128,8 @@ key: value  # inline comment
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -159,8 +159,8 @@ m: 3`,
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -194,7 +194,7 @@ func TestMarshalPreserve_WithIncludes(t *testing.T) {
 
 	opts := &Options{
 		EnableIncludes: true,
-		Chroot:       absDir,
+		Chroot:         absDir,
 		Mode:           ModePreserve,
 		Logger:         logger.Nop(),
 	}
@@ -244,11 +244,11 @@ name: on_call_service  # not a boolean`,
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableIncludes:  false,
-		Chroot:        absDir,
-		ConvertBooleans: true,
-		Mode:            ModePreserve,
-		Logger:          logger.Nop(),
+		EnableIncludes: false,
+		Chroot:         absDir,
+		YAMLVersion:    yamlVersion11,
+		Mode:           ModePreserve,
+		Logger:         logger.Nop(),
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -290,11 +290,11 @@ disabled: off  # should stay as string`,
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableIncludes:  false,
-		Chroot:        absDir,
-		ConvertBooleans: false,
-		Mode:            ModePreserve,
-		Logger:          logger.Nop(),
+		EnableIncludes: false,
+		Chroot:         absDir,
+		YAMLVersion:    yamlVersion12,
+		Mode:           ModePreserve,
+		Logger:         logger.Nop(),
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -331,8 +331,8 @@ func TestMarshalPreserve_AtFiles(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -371,8 +371,8 @@ func TestMarshalPreserve_AtDirectories(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -425,8 +425,8 @@ func TestMarshalPreserve_RootFile(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -469,8 +469,8 @@ outer:
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -506,8 +506,8 @@ func TestMarshalPreserve_JSONFiles(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -545,8 +545,8 @@ key: value2  # second inline`,
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -577,8 +577,8 @@ func TestMarshalPreserve_EmptyMaps(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -612,8 +612,8 @@ func TestMarshalPreserve_RendersToYAML(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -648,8 +648,8 @@ func TestMarshalPreserve_EmptyAtDirectory(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -693,8 +693,8 @@ func TestMarshalPreserve_NestedAtDirectories(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModePreserve,
-		Logger:   logger.Nop(),
+		Mode:   ModePreserve,
+		Logger: logger.Nop(),
 	}
 
 	node, err := tree.Marshal(opts)
@@ -746,7 +746,7 @@ func TestMarshalPreserve_ShallowMerge(t *testing.T) {
 	assertNoError(t, err)
 
 	opts := &Options{
-		Chroot:      absDir,
+		Chroot:        absDir,
 		Mode:          ModePreserve,
 		MergeStrategy: MergeShallow,
 		Logger:        logger.Nop(),
@@ -805,7 +805,7 @@ func TestMarshalPreserve_DeepMerge(t *testing.T) {
 	assertNoError(t, err)
 
 	opts := &Options{
-		Chroot:      absDir,
+		Chroot:        absDir,
 		Mode:          ModePreserve,
 		MergeStrategy: MergeDeep,
 		Logger:        logger.Nop(),

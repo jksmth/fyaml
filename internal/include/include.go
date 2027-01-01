@@ -268,6 +268,7 @@ type includeChain struct {
 	relBase  string        // directory cycle paths are shown relative to (the pack directory)
 	loadOpts []yaml.Option // plugins applied when parsing included YAML
 	included IncludedFunc  // called for each !include, may be nil
+	apply    FragmentApply // called after an included file is parsed, may be nil
 }
 
 func newIncludeChain(relBase string) *includeChain {
@@ -376,6 +377,11 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 			return err
 		}
 		fragment = fragmentNode(fragment)
+		if chain.apply != nil {
+			if err := chain.apply(fragment, absInclude); err != nil {
+				return err
+			}
+		}
 
 		*n = *fragment
 		if chain.included != nil {
@@ -514,12 +520,24 @@ func ProcessIncludesInFile(node *yaml.Node, filePath, baseDir, chroot, relBase s
 // same options. included, if not nil, is called for each included file. Cycle
 // detection and chroot checks are unchanged.
 func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot, relBase string, included IncludedFunc, loadOpts ...yaml.Option) error {
+	return ProcessIncludesInFileWithApply(node, filePath, baseDir, chroot, relBase, included, nil, loadOpts...)
+}
+
+// FragmentApply is called after an included YAML file is parsed and before the
+// includes inside that file are processed. absPath is the included file.
+type FragmentApply func(n *yaml.Node, absPath string) error
+
+// ProcessIncludesInFileWithApply is ProcessIncludesInFileWithOptions with a hook
+// that can rewrite each included fragment, for example to apply YAML 1.1 rules
+// from that file's own %YAML header.
+func ProcessIncludesInFileWithApply(node *yaml.Node, filePath, baseDir, chroot, relBase string, included IncludedFunc, apply FragmentApply, loadOpts ...yaml.Option) error {
 	if relBase == "" {
 		relBase = chroot
 	}
 	chain := newIncludeChain(relBase)
 	chain.loadOpts = loadOpts
 	chain.included = included
+	chain.apply = apply
 	if filePath != "" {
 		absFile, err := filepath.Abs(filePath)
 		if err != nil {

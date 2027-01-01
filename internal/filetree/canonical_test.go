@@ -22,7 +22,7 @@ func TestMarshalCanonical_WithIncludes(t *testing.T) {
 
 	opts := &Options{
 		EnableIncludes: true,
-		Chroot:       absDir,
+		Chroot:         absDir,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -64,9 +64,9 @@ name: on_call_service`,
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableIncludes:  false,
-		Chroot:        absDir,
-		ConvertBooleans: true,
+		EnableIncludes: false,
+		Chroot:         absDir,
+		YAMLVersion:    yamlVersion11,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -100,9 +100,9 @@ disabled: off`,
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableIncludes:  false,
-		Chroot:        absDir,
-		ConvertBooleans: false,
+		EnableIncludes: false,
+		Chroot:         absDir,
+		YAMLVersion:    yamlVersion12,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -191,8 +191,8 @@ m: 3`,
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModeCanonical,
-		Logger:   logger.Nop(),
+		Mode:   ModeCanonical,
+		Logger: logger.Nop(),
 	}
 
 	result, err := tree.Marshal(opts)
@@ -381,8 +381,8 @@ func TestMarshalCanonical_JSONFiles(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Mode:     ModeCanonical,
-		Logger:   logger.Nop(),
+		Mode:   ModeCanonical,
+		Logger: logger.Nop(),
 	}
 
 	result, err := tree.Marshal(opts)
@@ -422,7 +422,7 @@ func TestMarshalCanonical_ShallowMerge(t *testing.T) {
 	assertNoError(t, err)
 
 	opts := &Options{
-		Chroot:      absDir,
+		Chroot:        absDir,
 		MergeStrategy: MergeShallow,
 		Logger:        logger.Nop(),
 	}
@@ -480,7 +480,7 @@ func TestMarshalCanonical_DeepMerge(t *testing.T) {
 	assertNoError(t, err)
 
 	opts := &Options{
-		Chroot:      absDir,
+		Chroot:        absDir,
 		MergeStrategy: MergeDeep,
 		Logger:        logger.Nop(),
 	}

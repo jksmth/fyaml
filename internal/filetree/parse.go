@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/jksmth/fyaml/v2/internal/include"
@@ -45,15 +45,6 @@ func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	if root == nil {
-		return nil, nil
-	}
-
-	// Convert YAML 1.1 booleans if enabled
-	if opts != nil && opts.ConvertBooleans {
-		normalizeYAML11Booleans(root)
-	}
-
 	return root, nil
 }
 
@@ -83,6 +74,7 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	}
 
 	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
+	versions := documentVersions(buf)
 	var documents []*yaml.Node
 	err = yamldirective.Accept(buf, n.FullPath, opts.log(), func(data []byte) error {
 		documents = documents[:0]
@@ -90,6 +82,7 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		if err != nil {
 			return err
 		}
+		docIndex := 0
 		for {
 			var doc yaml.Node
 			if err := loader.Load(&doc); err != nil {
@@ -98,14 +91,22 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 				}
 				return err
 			}
+			ver := documentVersion(versions, docIndex)
+			docIndex++
 			// Skip documents with no content. A null scalar (an explicit empty
 			// document, for example) still has content and is rejected later as a non-map.
 			if len(doc.Content) == 0 {
 				continue
 			}
+			content := doc.Content[0]
+			warn := opts == nil || !opts.collectingAnchors
+			applyYAMLVersion(content, n.packRelPath(opts), ver, opts, warn)
+			if opts != nil && opts.honorYAML11(ver) {
+				opts.log().Debugf("%s document %d read as YAML 1.1", n.FullPath, docIndex)
+			}
 			// Keep all user documents (supports multi-document files).
 			// mergeDocuments validates that all documents are mappings.
-			documents = append(documents, doc.Content[0])
+			documents = append(documents, content)
 		}
 	})
 	if err != nil {
@@ -155,7 +156,23 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
 		}
 		included := func(node *yaml.Node, file string) error { return recordTags(node, file, opts) }
-		if err := include.ProcessIncludesInFileWithOptions(doc, n.FullPath, baseDir, opts.Chroot, relBase, included, loadOpts...); err != nil {
+		applyIncluded := func(node *yaml.Node, absPath string) error {
+			data, err := os.ReadFile(absPath)
+			if err != nil {
+				return err
+			}
+			rel := absPath
+			if opts != nil {
+				if r, relErr := filepath.Rel(n.packDirectory(opts), absPath); relErr == nil {
+					rel = filepath.ToSlash(r)
+				}
+			}
+			versions := documentVersions(data)
+			warn := opts == nil || !opts.collectingAnchors
+			applyYAMLVersion(node, rel, documentVersion(versions, 0), opts, warn)
+			return nil
+		}
+		if err := include.ProcessIncludesInFileWithApply(doc, n.FullPath, baseDir, opts.Chroot, relBase, included, applyIncluded, loadOpts...); err != nil {
 			return nil, fmt.Errorf("failed to process includes in document %d of %s: %w", i+1, n.FullPath, err)
 		}
 		if len(doc.Content) == 0 {
@@ -188,41 +205,6 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 	}
 
 	return merged, nil
-}
-
-// normalizeYAML11Booleans recursively converts unquoted YAML 1.1 boolean
-// strings to canonical boolean values. Quoted strings are left unchanged.
-// Per YAML 1.1 spec: https://yaml.org/type/bool.html
-func normalizeYAML11Booleans(n *yaml.Node) {
-	normalizeYAML11BooleanNode(n, false)
-}
-
-func normalizeYAML11BooleanNode(n *yaml.Node, isKey bool) {
-	if n == nil {
-		return
-	}
-
-	if n.Kind == yaml.ScalarNode {
-		// Only normalize unquoted scalar nodes that aren't already booleans.
-		if !isKey && n.Style == 0 && n.ShortTag() != "!!bool" {
-			if value, ok := yaml11Bool(n.Value); ok {
-				n.Value = strconv.FormatBool(value)
-				n.Tag = "!!bool"
-			}
-		}
-		return
-	}
-
-	if n.Kind == yaml.MappingNode {
-		for i, child := range n.Content {
-			normalizeYAML11BooleanNode(child, i%2 == 0)
-		}
-		return
-	}
-
-	for _, child := range n.Content {
-		normalizeYAML11BooleanNode(child, false)
-	}
 }
 
 // yaml11Bool reports whether s is a boolean that only YAML 1.1 recognizes, and its value.

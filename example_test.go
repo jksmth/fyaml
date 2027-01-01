@@ -24,12 +24,12 @@ func ExamplePack() {
 func ExamplePack_withOptions() {
 	// Pack with all options specified
 	result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
-		Dir:             "./config",
-		Format:          fyaml.FormatJSON,
-		Mode:            fyaml.ModePreserve,
-		Merge:           fyaml.MergeDeep,
-		ConvertBooleans: true,
-		Indent:          4,
+		Dir:         "./config",
+		Format:      fyaml.FormatJSON,
+		Mode:        fyaml.ModePreserve,
+		Merge:       fyaml.MergeDeep,
+		YAMLVersion: fyaml.YAMLVersion11,
+		Indent:      4,
 	})
 	if err != nil {
 		log.Fatal(err)

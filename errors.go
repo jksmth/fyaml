@@ -30,6 +30,9 @@ var (
 	// ErrInvalidQuote is returned when Quote is not QuoteSingle, QuoteDouble, or QuoteLegacy.
 	ErrInvalidQuote = errors.New("invalid quote")
 
+	// ErrInvalidYAMLVersion is returned when YAMLVersion is not auto, 1.1, or 1.2.
+	ErrInvalidYAMLVersion = errors.New("invalid YAML version")
+
 	// ErrNormalizeValuesPreserve is returned when NormalizeValues is true and Mode is ModePreserve.
 	ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
 

@@ -56,16 +56,18 @@ See [docs/usage.md#yaml-anchors-and-aliases](docs/usage.md#yaml-anchors-and-alia
 
 ---
 
-## Boolean Conversion
+## YAML version
 
 **Status:** Extension
-**Opt-in:** Via `--convert-booleans` flag
+**Default:** `--yaml-version auto`
 
-Convert YAML 1.1-style boolean values (`on`, `off`, `yes`, `no`, `y`, `n`) to YAML 1.2 booleans (`true`, `false`). Quoted values like `"on"` remain as strings.
+`--yaml-version auto` reads YAML 1.1 booleans in a document that declares `%YAML 1.1`, and reads every other document as YAML 1.2. `--yaml-version 1.1` reads every document as YAML 1.1. `--yaml-version 1.2` ignores headers. `--convert-booleans` is a command-line alias: true is `1.1`, false is `1.2`.
 
-**Note:** This extension is not part of the FYAML specification. fyaml outputs YAML 1.2 format where only `true` and `false` are booleans. The flag converts legacy YAML 1.1 boolean values to their YAML 1.2 equivalents.
+Quoted values like `"on"` remain strings. Packed YAML writes a boolean that was read as YAML 1.1 as `true` or `false`, because the output has no `%YAML` header.
 
-See [docs/usage.md#converting-onoff-and-yesno-to-truefalse](docs/usage.md#converting-onoff-and-yesno-to-truefalse) for complete usage documentation.
+**Note:** This is not part of the FYAML specification. fyaml outputs YAML 1.2, where only `true` and `false` are booleans.
+
+See [docs/usage/output-format.md](docs/usage/output-format.md#yaml-version) for complete usage documentation.
 
 ---
 

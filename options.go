@@ -47,6 +47,20 @@ const (
 	QuoteDouble Quote = "double"
 )
 
+// YAMLVersion selects how files are read.
+// The zero value is YAMLVersionAuto.
+type YAMLVersion string
+
+const (
+	// YAMLVersionAuto honors a document's %YAML 1.1 directive and reads every
+	// other document as YAML 1.2 (default).
+	YAMLVersionAuto YAMLVersion = "auto"
+	// YAMLVersion11 reads every document as YAML 1.1.
+	YAMLVersion11 YAMLVersion = "1.1"
+	// YAMLVersion12 reads every document as YAML 1.2 and ignores %YAML headers.
+	YAMLVersion12 YAMLVersion = "1.2"
+)
+
 // Includes controls whether include directives are processed.
 type Includes string
 
@@ -77,8 +91,11 @@ type PackOptions struct {
 	// processed. Defaults to IncludesOn if empty.
 	Includes Includes
 
-	// ConvertBooleans converts unquoted YAML 1.1 booleans (on/off, yes/no) to YAML 1.2 (true/false).
-	ConvertBooleans bool
+	// YAMLVersion selects YAML 1.1 or 1.2 scalar rules. Empty means YAMLVersionAuto.
+	// YAML 1.1 applies the 1.1 boolean type, including mapping keys. Canonical
+	// YAML writes those booleans as true/false so a reader of the packed file,
+	// which has no %YAML header, sees the same value. JSON writes real booleans.
+	YAMLVersion YAMLVersion
 
 	// NormalizeValues rewrites scalars in canonical YAML from their resolved value,
 	// for example 0755 as 493. The default (false) keeps values as written. JSON
@@ -170,6 +187,21 @@ func ParseMergeStrategy(s string) (MergeStrategy, error) {
 		return MergeDeep, nil
 	default:
 		return "", fmt.Errorf("%w: %q (must be 'shallow' or 'deep')", ErrInvalidMergeStrategy, s)
+	}
+}
+
+// ParseYAMLVersion parses a YAML version string.
+// Accepted values: "auto", "1.1", "1.2". An empty string is rejected.
+func ParseYAMLVersion(s string) (YAMLVersion, error) {
+	switch s {
+	case "auto":
+		return YAMLVersionAuto, nil
+	case "1.1":
+		return YAMLVersion11, nil
+	case "1.2":
+		return YAMLVersion12, nil
+	default:
+		return "", fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, s)
 	}
 }
 

@@ -14,14 +14,21 @@ import (
 // Helper to create PackOptions for tests.
 func testOpts(dir string, format Format, enableIncludes, convertBooleans bool, mode Mode, mergeStrategy MergeStrategy) PackOptions {
 	return PackOptions{
-		Dir:             dir,
-		Format:          format,
-		Includes:        includesSetting(enableIncludes),
-		ConvertBooleans: convertBooleans,
-		Indent:          2,
-		Mode:            mode,
-		Merge:           mergeStrategy,
+		Dir:         dir,
+		Format:      format,
+		Includes:    includesSetting(enableIncludes),
+		YAMLVersion: yamlVersionSetting(convertBooleans),
+		Indent:      2,
+		Mode:        mode,
+		Merge:       mergeStrategy,
 	}
+}
+
+func yamlVersionSetting(convert bool) YAMLVersion {
+	if convert {
+		return YAMLVersion11
+	}
+	return ""
 }
 
 func includesSetting(enabled bool) Includes {

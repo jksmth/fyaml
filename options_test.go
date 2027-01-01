@@ -79,3 +79,38 @@ func TestParseQuote(t *testing.T) {
 		})
 	}
 }
+
+func TestParseYAMLVersion(t *testing.T) {
+	tests := []struct {
+		input   string
+		want    YAMLVersion
+		wantErr bool
+	}{
+		{input: "", wantErr: true},
+		{input: "auto", want: YAMLVersionAuto},
+		{input: "1.1", want: YAMLVersion11},
+		{input: "1.2", want: YAMLVersion12},
+		{input: "1.10", wantErr: true},
+		{input: "YAML1.1", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := ParseYAMLVersion(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ParseYAMLVersion(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if err != nil {
+				if !errors.Is(err, ErrInvalidYAMLVersion) {
+					t.Errorf("error should wrap ErrInvalidYAMLVersion, got %v", err)
+				}
+				if !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+					t.Errorf("error should quote the value, got %v", err)
+				}
+				return
+			}
+			if got != tt.want {
+				t.Errorf("ParseYAMLVersion(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}

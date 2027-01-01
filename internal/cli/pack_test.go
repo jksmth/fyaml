@@ -27,14 +27,21 @@ func testOpts(dir, format string, enableIncludes, convertBooleans bool, mode ...
 		m = mode[0]
 	}
 	return fyaml.PackOptions{
-		Dir:             dir,
-		Format:          fyaml.Format(format),
-		Includes:        includesSetting(enableIncludes),
-		ConvertBooleans: convertBooleans,
-		Indent:          2, // Default indent for tests
-		Mode:            fyaml.Mode(m),
-		Merge:           fyaml.MergeShallow, // Default merge strategy
+		Dir:         dir,
+		Format:      fyaml.Format(format),
+		Includes:    includesSetting(enableIncludes),
+		YAMLVersion: yamlVersionSetting(convertBooleans),
+		Indent:      2, // Default indent for tests
+		Mode:        fyaml.Mode(m),
+		Merge:       fyaml.MergeShallow, // Default merge strategy
 	}
+}
+
+func yamlVersionSetting(convert bool) fyaml.YAMLVersion {
+	if convert {
+		return fyaml.YAMLVersion11
+	}
+	return ""
 }
 
 func includesSetting(enabled bool) fyaml.Includes {
@@ -58,13 +65,13 @@ func testOptsWithMerge(dir, format string, enableIncludes, convertBooleans bool,
 // Helper to create PackOptions with custom indent
 func testOptsWithIndent(dir, format string, enableIncludes, convertBooleans bool, indent int) fyaml.PackOptions {
 	return fyaml.PackOptions{
-		Dir:             dir,
-		Format:          fyaml.Format(format),
-		Includes:        includesSetting(enableIncludes),
-		ConvertBooleans: convertBooleans,
-		Indent:          indent,
-		Mode:            fyaml.ModeCanonical,
-		Merge:           fyaml.MergeShallow,
+		Dir:         dir,
+		Format:      fyaml.Format(format),
+		Includes:    includesSetting(enableIncludes),
+		YAMLVersion: yamlVersionSetting(convertBooleans),
+		Indent:      indent,
+		Mode:        fyaml.ModeCanonical,
+		Merge:       fyaml.MergeShallow,
 	}
 }
 
