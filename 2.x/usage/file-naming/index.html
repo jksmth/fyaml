@@ -1162,17 +1162,19 @@
 <li><code>ItemV2.yml</code> → key: <code>ItemV2</code></li>
 </ul>
 <h2 id="file-name-collisions">File Name Collisions</h2>
-<p>If you have files with the same name but different extensions in the same directory (e.g., <code>item1.yml</code>, <code>item1.yaml</code>, <code>item1.json</code>), they all produce the same key. The last one processed will overwrite previous ones. Files are processed in alphabetical order (see <a href="../directory-structure/">Directory Structure Rules</a> above). <strong>Use a consistent extension throughout your project to avoid collisions.</strong></p>
+<p>If you have files with the same name but different extensions in the same directory (e.g., <code>item1.yml</code>, <code>item1.yaml</code>, <code>item1.json</code>), they all produce the same key. The last one processed will overwrite previous ones. Files are processed in alphabetical order (see <a href="../directory-structure/">Directory Structure Rules</a> above). fyaml prints one warning per key that names every file and says that later files win. <code>@</code> files and root-level files with the same name and different extensions get the same warning: they merge into the parent map, and the file name is not a key. <strong>Use a consistent extension throughout your project to avoid collisions.</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>[WARN] d/item.json, d/item.yaml and d/item.yml all set key "item"; they are merged in that order, later files win
+</code></pre></div>
 <h2 id="symlinks">Symlinks</h2>
 <p>Directory symlinks are not followed. The directory they point at is not packed, whether that directory is inside or outside the pack directory.</p>
 <p>A file symlink is filtered by the link's own name, with the same dotfile and extension rules as a regular file. <code>notes.txt</code> and <code>.secret.yml</code> are skipped. <code>alias.yml</code> is packed, and the output key comes from the link's name and its place in the tree. The file name of the target is not the key.</p>
 <p>fyaml follows a chain of symlinks and packs the final target when that resolved path is inside the pack directory. The pack directory is resolved too, so packing through a symlinked parent (for example macOS <code>/tmp</code> → <code>/private/tmp</code>) still treats files inside the directory as inside.</p>
 <p>A target outside the pack directory fails the pack:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>symlink leak.yml points outside the pack directory (/tmp/fyaml-secret.yml); use --follow-external-symlinks to allow
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>symlink leak.yml points outside the pack directory (/tmp/fyaml-secret.yml); use --follow-external-symlinks to allow
 </code></pre></div>
 <p><code>--follow-external-symlinks</code> opts in to packing those outside targets. It applies to tree files only. <code>!include</code>, <code>!include-text</code>, and <code>&lt;&lt;include()&gt;&gt;</code> are unchanged.</p>
 <p>A dangling file symlink fails the pack with an error that names the link:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>symlink gone.yml is broken: target /path/to/missing.yml does not exist
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>symlink gone.yml is broken: target /path/to/missing.yml does not exist
 </code></pre></div>
 <p>That error is the same when <code>--follow-external-symlinks</code> is set. Sockets, FIFOs, and device files are skipped, including when a file symlink's final target is one of them.</p>
 

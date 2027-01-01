@@ -1257,7 +1257,7 @@
 <p><strong>Merging:</strong></p>
 <ul>
 <li>A value that replaces another brings its own tag, or none.</li>
-<li>When two maps are merged, the result has the later map's tag. If the later map has no custom tag, the earlier one stays.</li>
+<li>When two maps are merged, the result has the later map's tag. If the later map has no custom tag, the earlier one stays. If the two maps, or the same key, have different custom tags, fyaml warns and the later tag wins: <code>[WARN] tag !Foo at @one.yml:1:1 is replaced by !Bar at @two.yml:1:1</code>.</li>
 <li>A tag on the top-level map of a file goes to the map that the file fills: <code>!Role</code> at the top of <code>roles/admin.yml</code> tags the value of <code>admin</code>. In an <code>@</code> file or a root-level file, that is the parent map.</li>
 <li>A tag does not make a different key. <code>!x a</code> and <code>a</code> are duplicates in one map, and are merged across files. The merged key follows the same rule as merged maps.</li>
 <li>A YAML merge (<code>&lt;&lt;: *base</code>) copies the entries of <code>base</code> with their tags, but not a custom tag on <code>base</code> itself. Canonical YAML and JSON warn about this for each <code>&lt;&lt;</code>. <code>base</code> keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in <code>&lt;&lt;: !Defaults {a: 1}</code>. Preserve YAML keeps the <code>&lt;&lt;</code> and the tag on its source.</li>
