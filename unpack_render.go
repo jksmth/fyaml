@@ -251,6 +251,9 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 		if blockers := loadableLeftovers(leftovers); len(blockers) > 0 && errors.As(err, new(packedDiffError)) {
 			return nil, fmt.Errorf("%w: leftover files change the packed result: %s", ErrUnpackSelfCheck, strings.Join(blockers, ", "))
 		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, fmt.Errorf("context canceled: %w", ctxErr)
+		}
 		return nil, fmt.Errorf("%w: %w", ErrUnpackSelfCheck, err)
 	}
 	return leftovers, nil

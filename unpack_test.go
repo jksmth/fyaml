@@ -357,3 +357,16 @@ func TestUnpack_SelfCheckFailureHook(t *testing.T) {
 		t.Fatal("self-check failure wrote the destination")
 	}
 }
+
+func TestUnpack_CanceledDuringSelfCheck(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	unpackAfterTempWrite = func(string) { cancel() }
+	t.Cleanup(func() { unpackAfterTempWrite = nil })
+
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
+	_, err := Unpack(ctx, UnpackOptions{File: file, Dir: unpackDest(t)})
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrUnpackSelfCheck) {
+		t.Fatalf("err = %v, want only context.Canceled", err)
+	}
+}
