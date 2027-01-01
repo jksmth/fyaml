@@ -3,6 +3,7 @@ package filetree
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -132,6 +133,13 @@ func TestNewTree(t *testing.T) {
 
 func TestNewTree_NonexistentDirectory(t *testing.T) {
 	_, err := NewTree("/nonexistent/path/that/does/not/exist")
+	if err == nil {
+		t.Fatal("NewTree() expected error for nonexistent directory")
+	}
+	if runtime.GOOS == "windows" {
+		// Windows reports "The system cannot find the path specified."
+		return
+	}
 	assertErrorContains(t, err, "no such file")
 }
 

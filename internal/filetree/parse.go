@@ -39,10 +39,17 @@ func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 	}
 
 	// Preserve mode keeps <<, so each document needs an order before maps merge.
+	// Canonical mode rejects duplicate keys while resolving each document.
+	// Preserve mode keeps the authored tree, so it applies the same text rule here.
 	if opts != nil && !opts.canonical() {
 		if origins := opts.origins(); origins != nil {
 			for _, doc := range documents {
 				origins.stamp(doc, origins.nextOrder())
+			}
+		}
+		for _, doc := range documents {
+			if err := rejectDuplicateKeys(doc, n.FullPath, n.packRelPath(opts)); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -67,6 +74,7 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	buf = normalizeNewlines(buf)
 
 	// With folder or global anchors, the plugin resolves aliases against earlier
 	// anchors in this document, then the scoped registry. Document scope keeps

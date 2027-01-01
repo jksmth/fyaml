@@ -17,6 +17,7 @@
 package include
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -81,8 +82,9 @@ func (c *includeChain) locate(n *yaml.Node, err error) error {
 }
 
 // includeRegex matches <<include(file)>> syntax with optional whitespace.
+// The path may use / or \, so a Windows relative path is recognized.
 // View: https://regexr.com/599mq
-var includeRegex = regexp.MustCompile(`<<[\s]*include\(([-\w\/\.]+)\)[\s]*>>`)
+var includeRegex = regexp.MustCompile(`<<[\s]*include\(([-\w\/\\\.]+)\)[\s]*>>`)
 
 // Fragment is used to parse YAML into a node instead of an interface.
 // This allows us to preserve the YAML node structure for tag processing.
@@ -176,6 +178,10 @@ func readIncludeFile(path, baseDir, chroot string) ([]byte, error) {
 	data, err := root.ReadFile(relPath)
 	if err != nil {
 		return nil, includeErrorf(path, includeReadReason(root, relPath, err))
+	}
+	if bytes.Contains(data, []byte{'\r'}) {
+		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+		data = bytes.ReplaceAll(data, []byte{'\r'}, []byte{'\n'})
 	}
 	return data, nil
 }

@@ -24,6 +24,7 @@ func DecodeDocuments(data []byte, filename, yamlVersion string, log logger.Logge
 
 // decodeYAMLBytes loads every document in data. Pack and unpack share this path.
 func decodeYAMLBytes(data []byte, filename, rel string, opts *Options, loaderOpts []yaml.Option, log logger.Logger, warn, debugYAML11 bool) ([]*yaml.Node, error) {
+	data = normalizeNewlines(data)
 	versions := documentVersions(data)
 	var documents []*yaml.Node
 	err := yamldirective.Accept(data, filename, log, func(buf []byte) error {

@@ -1,6 +1,7 @@
 package filetree
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -78,7 +79,7 @@ func (n *Node) readPackFile(opts *Options) ([]byte, error) {
 		if readErr != nil {
 			return nil, fmt.Errorf("failed to read file %s: %w", n.FullPath, readErr)
 		}
-		return data, nil
+		return normalizeNewlines(data), nil
 	}
 	rel, err := filepath.Rel(n.packDirectory(opts), n.FullPath)
 	if err != nil || !filepath.IsLocal(rel) {
@@ -119,7 +120,7 @@ func (n *Node) readSymlink(opts *Options) ([]byte, error) {
 		if readErr != nil {
 			return nil, fmt.Errorf("failed to read file %s: %w", n.FullPath, readErr)
 		}
-		return data, nil
+		return normalizeNewlines(data), nil
 	}
 
 	// os.Root rejects absolute symlink targets even when they land inside the
@@ -204,5 +205,15 @@ func readWithinPack(packRoot, rel, display string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to read file %s: %w", display, err)
 	}
-	return data, nil
+	return normalizeNewlines(data), nil
+}
+
+// normalizeNewlines turns CR and CRLF into LF so a Windows YAML file parses
+// the same way as the same file with Unix line endings.
+func normalizeNewlines(data []byte) []byte {
+	if !bytes.Contains(data, []byte{'\r'}) {
+		return data
+	}
+	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	return bytes.ReplaceAll(data, []byte{'\r'}, []byte{'\n'})
 }

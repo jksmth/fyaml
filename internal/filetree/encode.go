@@ -75,6 +75,25 @@ func uniqueMappingKeys(n *yaml.Node) error {
 	return nil
 }
 
+// rejectDuplicateKeys reports a mapping key repeated in one document. Keys match
+// by text, the same rule canonical mode uses when it resolves a document, so 1
+// and "1" are the same key and 1 and 0x1 are not.
+func rejectDuplicateKeys(n *yaml.Node, filePath, anchorPath string) error {
+	key, first := duplicateKey(n, func(key *yaml.Node) any {
+		if key == nil {
+			return nil
+		}
+		return [2]any{key.Kind, key.Value}
+	})
+	if key == nil {
+		return nil
+	}
+	return formatYAMLError(&yaml.LoadErrors{Errors: []*yaml.LoadError{{
+		Mark:    yaml.Mark{Line: key.Line, Column: key.Column},
+		Message: fmt.Sprintf("mapping key %#v already defined at line %d", key.Value, first.Line),
+	}}}, filePath, anchorPath)
+}
+
 // DuplicateKey returns the first mapping key in n that pack would reject as a
 // repeat in either mode, and the earlier key it repeats. Preserve mode compares
 // type and value, so 1 and 0x1 are the same key. Canonical mode compares text, so

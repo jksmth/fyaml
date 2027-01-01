@@ -379,24 +379,124 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		opts.log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)
 	}
 
+	// Collection parses with permissiveAnchors, which turns an alias whose
+	// anchor is in another file into null. An anchor whose value contains that
+	// alias is therefore stored with null in place of the alias. Re-read every
+	// file with the real registry now that every anchor is known, and replace
+	// the stored nodes. Repeat so a chain resolves even when a later file is
+	// refreshed before the anchor it aliases.
+	if err := refreshCollectedAnchors(allYamlFiles, registry, opts, parseOpts); err != nil {
+		return nil, err
+	}
+
 	return registry, nil
 }
 
+// refreshCollectedAnchors re-parses collected files with the completed registry
+// and stores a fresh copy of each anchor node. Collection itself keeps
+// permissiveAnchors so a file can still contribute anchors when an alias is
+// unresolved. The stored copy is what a later file receives when it aliases
+// that anchor, so nested aliases must be resolved before packing.
+func refreshCollectedAnchors(files []*Node, registry *anchorRegistry, opts, parseOpts *Options) error {
+	if registry == nil || len(registry.defs) == 0 {
+		return nil
+	}
+	refreshOpts := *parseOpts
+	refreshOpts.collectingAnchors = false
+	refreshOpts.Logger = nil
+	refreshOpts.anchorRegistry = registry
+	refreshOpts.anchorPlugin = nil
+
+	// A chain of N anchors needs at most N refresh passes when files are
+	// walked in reverse dependency order.
+	for pass := 0; pass < len(registry.defs)+1; pass++ {
+		for _, fileNode := range files {
+			documents, err := fileNode.decodeYAMLDocuments(&refreshOpts)
+			if err != nil {
+				if errors.As(err, new(*ReservedTagError)) {
+					return err
+				}
+				continue
+			}
+			if refreshOpts.EnableIncludes {
+				documents, err = fileNode.processIncludesForDocuments(documents, &refreshOpts)
+				if err != nil {
+					if errors.As(err, new(*ReservedTagError)) {
+						return err
+					}
+					continue
+				}
+			}
+			ctx := &collectContext{
+				registry: registry,
+				filePath: fileNode.FullPath,
+				relPath:  fileNode.packRelPath(opts),
+				opts:     opts,
+			}
+			for _, doc := range documents {
+				ctx.doc = opts.anchorDocs[doc]
+				replaceCollectedAnchors(doc, ctx)
+			}
+		}
+	}
+	return nil
+}
+
+// replaceCollectedAnchors stores a new copy of each anchor already in the registry.
+func replaceCollectedAnchors(node *yaml.Node, ctx *collectContext) {
+	if node == nil {
+		return
+	}
+	if node.Anchor != "" {
+		rel := ctx.relPath
+		if rel == "" {
+			rel = ctx.filePath
+		}
+		if origins := ctx.opts.origins(); origins != nil {
+			if file, ok := origins.files[node]; ok && file != "" {
+				rel = file
+			}
+		}
+		for i := range ctx.registry.defs {
+			def := &ctx.registry.defs[i]
+			if def.name == node.Anchor && def.file == rel && def.line == node.Line && def.col == node.Column {
+				def.node = deepCopyNode(node, ctx.opts.origins())
+				break
+			}
+		}
+	}
+	for _, child := range node.Content {
+		replaceCollectedAnchors(child, ctx)
+	}
+}
+
 // deepCopyNode creates a deep copy of a yaml.Node. origins is updated for the copy.
+// Alias pointers are remapped onto the copy so the result is self-contained.
 func deepCopyNode(node *yaml.Node, origins *tagOrigins) *yaml.Node {
+	return copyNode(node, origins, map[*yaml.Node]*yaml.Node{})
+}
+
+func copyNode(node *yaml.Node, origins *tagOrigins, copies map[*yaml.Node]*yaml.Node) *yaml.Node {
 	if node == nil {
 		return nil
 	}
-
-	copy := *node
-	origins.copy(&copy, node)
-
-	if node.Content != nil {
-		copy.Content = make([]*yaml.Node, len(node.Content))
-		for i, child := range node.Content {
-			copy.Content[i] = deepCopyNode(child, origins)
-		}
+	if copied, ok := copies[node]; ok {
+		return copied
 	}
 
-	return &copy
+	copied := *node
+	copies[node] = &copied
+	origins.copy(&copied, node)
+
+	if node.Content != nil {
+		copied.Content = make([]*yaml.Node, len(node.Content))
+		for i, child := range node.Content {
+			copied.Content[i] = copyNode(child, origins, copies)
+		}
+	}
+	if node.Alias != nil {
+		copied.Alias = copyNode(node.Alias, origins, copies)
+	}
+
+	return &copied
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -480,7 +481,10 @@ func TestWriteOutput_File(t *testing.T) {
 	}
 	assertOutputEqual(t, content, result)
 
-	// Verify permissions (should be 0644)
+	// Windows reports 0666 for a writable file; Unix modes are not preserved.
+	if runtime.GOOS == "windows" {
+		return
+	}
 	info, err := os.Stat(outputFile)
 	if err != nil {
 		t.Fatalf("Failed to stat output file: %v", err)

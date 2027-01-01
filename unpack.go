@@ -248,6 +248,8 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to read %s: %w", opts.File, err)
 	}
+	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	data = bytes.ReplaceAll(data, []byte{'\r'}, []byte{'\n'})
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", opts.File))
 	}
