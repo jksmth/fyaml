@@ -62,8 +62,8 @@ const (
 type UnpackSplit struct {
 	// Path is the dotted source path of the split map.
 	Path string
-	// Files are the file or folder names written under that path.
-	// A folder name ends with /.
+	// Files are the files or folders written for this split, relative to Dir,
+	// using forward slashes on every OS. A folder path ends with /.
 	Files []string
 	// Kind is the split kind. Today the only value is UnpackSplitMap.
 	Kind UnpackSplitKind
@@ -123,7 +123,8 @@ type UnpackPackBack struct {
 // contract. Tree and Summary are presentation helpers; their exact wording
 // may change between releases.
 type UnpackResult struct {
-	// Files are the relative paths Unpack wrote, or would write on a dry run.
+	// Files are the paths Unpack wrote, or would write on a dry run.
+	// Each path is relative to Dir and uses forward slashes on every OS.
 	Files []string
 	// Splits are the maps that were split.
 	Splits []UnpackSplit

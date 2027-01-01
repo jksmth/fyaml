@@ -388,7 +388,7 @@ type UnpackPackBack struct {
 }
 ```
 
-`Files` are the relative paths written, or planned on a dry run. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` records the path, a typed `UnpackReason`, and the human message. `Reordered` lists the paths whose keys will pack in file name order. An empty path means the top level. `PackBack.Options` can be passed to `Pack`. `Force` fills `Overwritten` with existing files that were replaced.
+`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` records the path, a typed `UnpackReason`, and the human message. `Reordered` lists the paths whose keys will pack in file name order. An empty path means the top level. `PackBack.Options` can be passed to `Pack`. `Force` fills `Overwritten` with existing files that were replaced.
 
 The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases.
 

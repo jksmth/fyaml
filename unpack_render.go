@@ -73,11 +73,27 @@ func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, dir string)
 	return result
 }
 
+func splitSummaryNames(files []string) []string {
+	out := make([]string, len(files))
+	for i, file := range files {
+		folder := strings.HasSuffix(file, "/")
+		base := strings.TrimSuffix(file, "/")
+		if j := strings.LastIndex(base, "/"); j >= 0 {
+			base = base[j+1:]
+		}
+		if folder {
+			base += "/"
+		}
+		out[i] = base
+	}
+	return out
+}
+
 func formatUnpackSummary(result *UnpackResult) string {
 	dir := result.PackBack.Options.Dir
 	var b strings.Builder
 	for _, s := range result.Splits {
-		fmt.Fprintf(&b, "split %s into %s\n", s.Path, strings.Join(s.Files, ", "))
+		fmt.Fprintf(&b, "split %s into %s\n", s.Path, strings.Join(splitSummaryNames(s.Files), ", "))
 	}
 	for _, k := range result.Kept {
 		fmt.Fprintf(&b, "kept %s: %s\n", k.Path, k.Message)

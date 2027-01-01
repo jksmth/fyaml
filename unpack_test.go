@@ -585,7 +585,7 @@ func TestUnpack_StructuredResult(t *testing.T) {
 	if len(result.Splits) != 1 || result.Splits[0].Path != "jobs" || result.Splits[0].Kind != UnpackSplitMap {
 		t.Fatalf("Splits = %#v", result.Splits)
 	}
-	if strings.Join(result.Splits[0].Files, ",") != "build.yml,lint.yml,test.yml" {
+	if strings.Join(result.Splits[0].Files, ",") != "jobs/build.yml,jobs/lint.yml,jobs/test.yml" {
 		t.Errorf("split files = %v", result.Splits[0].Files)
 	}
 	wantKept := map[string]UnpackReason{
@@ -660,7 +660,22 @@ func TestUnpack_StructuredResult(t *testing.T) {
 
 func TestUnpack_ComposeEnvironmentTree(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "out")
-	unpackTo(t, "testdata/unpack/compose.yml", dest, UnpackOptions{Split: []string{"services.*.environment"}})
+	result := unpackTo(t, "testdata/unpack/compose.yml", dest, UnpackOptions{Split: []string{"services.*.environment"}})
+	wantSplits := map[string]string{
+		"services":                 "services/db/,services/web/",
+		"services.web":             "services/web/environment/",
+		"services.web.environment": "services/web/environment/APP_ENV.yml,services/web/environment/LOG_LEVEL.yml",
+		"services.db":              "services/db/environment/",
+		"services.db.environment":  "services/db/environment/POSTGRES.yml",
+	}
+	if len(result.Splits) != len(wantSplits) {
+		t.Fatalf("Splits = %#v", result.Splits)
+	}
+	for _, s := range result.Splits {
+		if strings.Join(s.Files, ",") != wantSplits[s.Path] {
+			t.Errorf("split %s files = %v, want %s", s.Path, s.Files, wantSplits[s.Path])
+		}
+	}
 	for _, name := range []string{
 		"services/web/environment/APP_ENV.yml",
 		"services/web/environment/LOG_LEVEL.yml",

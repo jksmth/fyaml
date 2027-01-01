@@ -104,7 +104,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	sort.Strings(extracted)
 	if display != "" {
 		childSplits := append([]UnpackSplit{}, st.plan.splits[splitMark:]...)
-		parent := UnpackSplit{Path: display, Files: extracted, Kind: UnpackSplitMap}
+		parent := UnpackSplit{Path: display, Files: splitFilesRel(path, extracted), Kind: UnpackSplitMap}
 		st.plan.splits = append(st.plan.splits[:splitMark], parent)
 		st.plan.splits = append(st.plan.splits, childSplits...)
 	}
@@ -200,6 +200,21 @@ func childPathOf(path []string, display string, key *yaml.Node) ([]string, strin
 		return childPath, keyDisplay(key)
 	}
 	return childPath, display + "." + keyDisplay(key)
+}
+
+func splitFilesRel(path []string, names []string) []string {
+	out := make([]string, len(names))
+	for i, name := range names {
+		folder := strings.HasSuffix(name, "/")
+		base := strings.TrimSuffix(name, "/")
+		parts := append(append([]string{}, path...), base)
+		rel := strings.Join(parts, "/")
+		if folder {
+			rel += "/"
+		}
+		out[i] = rel
+	}
+	return out
 }
 
 func prefixFiles(dir string, files []plannedFile) []plannedFile {
