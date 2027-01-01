@@ -488,13 +488,20 @@ func mkdirTracked(dir, root string, created *[]string) error {
 }
 
 func writeFiles(dir string, files map[string][]byte) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("failed to open %s: %w", dir, err)
+	}
+	defer func() { _ = root.Close() }()
 	for _, rel := range sortedKeys(files) {
-		path := filepath.Join(dir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return fmt.Errorf("failed to create directory for %s: %w", rel, err)
+		name := filepath.FromSlash(rel)
+		if parent := filepath.Dir(name); parent != "." {
+			if err := root.MkdirAll(parent, 0o750); err != nil {
+				return fmt.Errorf("failed to create directory for %s: %w", rel, err)
+			}
 		}
 		// #nosec G306 - 0644 is standard for config files, umask applies
-		if err := os.WriteFile(path, files[rel], 0o644); err != nil {
+		if err := root.WriteFile(name, files[rel], 0o644); err != nil {
 			return fmt.Errorf("failed to write %s: %w", rel, err)
 		}
 	}
@@ -502,7 +509,17 @@ func writeFiles(dir string, files map[string][]byte) error {
 }
 
 func copyTree(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+	srcRoot, err := os.OpenRoot(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = srcRoot.Close() }()
+	dstRoot, err := os.OpenRoot(dst)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = dstRoot.Close() }()
+	return filepath.WalkDir(src, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -510,18 +527,26 @@ func copyTree(src, dst string) error {
 		if err != nil {
 			return err
 		}
-		target := filepath.Join(dst, rel)
-		if info.IsDir() {
-			return os.MkdirAll(target, 0o750)
+		if rel == "." {
+			return nil
 		}
-		body, err := os.ReadFile(path)
+		if entry.IsDir() {
+			return dstRoot.MkdirAll(rel, 0o750)
+		}
+		if !entry.Type().IsRegular() {
+			return nil
+		}
+		body, err := srcRoot.ReadFile(rel)
 		if err != nil {
 			return err
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
-			return err
+		if parent := filepath.Dir(rel); parent != "." {
+			if err := dstRoot.MkdirAll(parent, 0o750); err != nil {
+				return err
+			}
 		}
-		return os.WriteFile(target, body, 0o644)
+		// #nosec G306 - 0644 is standard for config files, umask applies
+		return dstRoot.WriteFile(rel, body, 0o644)
 	})
 }
 
