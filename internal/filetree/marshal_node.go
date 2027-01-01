@@ -73,8 +73,7 @@ func newScalarKey(s string) *yaml.Node {
 
 // mergeMapping merges src mapping node into dst mapping node.
 // Later (src) values overwrite earlier (dst) values - "later wins" semantics.
-// A custom tag on a key or a mapping is overwritten only by another custom tag, except
-// in preserve YAML, which keeps the key and tag of dst.
+// A custom tag on a key or a mapping is overwritten only by another custom tag.
 func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 	if src == nil || dst == nil {
 		return
@@ -83,10 +82,7 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 		return
 	}
 
-	mergeTags := opts.canonical() || opts.JSON
-	if mergeTags {
-		mergeTag(dst, src, opts)
-	}
+	mergeTag(dst, src, opts)
 
 	preserve := opts != nil && !opts.canonical()
 	if preserve {
@@ -121,7 +117,7 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 			continue
 		}
 
-		if mergeTags && customTag(srcKey) != "" {
+		if customTag(srcKey) != "" {
 			dst.Content[dstKeyPos] = srcKey
 		}
 

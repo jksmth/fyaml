@@ -102,7 +102,7 @@ blob: !!binary aGVsbG8=
 
 ## Custom Tags
 
-Custom tags are tags other than the core ones listed at the end of this section. Examples are `!Ref`, `!vault`, `!<tag:example.com,2000:x>`, `!!set` and `!!omap`. fyaml processes only its own `!include` and `!include-text`, and keeps every other custom tag in canonical YAML:
+Custom tags are tags other than the core ones listed at the end of this section. Examples are `!Ref`, `!vault`, `!<tag:example.com,2000:x>`, `!!set` and `!!omap`. fyaml processes only its own `!include` and `!include-text`, and keeps every other custom tag in YAML:
 
 ```yaml
 BucketName: !Ref BucketParam
@@ -123,15 +123,15 @@ Some YAML parsers reject tags they don't know, for example PyYAML's `safe_load`.
 
 A tag is reported once even if aliases or includes repeat its value. A tag on a value that a later file replaces is not reported. A scalar with a custom tag becomes a JSON string, so `!Ref 12` is `"12"`.
 
-**Merging in canonical mode:**
+**Merging:**
 
 - A value that replaces another brings its own tag, or none.
 - When two maps are merged, the result has the later map's tag. If the later map has no custom tag, the earlier one stays.
 - A tag on the top-level map of a file goes to the map that the file fills: `!Role` at the top of `roles/admin.yml` tags the value of `admin`. In an `@` file or a root-level file, that is the parent map.
 - A tag does not make a different key. `!x a` and `a` are duplicates in one map, and are merged across files. The merged key follows the same rule as merged maps.
-- A YAML merge (`<<: *base`) copies the entries of `base` with their tags, but not a custom tag on `base` itself. Canonical YAML and JSON warn about this for each `<<`. `base` keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in `<<: !Defaults {a: 1}`.
+- A YAML merge (`<<: *base`) copies the entries of `base` with their tags, but not a custom tag on `base` itself. Canonical YAML and JSON warn about this for each `<<`. `base` keeps its tag in YAML. The same warning is given for a tag written directly on the merged map, as in `<<: !Defaults {a: 1}`. Preserve YAML keeps the `<<` and the tag on its source.
 
-Preserve mode YAML also keeps custom tags, with two exceptions: it drops a tag on the top-level map of a file, and when maps or keys are merged it keeps only the earlier file's tag.
+Canonical and preserve YAML follow the same tag rules when files, documents, maps and keys are merged.
 
 **Reserved tag:** `!hide` is reserved for a future version of fyaml. Using it anywhere is an error.
 

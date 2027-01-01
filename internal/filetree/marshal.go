@@ -53,8 +53,7 @@ type Options struct {
 	// This does not change !include handling.
 	FollowExternalSymlinks bool
 
-	// JSON says the result will be written with EncodeJSON. It only affects which
-	// dropped tags preserve mode can warn about.
+	// JSON says the result will be written with EncodeJSON.
 	JSON bool
 
 	// NormalizeValues rewrites scalars in canonical YAML from their resolved value
