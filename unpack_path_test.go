@@ -43,6 +43,49 @@ func TestParseSplitPath(t *testing.T) {
 	}
 }
 
+func TestParseSplitPath_QuotedAndListForms(t *testing.T) {
+	tests := []struct {
+		in   string
+		want []splitSeg
+	}{
+		{in: `config["app.yaml"]`, want: []splitSeg{{kind: segField, key: "config"}, {kind: segField, key: "app.yaml"}}},
+		{in: `config['app.yaml']`, want: []splitSeg{{kind: segField, key: "config"}, {kind: segField, key: "app.yaml"}}},
+		{in: `["a.b"]`, want: []splitSeg{{kind: segField, key: "a.b"}}},
+		{in: `["a]b"]`, want: []splitSeg{{kind: segField, key: "a]b"}}},
+		{in: `["a.b[c]"]`, want: []splitSeg{{kind: segField, key: "a.b[c]"}}},
+		{in: `['say "hi"']`, want: []splitSeg{{kind: segField, key: `say "hi"`}}},
+		{in: `["a'b"]`, want: []splitSeg{{kind: segField, key: "a'b"}}},
+		{in: `[]`, want: []splitSeg{{kind: segPositional}}},
+		{in: `[name]`, want: []splitSeg{{kind: segGroupBy, key: "name"}}},
+		{in: `items[]`, want: []splitSeg{{kind: segField, key: "items"}, {kind: segPositional}}},
+		{in: `groups[name]`, want: []splitSeg{{kind: segField, key: "groups"}, {kind: segGroupBy, key: "name"}}},
+		{in: `["a"]["b"]`, want: []splitSeg{{kind: segField, key: "a"}, {kind: segField, key: "b"}}},
+		{in: `a["b.c"].d`, want: []splitSeg{{kind: segField, key: "a"}, {kind: segField, key: "b.c"}, {kind: segField, key: "d"}}},
+		{in: `jobs[`},
+		{in: `jobs["app`},
+		{in: `jobs["app]`},
+		{in: `jobs[name`},
+		{in: `jobs['app']x`},
+		{in: `[`},
+		{in: `jobs[]]`},
+		{in: `config["app.yaml"]x`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			got, err := parseSplitPath(tt.in)
+			if tt.want == nil {
+				if !errors.Is(err, ErrInvalidSplitPath) {
+					t.Fatalf("error = %v, want ErrInvalidSplitPath", err)
+				}
+				return
+			}
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("parseSplitPath = %#v, %v, want %#v", got, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestJoinPath_ParsesAsSplit(t *testing.T) {
 	keys := []string{"jobs", "my key", " pad ", "a/b", "build:linux", "<<", "@x", "app.yaml", "", "*", "**", "x*", "a[0]", "]", `say "hi"`, "it's", "é"}
 	for _, key := range keys {

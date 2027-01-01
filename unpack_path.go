@@ -43,17 +43,17 @@ func parseSplitPath(path string) ([]splitSeg, error) {
 		return nil, fmt.Errorf("%w: empty path", ErrInvalidSplitPath)
 	}
 	var segs []splitSeg
-	i := 0
+	rest := path
 	needSeg := true
-	for i < len(path) {
-		seg, n, nextNeed, err := parseSplitToken(path, i, needSeg)
+	for rest != "" {
+		seg, next, nextNeed, err := parseSplitToken(path, rest, needSeg)
 		if err != nil {
 			return nil, err
 		}
 		if seg != nil {
 			segs = append(segs, *seg)
 		}
-		i = n
+		rest = next
 		needSeg = nextNeed
 	}
 	if needSeg || len(segs) == 0 {
@@ -62,74 +62,73 @@ func parseSplitPath(path string) ([]splitSeg, error) {
 	return segs, nil
 }
 
-func parseSplitToken(path string, i int, needSeg bool) (*splitSeg, int, bool, error) {
-	if path[i] == '.' {
-		if needSeg || i+1 == len(path) {
-			return nil, 0, false, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
+func parseSplitToken(path, rest string, needSeg bool) (*splitSeg, string, bool, error) {
+	if rest[0] == '.' {
+		if needSeg || len(rest) == 1 {
+			return nil, "", false, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
 		}
-		return nil, i + 1, true, nil
+		return nil, rest[1:], true, nil
 	}
-	if path[i] == '[' {
-		seg, n, err := parseBracketSeg(path, i)
+	if rest[0] == '[' {
+		seg, next, err := parseBracketSeg(path, rest)
 		if err != nil {
-			return nil, 0, false, err
+			return nil, "", false, err
 		}
-		return &seg, n, false, nil
+		return &seg, next, false, nil
 	}
 	if !needSeg {
-		return nil, 0, false, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
+		return nil, "", false, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
 	}
-	if path[i] == '*' {
+	if rest[0] == '*' {
 		seg := splitSeg{kind: segWild}
-		return &seg, i + 1, false, nil
+		return &seg, rest[1:], false, nil
 	}
-	start := i
-	for i < len(path) && path[i] != '.' && path[i] != '[' {
-		i++
+	end := strings.IndexAny(rest, ".[")
+	if end < 0 {
+		end = len(rest)
 	}
-	key := path[start:i]
+	key := rest[:end]
 	if key == "" || key == "**" {
-		return nil, 0, false, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
+		return nil, "", false, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
 	}
 	seg := splitSeg{kind: segField, key: key}
-	return &seg, i, false, nil
+	return &seg, rest[end:], false, nil
 }
 
-func parseBracketSeg(path string, i int) (splitSeg, int, error) {
-	rest := path[i+1:]
-	if rest == "" {
-		return splitSeg{}, 0, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
-	}
-	if rest[0] == ']' {
-		return splitSeg{kind: segPositional}, i + 2, nil
-	}
-	if rest[0] == '"' || rest[0] == '\'' {
-		return parseQuotedField(path, i, rest)
-	}
-	close := strings.IndexByte(rest, ']')
-	if close < 0 {
-		return splitSeg{}, 0, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
-	}
-	inner := rest[:close]
+func parseBracketSeg(path, rest string) (splitSeg, string, error) {
+	inner := rest[1:]
 	if inner == "" {
-		return splitSeg{kind: segPositional}, i + 2 + close, nil
+		return splitSeg{}, "", fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
 	}
-	return splitSeg{kind: segGroupBy, key: inner}, i + 2 + close, nil
+	if inner[0] == ']' {
+		return splitSeg{kind: segPositional}, inner[1:], nil
+	}
+	if inner[0] == '"' || inner[0] == '\'' {
+		return parseQuotedField(path, inner)
+	}
+	end := strings.IndexByte(inner, ']')
+	if end < 0 {
+		return splitSeg{}, "", fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
+	}
+	key := inner[:end]
+	if key == "" {
+		return splitSeg{kind: segPositional}, inner[end+1:], nil
+	}
+	return splitSeg{kind: segGroupBy, key: key}, inner[end+1:], nil
 }
 
-func parseQuotedField(path string, i int, rest string) (splitSeg, int, error) {
-	quote := rest[0]
-	end := strings.IndexByte(rest[1:], quote)
+func parseQuotedField(path, quoted string) (splitSeg, string, error) {
+	quote := quoted[0]
+	end := strings.IndexByte(quoted[1:], quote)
 	if end < 0 {
-		return splitSeg{}, 0, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
+		return splitSeg{}, "", fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
 	}
-	key := rest[1 : 1+end]
-	after := rest[1+end+1:]
+	key := quoted[1 : 1+end]
+	after := quoted[1+end+1:]
 	if !strings.HasPrefix(after, "]") {
-		return splitSeg{}, 0, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
+		return splitSeg{}, "", fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
 	}
-	consumed := i + 1 + 1 + end + 1 + 1
-	return splitSeg{kind: segField, key: key}, consumed, nil
+	return splitSeg{kind: segField, key: key}, after[1:], nil
 }
 
 func splitPathMatches(path []string, spec []splitSeg) bool {
