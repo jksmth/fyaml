@@ -52,8 +52,8 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 | Item | Status | Notes |
 | --- | --- | --- |
 | C2 self-check misses changed values | done | Compares canonical packs of both trees. The test helper decodes the source directly. |
-| C1 Windows | in progress | Drop directory fsync. Move unix-only tests to `unpack_fs_unix_test.go`. |
-| H2 duplicate keys | not started | Reject up front using pack's key-equality rule. Drop the `duplicate-key` reason. |
+| C1 Windows | done | Directory fsync removed. Unix-only tests are in `unpack_fs_unix_test.go`. `GOOS=windows go vet ./...` passes. |
+| H2 duplicate keys | in progress | Reject up front using pack's key-equality rule. Drop the `duplicate-key` reason. |
 | M1 failed write removes files it didn't create | not started | Exclusive create, track only what this run made. Replaces the hard-link step. |
 | M2 comments cause refusals | not started | Compare with a dump of the source in pack order, not a re-parse of the output. |
 | A1 reported paths | not started | Use `--split` syntax, for example `config["app.yaml"]`. |

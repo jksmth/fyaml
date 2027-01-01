@@ -5,13 +5,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"syscall"
 
 	"go.yaml.in/yaml/v4"
 
@@ -457,10 +455,8 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 	var createdDirs []string
 	rollback := func() error {
 		var restoreErr error
-		dirs := map[string]bool{".": true}
 		for i := range items {
 			item := &items[i]
-			dirs[filepath.Dir(item.dest)] = true
 			if item.tmp != "" {
 				_ = root.Remove(item.tmp)
 				item.tmp = ""
@@ -481,9 +477,6 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 		}
 		for i := len(createdDirs) - 1; i >= 0; i-- {
 			_ = root.Remove(createdDirs[i])
-		}
-		for dir := range dirs {
-			_ = syncRootDir(root, dir)
 		}
 		return restoreErr
 	}
@@ -544,20 +537,13 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 		})
 	}
 	var overwritten []string
-	dirs := map[string]bool{".": true}
 	for i := range items {
 		if err := placeStagedFile(root, items[i].tmp, items[i].dest, force); err != nil {
 			return fail(fmt.Errorf("failed to write %s: %w", items[i].rel, err))
 		}
 		items[i].tmp = ""
-		dirs[filepath.Dir(items[i].dest)] = true
 		if items[i].overwritten {
 			overwritten = append(overwritten, items[i].rel)
-		}
-	}
-	for dir := range dirs {
-		if err := syncRootDir(root, dir); err != nil {
-			return fail(fmt.Errorf("failed to sync destination: %w", err))
 		}
 	}
 	for i := range items {
@@ -652,25 +638,6 @@ func uniqueRootName(root *os.Root, dir, prefix string) (string, error) {
 		return "", err
 	}
 	return name, nil
-}
-
-func syncRootDir(root *os.Root, dir string) error {
-	if dir == "" {
-		dir = "."
-	}
-	f, err := root.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	if err := f.Sync(); err != nil && !syncUnsupported(err) {
-		return err
-	}
-	return nil
-}
-
-func syncUnsupported(err error) bool {
-	return errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.EPERM) || errors.Is(err, errors.ErrUnsupported)
 }
 
 func mkdirTracked(root *os.Root, dir string, created *[]string) error {
