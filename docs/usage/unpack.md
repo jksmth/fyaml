@@ -101,7 +101,7 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 - a map with no map children to split
 - a map that stayed whole because none of its children could be split (`kept jobs: no child could be split`)
 
-List splitting will be added later. Paths such as `groups[name]`, `rules[labels.severity]`, and `items[]` already parse, and unpack rejects them until that support lands. Lists are never split unless asked. The later form writes `@` files with a numeric order prefix so list order can pack back.
+List splitting will be added later. Paths such as `groups[name]`, `rules[labels.severity]`, and `items[]` already parse, and unpack rejects them until that support lands. Lists are not split. The later form writes `@` files with a numeric order prefix so list order can pack back.
 
 An empty file is an error, and unpack writes nothing:
 

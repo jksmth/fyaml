@@ -19,7 +19,7 @@ func DecodeDocuments(data []byte, filename, yamlVersion string, log logger.Logge
 		log = logger.Nop()
 	}
 	opts := &Options{YAMLVersion: yamlVersion, Logger: log}
-	return decodeYAMLBytes(data, filename, filename, opts, nil, log, true, false)
+	return decodeYAMLBytes(data, filename, filename, opts, nil, log, true, true)
 }
 
 // decodeYAMLBytes loads every document in data. Pack and unpack share this path.

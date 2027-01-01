@@ -414,8 +414,11 @@ func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := log.String()
-	if strings.Count(got, "YAML 1.1") != 1 {
+	if strings.Count(got, "is read as boolean true under YAML 1.1") != 1 {
 		t.Errorf("YAML 1.1 warning should appear once, got:\n%s", got)
+	}
+	if !strings.Contains(got, "document 1 read as YAML 1.1") {
+		t.Errorf("debug should report the YAML 1.1 document:\n%s", got)
 	}
 	if !strings.Contains(got, "v11.yml") {
 		t.Errorf("warning should name the input:\n%s", got)

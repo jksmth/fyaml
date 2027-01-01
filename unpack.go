@@ -34,7 +34,8 @@ type UnpackOptions struct {
 
 	// Split lists dotted paths to split. Empty means each top-level map is
 	// split one level. Each path segment is an exact key or *, which matches
-	// exactly one level. Quote a key that contains dots: config["app.yaml"].
+	// exactly one level. Quote a key that is empty or contains `.`, `[`, `]`,
+	// `*` or a quote: config["app.yaml"].
 	Split []string
 
 	// DryRun plans the tree, runs the same destination checks as a write, and
@@ -214,7 +215,7 @@ func unpackFail(sentinel error, msg string) error {
 //
 // UnpackOptions.File and UnpackOptions.Dir are required. Dir must be a new or
 // empty folder. An empty Split splits each top-level map one level. DryRun
-// skips writing.
+// runs the same destination checks as a write and skips writing.
 func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("context canceled: %w", err)
@@ -352,8 +353,7 @@ func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log L
 		if errors.As(err, &reserved) {
 			return nil, unpackError{sentinel: ErrUnpackUnsupportedInput, cause: err, msg: reserved.Error()}
 		}
-		wrapped := fmt.Errorf("failed to parse %s: %w", filename, err)
-		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: wrapped, msg: wrapped.Error()}
+		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: err, msg: err.Error()}
 	}
 	if len(docs) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))

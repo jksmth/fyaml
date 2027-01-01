@@ -79,6 +79,6 @@ var (
 	ErrSplitPathUnmatched = errors.New("split path matched no key")
 
 	// ErrUnpackSelfCheck is returned when packing the planned tree does not match
-	// the preserve-mode rendering of the input.
+	// packing the input, in preserve or canonical mode.
 	ErrUnpackSelfCheck = errors.New("unpack self-check failed")
 )

@@ -220,20 +220,26 @@ func isYaml(info os.FileInfo) bool {
 	return IsYAMLFileName(info.Name())
 }
 
+var (
+	yamlFileName   = regexp.MustCompile(`.+\.(yml|yaml|json)$`)
+	dotName        = regexp.MustCompile(`^\..+`)
+	parentFileName = regexp.MustCompile(`^@.*\.(yml|yaml|json)$`)
+)
+
 // IsYAMLFileName reports whether pack loads name as a YAML or JSON file.
 // The match is case-sensitive, the same rule pack uses when it walks a folder.
 func IsYAMLFileName(name string) bool {
-	return regexp.MustCompile(`.+\.(yml|yaml|json)$`).MatchString(name)
+	return yamlFileName.MatchString(name)
 }
 
 // IsDotName reports whether pack skips name as a dotfile.
 func IsDotName(name string) bool {
-	return regexp.MustCompile(`^\..+`).MatchString(name)
+	return dotName.MatchString(name)
 }
 
 // IsParentFileName reports whether pack treats name as a parent @ file.
 func IsParentFileName(name string) bool {
-	return regexp.MustCompile(`^@.*\.(yml|yaml|json)$`).MatchString(name)
+	return parentFileName.MatchString(name)
 }
 
 // ParentFileName returns the parent @ file pack reads for extension ext.

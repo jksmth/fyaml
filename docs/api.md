@@ -4,7 +4,7 @@ Complete reference for using fyaml as a Go library.
 
 ## Overview
 
-Use the `fyaml` package to compile directory-structured YAML/JSON files into a single document from Go code. The API mirrors the CLI functionality: pass a directory path and options, get back the packed document as bytes.
+Use the `fyaml` package to compile directory-structured YAML/JSON files into a single document from Go code. The API mirrors the CLI functionality: pass a directory path and options, get back the packed document as bytes. `Unpack` splits a YAML file into a folder tree that `Pack` can render back.
 
 ## Quick Start
 

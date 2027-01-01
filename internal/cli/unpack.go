@@ -24,7 +24,8 @@ FILE is a .yml or .yaml document. DIR is a new or empty destination directory.
 
 With no --split, each top-level map is split one level. --split PATH is
 repeatable. Paths are dotted; each segment is an exact key or *, which
-matches exactly one level. Quote a key that contains dots: config["app.yaml"].
+matches exactly one level. Quote a key that is empty or contains ., [, ],
+* or a quote: config["app.yaml"].
 
 Unpack is best effort and always verified. Scalars, lists, anchored maps,
 unsafe names, and keys with comments stay in the parent @ file. Before
@@ -71,7 +72,7 @@ func runUnpack(cmd *cobra.Command, args []string) error {
 
 func registerUnpackFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArrayVar(&unpackSplit, "split", nil,
-		"Split this dotted path one level; repeatable. A segment is an exact key or *. Quote a key that contains dots: config[\"app.yaml\"]")
+		"Split this dotted path one level; repeatable. A segment is an exact key or *. Quote a key that is empty or contains ., [, ], * or a quote: config[\"app.yaml\"]")
 	cmd.Flags().BoolVar(&unpackDryRun, "dry-run", false,
 		"Print the planned tree and summary without writing")
 	cmd.Flags().StringVar(&unpackYAMLVersion, "yaml-version", "auto",

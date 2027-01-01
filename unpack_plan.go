@@ -34,11 +34,11 @@ type planState struct {
 	specs     [][]splitSeg
 	matched   []bool
 	plan      *unpackPlan
-	forceStay map[string]string
+	aliasStay map[string]string
 	log       Logger
 }
 
-type stayForce struct {
+type stayAlias struct {
 	path    string
 	message string
 }
@@ -47,10 +47,10 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 	if log == nil {
 		log = logger.Nop()
 	}
-	forceStay := map[string]string{}
+	aliasStay := map[string]string{}
 	// Each pass keeps at least one more key in a parent file, so this ends.
 	for {
-		plan, err := planUnpackOnce(root, ext, specs, originals, forceStay, log)
+		plan, err := planUnpackOnce(root, ext, specs, originals, aliasStay, log)
 		if err != nil {
 			return nil, err
 		}
@@ -61,10 +61,10 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 		}
 		added := false
 		for _, c := range conflicts {
-			if _, ok := forceStay[c.path]; ok {
+			if _, ok := aliasStay[c.path]; ok {
 				continue
 			}
-			forceStay[c.path] = c.message
+			aliasStay[c.path] = c.message
 			added = true
 			log.Debugf("keep %s: %s", c.path, c.message)
 		}
@@ -74,12 +74,12 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 	}
 }
 
-func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals []string, forceStay map[string]string, log Logger) (*unpackPlan, error) {
+func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals []string, aliasStay map[string]string, log Logger) (*unpackPlan, error) {
 	st := &planState{
 		ext:       ext,
 		specs:     specs,
 		matched:   make([]bool, len(specs)),
-		forceStay: forceStay,
+		aliasStay: aliasStay,
 		log:       log,
 		plan: &unpackPlan{
 			hasInclude: filetree.HasInclude(root),
@@ -204,7 +204,7 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		st.keep(childDisplay, UnpackReasonNotSelected, "not selected by --split")
 		return nil, "", nil
 	}
-	if msg, ok := st.forceStay[childDisplay]; ok {
+	if msg, ok := st.aliasStay[childDisplay]; ok {
 		return st.stay(stayed, key, val, childDisplay, UnpackReasonAliasOrder, msg), "", nil
 	}
 	if reason, msg := extractBlockReason(key, val); reason != "" {
@@ -259,9 +259,8 @@ func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, ch
 	if reason, msg := folderMapStayReason(val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
-	deeperOne := childSplitOne || st.matchSplit(childPath, false).splitOne
 	keptMark := len(st.plan.kept)
-	childFiles, _, wrote, childStayed, err := st.planMap(val, childPath, childDisplay, false, deeperOne)
+	childFiles, _, wrote, childStayed, err := st.planMap(val, childPath, childDisplay, false, childSplitOne)
 	if err != nil {
 		return nil, "", err
 	}
@@ -479,8 +478,8 @@ func mapValue(m, key *yaml.Node) *yaml.Node {
 
 // aliasConflicts returns the entries that must stay in a parent @ file because
 // pack would otherwise read an alias before the anchor it uses.
-func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []stayForce {
-	var out []stayForce
+func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []stayAlias {
+	var out []stayAlias
 	entries := idx.entries(m, path, prefix)
 	for _, e := range entries {
 		if e.folder {
@@ -512,13 +511,13 @@ func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []stayFor
 // keepForAlias picks which side of a conflict stays in the parent @ file: the
 // entry with the anchor if that file packs before the alias, or else the entry
 // with the alias.
-func (idx planIndex) keepForAlias(owner, user packEntry, name, path string) stayForce {
+func (idx planIndex) keepForAlias(owner, user packEntry, name, path string) stayAlias {
 	ownerPath := entryPath(owner, path, func(n *yaml.Node) bool { return n.Anchor == name })
 	userPath := entryPath(user, path, func(n *yaml.Node) bool { return n.Kind == yaml.AliasNode && aliasName(n) == name })
 	if owner.key != nil && (user.key == nil || filetree.PathLess(filetree.ParentFileName(idx.ext), user.packName)) {
-		return stayForce{path: ownerPath, message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath)}
+		return stayAlias{path: ownerPath, message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath)}
 	}
-	return stayForce{path: userPath, message: fmt.Sprintf("its alias would pack before the anchor in %s", ownerPath)}
+	return stayAlias{path: userPath, message: fmt.Sprintf("its alias would pack before the anchor in %s", ownerPath)}
 }
 
 // entryPath names an entry in a message. For the parent @ file that is the first

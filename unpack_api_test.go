@@ -24,7 +24,7 @@ func TestUnpack_Errors(t *testing.T) {
 		{name: "empty", file: "empty.yml", body: "", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
 		{name: "blank", file: "blank.yml", body: " \n\n", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
 		{name: "only a comment", file: "comment.yml", body: "# todo\n", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
-		{name: "parse", file: "bad.yml", body: "a: [\n", wantErr: ErrUnpackInvalidYAML, substr: "failed to parse"},
+		{name: "parse", file: "bad.yml", body: "a: [\n", wantErr: ErrUnpackInvalidYAML, substr: "YAML/JSON syntax error"},
 		{name: "hide", file: "hide.yml", body: "a: !hide 1\n", wantErr: ErrUnpackUnsupportedInput, substr: "!hide"},
 		{name: "unmatched", file: "a.yml", body: "a: 1\n", split: []string{"jobs"}, wantErr: ErrSplitPathUnmatched, substr: "jobs did not match any key"},
 		{name: "nested unmatched", file: "n.yml", body: "jobs:\n  build:\n    x: 1\n", split: []string{"jobs.missing"}, wantErr: ErrSplitPathUnmatched, substr: "jobs.missing"},
