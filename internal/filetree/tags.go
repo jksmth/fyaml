@@ -32,11 +32,10 @@ func customTag(n *yaml.Node) string {
 	return ""
 }
 
-// tagOrigins holds what a node cannot say itself about where custom tags came from.
+// tagOrigins holds what a node cannot say itself about where it came from.
 type tagOrigins struct {
-	// files has the file each custom-tagged node and each alias was written in. A node has
-	// only a line number, and by the time output is written its file has been merged with
-	// others.
+	// files has the file each node was written in. A node has only a line number,
+	// and by the time output is written its file has been merged with others.
 	files map[*yaml.Node]string
 	// merged has the values of << in a map that have a custom tag or are an alias of a map
 	// with one. Their entries are in the resolved map, but the tag has no place there.
@@ -81,8 +80,8 @@ func (e *ReservedTagError) Error() string {
 	return fmt.Sprintf("%s at %s: this tag is reserved for a future version of fyaml", e.tag, e.at)
 }
 
-// recordTags notes that the custom tags and aliases in n were written in file, a path
-// relative to the pack directory. It fails if one of them is reserved.
+// recordTags notes that the nodes in n were written in file, a path relative to the
+// pack directory. It fails if one of them is a reserved tag.
 func recordTags(n *yaml.Node, file string, opts *Options) error {
 	if n == nil {
 		return nil
@@ -91,7 +90,7 @@ func recordTags(n *yaml.Node, file string, opts *Options) error {
 	if tag == hideTag {
 		return &ReservedTagError{tag: tag, at: nodeAt(file, n)}
 	}
-	if origins := opts.origins(); origins != nil && (tag != "" || n.Kind == yaml.AliasNode) {
+	if origins := opts.origins(); origins != nil {
 		origins.files[n] = file
 	}
 	for _, child := range n.Content {

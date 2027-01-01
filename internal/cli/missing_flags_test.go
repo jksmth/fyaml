@@ -526,3 +526,11 @@ func TestHideTag_ErrorHasNoPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestJSONNonFinite_ErrorHasNoPrefix(t *testing.T) {
+	dir := createTestDir(t, map[string]string{"a/x.yml": "i: .inf\n"}, nil)
+	_, _, err := execRoot(t, []string{dir, "--format", "json"})
+	if want := ".inf at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"; err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %s", err, want)
+	}
+}

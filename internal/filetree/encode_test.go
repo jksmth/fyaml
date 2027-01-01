@@ -195,7 +195,7 @@ func TestEncodeJSON(t *testing.T) {
 
 func TestEncodeJSON_Errors(t *testing.T) {
 	_, err := EncodeJSON(parseContent(t, ".inf"), nil)
-	assertErrorContains(t, err, "unsupported value")
+	assertErrorContains(t, err, ".inf at :1:1 cannot be written as JSON (JSON has no infinity or NaN)")
 	_, err = EncodeJSON(parseContent(t, "a: 1\na: 2\n"), &Options{Mode: ModePreserve})
 	assertErrorContains(t, err, "failed to decode node for JSON")
 }
