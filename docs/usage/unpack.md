@@ -84,7 +84,7 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 - scalars and lists
 - a map that carries an anchor on the node itself
 - a key with a head, line, or foot comment, or a value node with such a comment (`kept jobs.lint: has a comment that a folder can't hold`)
-- comments deeper inside a value survive and do not block a split
+- a map whose comments would not all survive in a file of its own, such as two trailing comments at different indentations (`kept jobs: a folder would lose a comment inside it`). Other comments inside a value do not block a split
 - a key that is unsafe as a file name (`/`, `\`, empty, leading `@` or `.`, `.` or `..`, NUL, a trailing space or dot, a Windows reserved name such as `CON` or `COM1`, or a file name whose key plus extension is longer than 255 bytes)
 - a non-string key
 - keys that collide case-insensitively with a sibling (`case-insensitive collision with a sibling`)
@@ -127,7 +127,12 @@ Pack order at every level is the order pack walks that folder: children sorted b
 
 ## Self-check
 
-Before writing anything, unpack packs the planned tree with the same options as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. Key order is ignored only on maps whose packed order differs from the input. Every other map, including order inside a file, is compared strictly. Sequences stay strict. If either pack loaded no files, or the packed output is empty while the input is not, unpack writes nothing. If they differ, unpack writes nothing and reports the first differing line.
+Before writing anything, unpack packs both the planned tree and the input, in two modes, and compares them:
+
+- **Preserve mode** must match byte for byte, covering comments, styles, and key order. On a map reported as reordered, the expected order is the one pack uses. A trailing comment may come back at another indentation, as described under [What is normalised](#what-is-normalised).
+- **Canonical mode** must match byte for byte. It expands aliases, so it catches an alias that would read a different anchor with the same name.
+
+If either differs, unpack writes nothing and reports the first differing line.
 
 Unpack reads the input the way pack does, including a `%YAML` directive. `--yaml-version` accepts `auto`, `1.1`, and `1.2`, the same values as pack. The default is `auto`.
 
@@ -141,6 +146,7 @@ Byte identity with a handwritten file is not the guarantee. Preserve-mode pack a
 - `#` comment spacing is normalised
 - a leading `---` is dropped
 - indentation follows pack's default indent
+- a trailing comment can move one level deeper, for example a commented-out entry at the end of a map. Dropping the blank line after it can do this, and packing pack's own output does the same
 
 Flow style is kept. The guarantee is: unpack, then pack with `-m preserve`, matches fyaml's preserve-mode rendering of the input, ignoring key order only on the maps unpack split.
 

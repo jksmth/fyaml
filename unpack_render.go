@@ -5,9 +5,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -17,25 +19,6 @@ import (
 	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
-func plannedPath(f plannedFile) string {
-	if f.OrderPrefix <= 0 {
-		return f.Rel
-	}
-	dir, base := splitRel(f.Rel)
-	if strings.HasPrefix(base, "@") {
-		return dir + fmt.Sprintf("@%03d-%s", f.OrderPrefix, strings.TrimPrefix(base, "@"))
-	}
-	return dir + fmt.Sprintf("%03d-%s", f.OrderPrefix, base)
-}
-
-func splitRel(rel string) (string, string) {
-	i := strings.LastIndex(rel, "/")
-	if i < 0 {
-		return "", rel
-	}
-	return rel[:i+1], rel[i+1:]
-}
-
 func renderPlan(plan *unpackPlan) (map[string][]byte, error) {
 	out := make(map[string][]byte, len(plan.files))
 	for _, f := range plan.files {
@@ -43,7 +26,7 @@ func renderPlan(plan *unpackPlan) (map[string][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		out[plannedPath(f)] = body
+		out[f.Rel] = body
 	}
 	return out, nil
 }
@@ -258,42 +241,102 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 		YAMLVersion: version,
 		Logger:      logger.Nop(),
 	}
-	got, err := Pack(ctx, packOpts)
-	if err != nil {
-		return nil, fmt.Errorf("%w: packing the planned tree: %v", ErrUnpackSelfCheck, err)
-	}
-
 	expectedOpts := packOpts
 	expectedOpts.Dir = expectedDir
-	want, err := Pack(ctx, expectedOpts)
-	if err != nil {
-		return nil, fmt.Errorf("%w: preserve-mode rendering of the input: %v", ErrUnpackSelfCheck, err)
+	if err := comparePacked(ctx, packOpts, expectedOpts, plan); err != nil {
+		if blockers := loadableLeftovers(leftovers); len(blockers) > 0 && errors.As(err, new(packedDiffError)) {
+			return nil, fmt.Errorf("%w: leftover files change the packed result: %s", ErrUnpackSelfCheck, strings.Join(blockers, ", "))
+		}
+		return nil, fmt.Errorf("%w: %w", ErrUnpackSelfCheck, err)
 	}
+	return leftovers, nil
+}
 
-	if countLoadable(tmp) == 0 || countLoadable(expectedDir) == 0 {
-		return nil, fmt.Errorf("%w: pack loaded no files", ErrUnpackSelfCheck)
+// comparePacked packs the planned tree and the input in both modes and compares
+// the bytes. Preserve mode covers comments, styles, and order. Canonical mode
+// covers values: it expands aliases, so it shows an alias that now reads a
+// different anchor of the same name.
+func comparePacked(ctx context.Context, planned, input PackOptions, plan *unpackPlan) error {
+	got, want, err := packBoth(ctx, planned, input)
+	if err != nil {
+		return err
 	}
-	if len(bytes.TrimSpace(want)) > 0 && len(bytes.TrimSpace(got)) == 0 {
-		return nil, fmt.Errorf("%w: packed output is empty", ErrUnpackSelfCheck)
-	}
-	if bytes.Equal(got, want) || preserveEqualSplitOrder(got, want, plan.splitPaths, version) {
-		// Canonical mode expands aliases, so it shows an alias that now reads a
-		// different anchor of the same name.
-		packOpts.Mode, expectedOpts.Mode = ModeCanonical, ModeCanonical
-		if got, err = Pack(ctx, packOpts); err != nil {
-			return nil, fmt.Errorf("%w: packing the planned tree in canonical mode: %v", ErrUnpackSelfCheck, err)
+	if !bytes.Equal(got, want) {
+		if plan.rootReordered || len(plan.reordered) > 0 {
+			if want, err = dumpPreserve(plan.packed); err != nil {
+				return err
+			}
 		}
-		if want, err = Pack(ctx, expectedOpts); err != nil {
-			return nil, fmt.Errorf("%w: canonical-mode rendering of the input: %v", ErrUnpackSelfCheck, err)
-		}
-		if bytes.Equal(got, want) {
-			return leftovers, nil
+		if !bytes.Equal(got, want) {
+			if err := compareMovedComments(got, want); err != nil {
+				return err
+			}
 		}
 	}
-	if blockers := loadableLeftovers(leftovers); len(blockers) > 0 {
-		return nil, fmt.Errorf("%w: leftover files change the packed result: %s", ErrUnpackSelfCheck, strings.Join(blockers, ", "))
+	planned.Mode, input.Mode = ModeCanonical, ModeCanonical
+	got, want, err = packBoth(ctx, planned, input)
+	if err != nil {
+		return err
 	}
-	return nil, selfCheckDiff(got, want)
+	if !bytes.Equal(got, want) {
+		return newPackedDiff(got, want)
+	}
+	return nil
+}
+
+// compareMovedComments accepts a trailing comment that came back at another
+// indentation. Pack does that to its own output, because it drops the blank line
+// that tied the comment to an outer key. So pack both sides once more, and check
+// that no line was lost on the way.
+func compareMovedComments(got, want []byte) error {
+	gotAgain, err := redump(got)
+	if err != nil {
+		return err
+	}
+	wantAgain, err := redump(want)
+	if err != nil {
+		return err
+	}
+	if !sameLines(got, want) || !bytes.Equal(gotAgain, wantAgain) {
+		return newPackedDiff(got, want)
+	}
+	return nil
+}
+
+// sameLines reports whether a and b hold the same lines, ignoring their order,
+// indentation, and blank lines.
+func sameLines(a, b []byte) bool {
+	return slices.Equal(sortedLines(a), sortedLines(b))
+}
+
+func sortedLines(data []byte) []string {
+	var out []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			out = append(out, line)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// redump reads rendered YAML and renders it again, as a second pack would.
+func redump(data []byte) ([]byte, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	return dumpPreserve(doc.Content[0])
+}
+
+func packBoth(ctx context.Context, planned, input PackOptions) (got, want []byte, err error) {
+	if got, err = Pack(ctx, planned); err != nil {
+		return nil, nil, fmt.Errorf("packing the planned tree in %s mode: %w", planned.Mode, err)
+	}
+	if want, err = Pack(ctx, input); err != nil {
+		return nil, nil, fmt.Errorf("packing the input in %s mode: %w", input.Mode, err)
+	}
+	return got, want, nil
 }
 
 func stageSelfCheckTree(tmp string, opts UnpackOptions, rendered map[string][]byte) ([]string, error) {
@@ -312,128 +355,30 @@ func stageSelfCheckTree(tmp string, opts UnpackOptions, rendered map[string][]by
 	return leftovers, nil
 }
 
-func selfCheckDiff(got, want []byte) error {
-	gotLines := strings.Split(string(got), "\n")
-	wantLines := strings.Split(string(want), "\n")
-	n := len(gotLines)
-	if len(wantLines) > n {
-		n = len(wantLines)
-	}
-	for i := 0; i < n; i++ {
-		var g, w string
-		if i < len(gotLines) {
-			g = gotLines[i]
-		}
-		if i < len(wantLines) {
-			w = wantLines[i]
-		}
-		if g != w {
-			return fmt.Errorf("%w: first differing line %d:\n  packed: %s\n  expected: %s", ErrUnpackSelfCheck, i+1, g, w)
-		}
-	}
-	return fmt.Errorf("%w", ErrUnpackSelfCheck)
+// packedDiffError is the first line where the planned tree packs differently.
+type packedDiffError struct {
+	line      int
+	got, want string
 }
 
-func preserveEqualSplitOrder(got, want []byte, splitPaths map[string]bool, version YAMLVersion) bool {
-	g, err := loadUnpackDocument(got, "packed", version, nil)
-	if err != nil {
-		return false
-	}
-	w, err := loadUnpackDocument(want, "expected", version, nil)
-	if err != nil {
-		return false
-	}
-	return nodesEqualAt(g, w, "", splitPaths)
+func (e packedDiffError) Error() string {
+	return fmt.Sprintf("first differing line %d:\n  packed: %s\n  expected: %s", e.line, e.got, e.want)
 }
 
-func nodesEqualAt(a, b *yaml.Node, path string, splitPaths map[string]bool) bool {
-	if a == nil || b == nil {
-		return a == b
+func newPackedDiff(got, want []byte) error {
+	g, w := strings.Split(string(got), "\n"), strings.Split(string(want), "\n")
+	i := 0
+	for i < len(g) && i < len(w) && g[i] == w[i] {
+		i++
 	}
-	if a.Kind != b.Kind || a.Tag != b.Tag || a.Value != b.Value || a.Anchor != b.Anchor || a.Style != b.Style {
-		return false
+	diff := packedDiffError{line: i + 1}
+	if i < len(g) {
+		diff.got = g[i]
 	}
-	if a.HeadComment != b.HeadComment || a.LineComment != b.LineComment || a.FootComment != b.FootComment {
-		return false
+	if i < len(w) {
+		diff.want = w[i]
 	}
-	if a.Kind == yaml.AliasNode {
-		return aliasEqual(a, b)
-	}
-	if a.Kind == yaml.MappingNode {
-		if splitPaths == nil || splitPaths[path] {
-			return mapsEqualIgnoreOrder(a, b, path, splitPaths)
-		}
-		return mapsEqualInOrder(a, b, path, splitPaths)
-	}
-	if len(a.Content) != len(b.Content) {
-		return false
-	}
-	for i := range a.Content {
-		if !nodesEqualAt(a.Content[i], b.Content[i], path, splitPaths) {
-			return false
-		}
-	}
-	return true
-}
-
-func mapsEqualInOrder(a, b *yaml.Node, path string, splitPaths map[string]bool) bool {
-	if len(a.Content) != len(b.Content) {
-		return false
-	}
-	for i := 0; i+1 < len(a.Content); i += 2 {
-		if !nodesEqualAt(a.Content[i], b.Content[i], path, splitPaths) {
-			return false
-		}
-		child := childComparePath(path, a.Content[i])
-		if !nodesEqualAt(a.Content[i+1], b.Content[i+1], child, splitPaths) {
-			return false
-		}
-	}
-	return true
-}
-
-func childComparePath(path string, key *yaml.Node) string {
-	name := keyDisplay(key)
-	if path == "" {
-		return name
-	}
-	return path + "." + name
-}
-
-func aliasEqual(a, b *yaml.Node) bool {
-	av, bv := "", ""
-	if a.Alias != nil {
-		av = a.Alias.Anchor
-	}
-	if b.Alias != nil {
-		bv = b.Alias.Anchor
-	}
-	return av == bv && a.Value == b.Value
-}
-
-func mapsEqualIgnoreOrder(a, b *yaml.Node, path string, splitPaths map[string]bool) bool {
-	if len(a.Content) != len(b.Content) {
-		return false
-	}
-	used := make([]bool, len(b.Content)/2)
-	for i := 0; i+1 < len(a.Content); i += 2 {
-		found := false
-		for j := 0; j+1 < len(b.Content); j += 2 {
-			if used[j/2] {
-				continue
-			}
-			child := childComparePath(path, a.Content[i])
-			if nodesEqualAt(a.Content[i], b.Content[j], path, splitPaths) && nodesEqualAt(a.Content[i+1], b.Content[j+1], child, splitPaths) {
-				used[j/2] = true
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	return true
+	return diff
 }
 
 // writeUnpackTree writes the planned files into dir and returns the existing
@@ -748,20 +693,6 @@ func copyTree(src, dst string) error {
 		// #nosec G306 - 0644 is standard for config files, umask applies
 		return dstRoot.WriteFile(rel, body, 0o644)
 	})
-}
-
-func countLoadable(dir string) int {
-	n := 0
-	_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return err
-		}
-		if loadableName(info.Name()) {
-			n++
-		}
-		return nil
-	})
-	return n
 }
 
 func leftoverFiles(dir string, rendered map[string][]byte) []string {

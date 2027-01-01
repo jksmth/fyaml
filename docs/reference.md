@@ -177,7 +177,7 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 - Best effort, always verified. Scalars, lists, anchored maps, unsafe names, and keys with comments stay in the parent `@` file.
 - A comment on a key whose value would become a folder or file stays in the parent and is reported as `kept: has a comment that a folder can't hold`. Comments deeper inside the value survive.
 - Reordering is allowed and reported. At every level, pack order is the order pack walks that folder, sorted by path. `@` sorts after digits and `-`, and before letters. A level is reported only when that order differs from the input.
-- Before writing, unpack packs the planned tree as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. Key order is ignored only on maps whose packed order differs from the input. A mismatch writes nothing. Unpack writes lowercase `.yml` or `.yaml`, matching the input's family.
+- Before writing, unpack packs the planned tree and the input in preserve mode and in canonical mode, and compares both. Key order may differ only on the maps it reports. A mismatch writes nothing. Unpack writes lowercase `.yml` or `.yaml`, matching the input's family.
 - `Kept` lists every key left in a parent `@` file, including nested levels that stayed unselected.
 - An empty root map `{}` writes `@.yml` or `@.yaml`, matching the input, and reports that file name.
 - Concurrent unpack runs on the same destination are unsupported.

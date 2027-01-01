@@ -358,6 +358,48 @@ func TestUnpack_RoundTripUsesReportedReorders(t *testing.T) {
 	}
 }
 
+func TestUnpack_TrailingComments(t *testing.T) {
+	tests := []struct {
+		name, body string
+		split      []string
+		kept       string
+	}{
+		{
+			name: "commented-out entries before a blank line",
+			body: "services:\n  web:\n    image: nginx\n  db:\n    image: pg\n  # old:\n  #   image: x\n\nvolumes:\n  data:\n    driver: local\n  # cache:\n  #   driver: local\n\nnetworks:\n  net:\n    driver: bridge\n",
+			kept: "services.db",
+		},
+		{
+			name: "comment at the end of a job",
+			body: "jobs:\n  test:\n    x: 1\n    # todo\n\n  build:\n    x: 1\n",
+		},
+		{
+			// Both jobs/build.yml and jobs/@.yml would lose the second comment.
+			name:  "two trailing comments in a value",
+			body:  "jobs:\n  test:\n    x: 1\n  build:\n    steps:\n      - run\n      # first\n    # second\nlast: 1\n",
+			split: []string{"jobs"},
+			kept:  "jobs",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file := writeUnpackInput(t, "a.yml", tt.body)
+			dest := unpackDest(t)
+			result := unpackTo(t, file, dest, UnpackOptions{Split: tt.split})
+			assertPackBack(t, file, dest)
+			kept := ""
+			for _, k := range result.Kept {
+				if k.Reason == UnpackReasonComment && kept == "" {
+					kept = k.Path
+				}
+			}
+			if kept != tt.kept {
+				t.Fatalf("first key kept for a comment = %q, want %q\n%s", kept, tt.kept, result.Summary())
+			}
+		})
+	}
+}
+
 func TestUnpack_RefusesReboundAlias(t *testing.T) {
 	// Pack reads jobs/alpha.yml before jobs/build.yml, so the alias in build would
 	// read the second &env. Preserve output alone looks the same.
@@ -535,12 +577,5 @@ func TestUnpack_FolderKeyClashCannotTrigger(t *testing.T) {
 	unpackTo(t, file, dest, UnpackOptions{})
 	if _, err := Pack(context.Background(), PackOptions{Dir: dest, Mode: ModePreserve}); err != nil {
 		t.Fatalf("unpack output should pack: %v", err)
-	}
-}
-
-func TestPlannedPath_OrderPrefix(t *testing.T) {
-	got := plannedPath(plannedFile{Rel: "alerts/@api.yml", OrderPrefix: 10})
-	if got != "alerts/@010-api.yml" {
-		t.Errorf("plannedPath = %q", got)
 	}
 }

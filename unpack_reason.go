@@ -208,6 +208,13 @@ func keyDisplay(key *yaml.Node) string {
 	return key.Value
 }
 
+func joinPath(path string, key *yaml.Node) string {
+	if path == "" {
+		return keyDisplay(key)
+	}
+	return path + "." + keyDisplay(key)
+}
+
 func appendMap(m, key, val *yaml.Node) {
 	m.Content = append(m.Content, key, val)
 }
@@ -221,6 +228,23 @@ func copyMapMeta(dst, src *yaml.Node) {
 	if dst.Tag == "" {
 		dst.Tag = "!!map"
 	}
+}
+
+// losesComment reports whether pack would drop a comment from m once m is a file
+// of its own. The YAML parser drops one of two trailing comments when they share
+// an indentation, which they do in a file but not under the parent key.
+func losesComment(m *yaml.Node) (bool, error) {
+	body, err := dumpPreserve(m)
+	if err != nil {
+		return false, err
+	}
+	packed, err := redump(body)
+	if err != nil {
+		// The file uses an anchor from another file, so it can't be read alone.
+		// The self-check still catches a lost comment.
+		return false, nil
+	}
+	return !sameLines(body, packed), nil
 }
 
 func nodeHasComment(n *yaml.Node) bool {
