@@ -354,7 +354,7 @@ type UnpackOptions struct {
 }
 ```
 
-Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` and `Force` are off by default. List splitting will be added later. A future order-prefix mode will default to on; it is not an option yet.
+Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` and `Force` are off by default. List splitting will be added later.
 
 ### `UnpackResult`
 

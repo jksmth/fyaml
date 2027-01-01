@@ -23,8 +23,7 @@ var unpackAfterTempWrite func(tempDir string)
 //
 // List splitting will be added later. Paths such as groups[name],
 // rules[labels.severity] and items[] already parse, and Unpack rejects them
-// until that support lands. A future OrderPrefix mode will default to on;
-// it is not an option yet.
+// until that support lands.
 type UnpackOptions struct {
 	// File is the YAML file to unpack (required).
 	File string
@@ -305,9 +304,6 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 	}
 	result := buildUnpackResult(plan, rendered, opts)
 	result.LeftInPlace = leftovers
-	if result.LeftInPlace == nil {
-		result.LeftInPlace = []string{}
-	}
 	if opts.DryRun {
 		log.Debugf("dry-run: planned %d files", len(result.Files))
 		return result, nil
@@ -317,9 +313,6 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 		return nil, err
 	}
 	result.Overwritten = overwritten
-	if result.Overwritten == nil {
-		result.Overwritten = []string{}
-	}
 	return result, nil
 }
 

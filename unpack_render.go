@@ -39,58 +39,38 @@ func dumpPreserve(n *yaml.Node) ([]byte, error) {
 	return filetree.EncodeYAML(n, opts)
 }
 
-func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, opts UnpackOptions) *UnpackResult {
-	flags := []string{"-m", "preserve"}
+// packBackOptions are the options that pack the planned tree back.
+func packBackOptions(plan *unpackPlan, opts UnpackOptions) PackOptions {
 	includes := IncludesOn
 	if plan.hasInclude {
-		flags = append(flags, "--includes=false")
 		includes = IncludesOff
 	}
-	version := opts.YAMLVersion
-	if version == "" {
-		version = YAMLVersionAuto
+	return PackOptions{Dir: opts.Dir, Mode: ModePreserve, Includes: includes, YAMLVersion: opts.YAMLVersion}
+}
+
+func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, opts UnpackOptions) *UnpackResult {
+	flags := []string{"-m", "preserve"}
+	packBack := packBackOptions(plan, opts)
+	if packBack.Includes == IncludesOff {
+		flags = append(flags, "--includes=false")
 	}
-	if version != YAMLVersionAuto {
-		flags = append(flags, "--yaml-version", string(version))
+	if opts.YAMLVersion != YAMLVersionAuto {
+		flags = append(flags, "--yaml-version", string(opts.YAMLVersion))
 	}
 	result := &UnpackResult{
-		Files:       nonNilStrings(sortedKeys(rendered)),
-		Splits:      nonNilSplits(plan.splits),
-		Kept:        nonNilKept(plan.kept),
-		Reordered:   nonNilStrings(plan.reordered),
+		Files:       sortedKeys(rendered),
+		Splits:      plan.splits,
+		Kept:        plan.kept,
+		Reordered:   plan.reordered,
 		Overwritten: []string{},
 		LeftInPlace: []string{},
 		emptyRoot:   plan.emptyRoot,
 		PackBack: UnpackPackBack{
-			Options: PackOptions{Dir: opts.Dir, Mode: ModePreserve, Includes: includes, YAMLVersion: version},
-			Flags:   nonNilStrings(flags),
+			Options: packBack,
+			Flags:   flags,
 		},
 	}
 	return result
-}
-
-func nonNilStrings(in []string) []string {
-	if in == nil {
-		return []string{}
-	}
-	return in
-}
-
-func nonNilSplits(in []UnpackSplit) []UnpackSplit {
-	if in == nil {
-		return []UnpackSplit{}
-	}
-	for i := range in {
-		in[i].Files = nonNilStrings(in[i].Files)
-	}
-	return in
-}
-
-func nonNilKept(in []UnpackKept) []UnpackKept {
-	if in == nil {
-		return []UnpackKept{}
-	}
-	return in
 }
 
 func splitSummaryNames(files []string) []string {
@@ -225,15 +205,6 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 		unpackAfterTempWrite(tmp)
 	}
 
-	includes := IncludesOn
-	if plan.hasInclude {
-		includes = IncludesOff
-	}
-	version := opts.YAMLVersion
-	if version == "" {
-		version = YAMLVersionAuto
-	}
-
 	expectedDir, err := os.MkdirTemp("", "fyaml-unpack-expected-*")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create temp directory: %w", err)
@@ -244,13 +215,9 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 		return nil, err
 	}
 
-	packOpts := PackOptions{
-		Dir:         tmp,
-		Mode:        ModePreserve,
-		Includes:    includes,
-		YAMLVersion: version,
-		Logger:      logger.Nop(),
-	}
+	packOpts := packBackOptions(plan, opts)
+	packOpts.Dir = tmp
+	packOpts.Logger = logger.Nop()
 	expectedOpts := packOpts
 	expectedOpts.Dir = expectedDir
 	if err := comparePacked(ctx, packOpts, expectedOpts, plan); err != nil {
@@ -353,7 +320,7 @@ func packBoth(ctx context.Context, planned, input PackOptions) (got, want []byte
 }
 
 func stageSelfCheckTree(tmp string, opts UnpackOptions, rendered map[string][]byte) ([]string, error) {
-	var leftovers []string
+	leftovers := []string{}
 	if opts.Force {
 		if info, err := os.Stat(opts.Dir); err == nil && info.IsDir() {
 			if err := copyTree(opts.Dir, tmp); err != nil {
