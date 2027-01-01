@@ -245,7 +245,7 @@ func TestDefaultIncludesStayInChroot(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected default includes to stay confined to the pack directory")
 	}
-	if !strings.Contains(err.Error(), "escapes chroot boundary") {
+	if !strings.Contains(err.Error(), "outside the chroot") {
 		t.Fatalf("error = %v, want chroot confinement", err)
 	}
 }

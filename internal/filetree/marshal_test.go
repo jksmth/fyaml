@@ -206,7 +206,7 @@ func TestMarshal_WithIncludes_ErrorCases(t *testing.T) {
 			}
 
 			_, err2 := testNode.marshalLeafNode(opts)
-			assertErrorContains(t, err2, "could not open")
+			assertErrorContains(t, err2, "file not found")
 		})
 	}
 }

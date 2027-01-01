@@ -126,7 +126,7 @@ func TestPack_FollowExternalSymlinksDoesNotAffectIncludes(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected !include of an outside symlink to fail")
 	}
-	if !strings.Contains(err.Error(), "could not open leak.yml for inclusion") {
+	if !strings.Contains(err.Error(), `cannot include "leak.yml"`) {
 		t.Errorf("include error = %v", err)
 	}
 }

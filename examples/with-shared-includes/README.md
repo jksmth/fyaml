@@ -123,7 +123,7 @@ fyaml config1
 This will fail with an error like:
 
 ```
-include path ../shared-includes/common.yaml escapes chroot boundary
+cannot include "../shared-includes/common.yaml" at app.yml:1:4: path is outside the chroot <chroot>
 ```
 
 Because includes must be within the pack directory by default.

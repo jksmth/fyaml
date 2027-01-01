@@ -19,6 +19,7 @@ package include
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,6 +28,57 @@ import (
 	"github.com/jksmth/fyaml/v2/internal/yamldirective"
 	"go.yaml.in/yaml/v4"
 )
+
+// Error is an include that could not be completed. Path is the include path
+// as written. Loc is the tree-relative file:line:col of the include when known.
+type Error struct {
+	Path   string
+	Loc    string
+	Reason string
+}
+
+func (e *Error) Error() string {
+	if e.Loc != "" {
+		return fmt.Sprintf("cannot include %q at %s: %s", e.Path, e.Loc, e.Reason)
+	}
+	return fmt.Sprintf("cannot include %q: %s", e.Path, e.Reason)
+}
+
+func includeErrorf(path, reason string) error {
+	return &Error{Path: path, Reason: reason}
+}
+
+func nodeLoc(file string, n *yaml.Node) string {
+	if file == "" {
+		return ""
+	}
+	if n != nil && n.Line > 0 {
+		return fmt.Sprintf("%s:%d:%d", file, n.Line, n.Column)
+	}
+	return file
+}
+
+func (c *includeChain) currentRel() string {
+	if c == nil || len(c.stack) == 0 {
+		return ""
+	}
+	return c.rel(c.stack[len(c.stack)-1])
+}
+
+// locate adds the include site to err when err is an *Error without a location.
+func (c *includeChain) locate(n *yaml.Node, err error) error {
+	var e *Error
+	if err == nil || !errors.As(err, &e) || e.Loc != "" {
+		return err
+	}
+	loc := nodeLoc(c.currentRel(), n)
+	if loc == "" {
+		return err
+	}
+	cp := *e
+	cp.Loc = loc
+	return &cp
+}
 
 // includeRegex matches <<include(file)>> syntax with optional whitespace.
 // View: https://regexr.com/599mq
@@ -80,7 +132,7 @@ func resolvePath(path string, baseDir string, chroot string) (absChroot string, 
 	// ".." escapes only as a whole path element. A name that merely starts with
 	// those characters ("..hidden.yml", "...yml") is still inside the chroot.
 	if relPathEscapesChroot(relPath) {
-		return "", "", fmt.Errorf("include path %s escapes chroot boundary %s", path, chroot)
+		return "", "", includeErrorf(path, fmt.Sprintf("path is outside the chroot %s", absChroot))
 	}
 
 	return absChroot, relPath, nil
@@ -98,15 +150,24 @@ func relPathEscapesChroot(relPath string) bool {
 // A path with a leading / is resolved from the chroot root. Any other path
 // is resolved relative to baseDir. The result must stay within chroot.
 func LoadFileText(path string, baseDir string, chroot string) (string, error) {
-	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
+	data, err := readIncludeFile(path, baseDir, chroot)
 	if err != nil {
 		return "", err
+	}
+	return string(data), nil
+}
+
+// readIncludeFile resolves path and reads it from inside chroot.
+func readIncludeFile(path, baseDir, chroot string) ([]byte, error) {
+	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
+	if err != nil {
+		return nil, err
 	}
 
 	// Use os.Root to read file - automatically prevents directory traversal
 	root, err := os.OpenRoot(absChroot)
 	if err != nil {
-		return "", fmt.Errorf("could not open chroot %s: %w", chroot, err)
+		return nil, fmt.Errorf("could not open chroot %s: %w", chroot, err)
 	}
 	defer func() {
 		_ = root.Close() // Ignore error in defer - resource cleanup
@@ -114,10 +175,28 @@ func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 
 	data, err := root.ReadFile(relPath)
 	if err != nil {
-		return "", fmt.Errorf("could not open %s for inclusion", path)
+		return nil, includeErrorf(path, includeReadReason(root, relPath, err))
 	}
+	return data, nil
+}
 
-	return string(data), nil
+// includeReadReason turns a chroot read failure into a short reason.
+// The raw openat text is left out.
+func includeReadReason(root *os.Root, relPath string, err error) string {
+	if errors.Is(err, fs.ErrNotExist) {
+		return "file not found"
+	}
+	if info, statErr := root.Stat(relPath); statErr == nil && info.IsDir() {
+		return "is a directory"
+	}
+	if errors.Is(err, fs.ErrPermission) {
+		return "permission denied"
+	}
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) && pathErr.Err != nil {
+		return pathErr.Err.Error()
+	}
+	return "could not read file"
 }
 
 // LoadFileFragment reads in and parses a given file returning a YAML node.
@@ -134,23 +213,9 @@ func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, e
 // is resolved relative to baseDir. The result must stay within chroot.
 // The returned bytes are the file contents that were parsed.
 func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yaml.Option) (*yaml.Node, []byte, error) {
-	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
+	data, err := readIncludeFile(path, baseDir, chroot)
 	if err != nil {
 		return nil, nil, err
-	}
-
-	// Use os.Root to read file - automatically prevents directory traversal
-	root, err := os.OpenRoot(absChroot)
-	if err != nil {
-		return nil, nil, fmt.Errorf("could not open chroot %s: %w", chroot, err)
-	}
-	defer func() {
-		_ = root.Close() // Ignore error in defer - resource cleanup
-	}()
-
-	data, err := root.ReadFile(relPath)
-	if err != nil {
-		return nil, nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
 	}
 
 	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
@@ -182,12 +247,12 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 	})
 	if err != nil {
 		if msg, ok := includeAmbiguousAnchor(err, path); ok {
-			return nil, nil, errors.New(msg)
+			return nil, nil, includeErrorf(path, msg)
 		}
 		if msg, ok := includeUnknownAnchor(err, path); ok {
-			return nil, nil, errors.New(msg)
+			return nil, nil, includeErrorf(path, msg)
 		}
-		return nil, nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
+		return nil, nil, includeErrorf(path, fmt.Sprintf("failed to parse YAML/JSON in %s: %s", path, err))
 	}
 	return fragmentNode(node), data, nil
 }
@@ -379,19 +444,21 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 
 		absInclude, err := absoluteIncludePath(includePath, baseDir, chroot)
 		if err != nil {
-			return err
+			return chain.locate(n, err)
 		}
 		// A path already on the chain is a loop. Reject it before loading so a
 		// file that includes itself fails on the first hop.
 		if err := chain.enter(absInclude); err != nil {
 			return err
 		}
-		defer chain.leave()
 
 		fragment, data, err := loadFileFragment(includePath, baseDir, chroot, chain.loadOpts)
 		if err != nil {
-			return err
+			// Leave the target so the error location is the file that wrote the include.
+			chain.leave()
+			return chain.locate(n, err)
 		}
+		defer chain.leave()
 		fragment = fragmentNode(fragment)
 		if chain.apply != nil {
 			if err := chain.apply(fragment, absInclude, data); err != nil {
@@ -423,6 +490,10 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 // ProcessIncludeTextTag recursively searches for the !include-text tag from the given node
 // and replaces the tag node with the raw text content of the included file.
 func ProcessIncludeTextTag(n *yaml.Node, baseDir string, chroot string) error {
+	return processIncludeTextTag(n, baseDir, chroot, newIncludeChain(chroot))
+}
+
+func processIncludeTextTag(n *yaml.Node, baseDir string, chroot string, chain *includeChain) error {
 	return HandleCustomTag(n, "!include-text", func(n *yaml.Node, baseDir string, chroot string) error {
 		if n.Kind != yaml.ScalarNode {
 			return fmt.Errorf("!include-text tag must be used on a scalar value, got %v", n.Kind)
@@ -430,7 +501,7 @@ func ProcessIncludeTextTag(n *yaml.Node, baseDir string, chroot string) error {
 
 		text, err := LoadFileText(n.Value, baseDir, chroot)
 		if err != nil {
-			return err
+			return chain.locate(n, err)
 		}
 
 		// Replace node with text content
@@ -506,6 +577,10 @@ func MaybeIncludeFile(s string, baseDir string, chroot string) (string, error) {
 //
 // Based on CircleCI CLI: https://github.com/CircleCI-Public/circleci-cli
 func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
+	return inlineIncludes(node, baseDir, chroot, newIncludeChain(chroot))
+}
+
+func inlineIncludes(node *yaml.Node, baseDir, chroot string, chain *includeChain) error {
 	if node == nil {
 		return nil
 	}
@@ -515,12 +590,12 @@ func InlineIncludes(node *yaml.Node, baseDir string, chroot string) error {
 	if node.Kind == yaml.ScalarNode && node.Value != "" {
 		v, err := MaybeIncludeFile(node.Value, baseDir, chroot)
 		if err != nil {
-			return err
+			return chain.locate(node, err)
 		}
 		node.Value = v
 	} else {
 		for _, child := range node.Content {
-			err := InlineIncludes(child, baseDir, chroot)
+			err := inlineIncludes(child, baseDir, chroot, chain)
 			if err != nil {
 				return err
 			}
@@ -600,12 +675,12 @@ func processIncludes(node *yaml.Node, baseDir, chroot string, chain *includeChai
 	}
 
 	// 2. Process !include-text tags (text content)
-	if err := ProcessIncludeTextTag(node, baseDir, chroot); err != nil {
+	if err := processIncludeTextTag(node, baseDir, chroot, chain); err != nil {
 		return err
 	}
 
 	// 3. Process <<include()>> directives (backward compat)
-	if err := InlineIncludes(node, baseDir, chroot); err != nil {
+	if err := inlineIncludes(node, baseDir, chroot, chain); err != nil {
 		return err
 	}
 

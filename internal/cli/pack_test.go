@@ -731,7 +731,7 @@ func TestPack_EnableIncludes_ErrorFileNotFound(t *testing.T) {
 	}, nil)
 
 	_, err := fyaml.Pack(context.Background(), testOpts(tmpDir, "yaml", true, false))
-	assertErrorContains(t, err, "could not open")
+	assertErrorContains(t, err, "file not found")
 }
 
 func TestPack_EnableIncludes_RelativePathWithParent(t *testing.T) {
@@ -1872,8 +1872,8 @@ func TestPack_Chroot_IncludeFromOutsideChrootFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for include outside chroot")
 	}
-	if !strings.Contains(err.Error(), "escapes chroot boundary") {
-		t.Errorf("Expected 'escapes chroot boundary' error, got: %v", err)
+	if !strings.Contains(err.Error(), "outside the chroot") {
+		t.Errorf("Expected 'outside the chroot' error, got: %v", err)
 	}
 }
 

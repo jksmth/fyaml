@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jksmth/fyaml/v2/internal/include"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -280,6 +281,7 @@ func (r *anchorRegistry) resolve(name, aliasFile string, aliasDoc int) (anchorDe
 // Files that fail to parse are retried after more anchors are collected, so a
 // cross-file alias can resolve once its definition has been seen.
 // A reserved tag fails at once: a missing anchor would otherwise hide the reason.
+// Include failures are left for the later pack pass, which reports the path and location.
 func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) {
 	registry := &anchorRegistry{
 		scope: opts.anchorScope(),
@@ -365,6 +367,13 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		// An unknown or ambiguous alias is reported later as a located anchor error.
 		// Do not warn that the YAML may be invalid when the only problem is scope.
 		if isAnchorLookupError(collectErr[fileNode.FullPath]) {
+			continue
+		}
+		// An include failure is reported later with the include path and location.
+		// Collection retries the same include and would otherwise warn that the
+		// YAML may have unresolved aliases or be invalid.
+		var includeErr *include.Error
+		if errors.As(collectErr[fileNode.FullPath], &includeErr) {
 			continue
 		}
 		opts.log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)

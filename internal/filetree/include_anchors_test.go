@@ -259,7 +259,7 @@ func TestIncludeFragment_ChrootCycleAndDottedName(t *testing.T) {
 		})
 		opts := includeAnchorOpts(t, root, pack, true, ModeCanonical)
 		_, err := packMap(t, pack, opts)
-		assertErrorContains(t, err, "escapes chroot boundary")
+		assertErrorContains(t, err, "outside the chroot")
 	})
 
 	t.Run("cycle names the chain", func(t *testing.T) {

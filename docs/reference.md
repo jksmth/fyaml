@@ -509,8 +509,8 @@ run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 **Error Cases:**
 
 - `!include` on non-scalar — "must be used on a scalar value"
-- Missing file — "could not open path/to/file for inclusion"
-- Path escapes chroot boundary — "include path escapes chroot boundary"
+- Missing file — `cannot include "path/to/file" at file.yml:1:4: file not found`
+- Path escapes chroot boundary — `cannot include "../outside.yml" at file.yml:1:4: path is outside the chroot <chroot>`
 - Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"
 - Cyclic `!include` — include cycles are detected and reported as an error
 

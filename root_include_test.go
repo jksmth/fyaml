@@ -97,7 +97,7 @@ func TestPack_ChrootRootIncludeEscape(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected chroot escape error")
 			}
-			if !strings.Contains(err.Error(), "include path /../outside.yml escapes chroot boundary") {
+			if !strings.Contains(err.Error(), `cannot include "/../outside.yml"`) || !strings.Contains(err.Error(), "path is outside the chroot") {
 				t.Fatalf("error = %v, want chroot escape", err)
 			}
 		})
