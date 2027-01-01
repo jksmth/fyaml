@@ -1,11 +1,9 @@
 package fyaml
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"path/filepath"
 	"strings"
 
@@ -275,26 +273,14 @@ func marshalToFormat(node *yaml.Node, format Format, styleOpts *filetree.Options
 // validateYAML attempts to decode the YAML to check if it's valid.
 // Returns an error if the YAML is invalid, nil if valid.
 // If validation fails and the logger is verbose, logs the invalid YAML to stderr.
+// Keys are unique by type and value, so 1 and "1" may both appear.
 func validateYAML(yamlBytes []byte, log Logger) error {
-	if len(yamlBytes) == 0 {
-		return nil // Empty YAML is valid
-	}
-	loader, err := yaml.NewLoader(bytes.NewReader(yamlBytes))
-	if err != nil {
-		return err
-	}
-	var v interface{}
-	for {
-		if err := loader.Load(&v); err != nil {
-			if err == io.EOF {
-				break
-			}
-			// Log invalid YAML to stderr if verbose logging is enabled
-			if log != nil {
-				log.Debugf("Invalid YAML content:\n%s", string(yamlBytes))
-			}
-			return err
+	if err := filetree.CheckPackedYAML(yamlBytes); err != nil {
+		// Log invalid YAML to stderr if verbose logging is enabled
+		if log != nil {
+			log.Debugf("Invalid YAML content:\n%s", string(yamlBytes))
 		}
+		return err
 	}
 	return nil
 }

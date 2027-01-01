@@ -4,12 +4,85 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"sort"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
+
+// CheckPackedYAML reports whether data is valid YAML whose mapping keys are
+// unique by type and value. 1 and "1" may both appear, matching canonical
+// output when those keys come from different files. Aliases must follow their
+// anchors, which the loader already requires.
+func CheckPackedYAML(data []byte) error {
+	if len(data) == 0 {
+		return nil
+	}
+	loader, err := yaml.NewLoader(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	for {
+		var doc yaml.Node
+		if err := loader.Load(&doc); err != nil {
+			if err == io.EOF {
+				break
+			}
+			return err
+		}
+		if err := uniqueMappingKeys(&doc); err != nil {
+			return err
+		}
+	}
+	return constructPackedYAML(data)
+}
+
+// constructPackedYAML reloads data into plain values so construct errors such as
+// invalid !!binary still fail. Duplicate-key errors are ignored here because
+// uniqueMappingKeys already compared keys by type and value.
+func constructPackedYAML(data []byte) error {
+	loader, err := yaml.NewLoader(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	for {
+		var v any
+		if err := loader.Load(&v); err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			if strings.Contains(err.Error(), "already defined") {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+func uniqueMappingKeys(n *yaml.Node) error {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == yaml.MappingNode {
+		seen := make(map[any]int, len(n.Content)/2)
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key := n.Content[i]
+			id := keyValue(key)
+			if line, ok := seen[id]; ok {
+				return fmt.Errorf("mapping key %q already defined at line %d", key.Value, line)
+			}
+			seen[id] = key.Line
+		}
+	}
+	for _, child := range n.Content {
+		if err := uniqueMappingKeys(child); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // EncodeYAML writes the tree returned by Marshal as YAML. In canonical mode the
 // tree is rewritten in place first; in preserve mode it is written as it is.

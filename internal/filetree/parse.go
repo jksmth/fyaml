@@ -203,11 +203,8 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 		return nil, nil
 	}
 
-	id := keyText
+	id := keyValue
 	canonical := opts.canonical()
-	if canonical {
-		id = keyValue
-	}
 
 	// Validate and merge all documents in a single loop
 	merged := documents[0]
