@@ -1927,7 +1927,7 @@
 <li><code>--indent-lists</code> - Indent block sequences under their key (default: false). <code>--compact-sequences</code> is an alias: true keeps compact lists, false is <code>--indent-lists</code>.</li>
 <li><code>--merge string</code> - Merge strategy: <code>shallow</code> (last wins) or <code>deep</code> (recursive) (default: <code>shallow</code>)</li>
 <li><code>-m, --mode string</code> - Output mode: <code>canonical</code> (sorted keys, no comments) or <code>preserve</code> (authored order and comments) (default: <code>canonical</code>)</li>
-<li><code>--normalize-values</code> - Write canonical YAML values in a standard form (<code>0755</code> as <code>493</code>, <code>1.10</code> as <code>1.1</code>) instead of as written (default: false). Cannot be used with <code>--mode preserve</code>. JSON output ignores it.</li>
+<li><code>--normalize-values</code> - Write canonical YAML values in a standard form (<code>0755</code> as <code>493</code>, <code>1.10</code> as <code>1.1</code>) instead of as written (default: false). Cannot be used with <code>--mode preserve</code>. JSON values still convert to JSON types. JSON keys stay as written unless this flag is set, in which case they use the canonical YAML spelling.</li>
 <li><code>-o, --output string</code> - Write output to file. <code>-</code> writes to stdout, or reads stdin when used with <code>--check</code> (default: stdout)</li>
 <li><code>--quote string</code> - Style of quotes added to strings: <code>single</code>, <code>double</code>, or <code>legacy</code> (default: <code>single</code>). An empty value is rejected. Quotes already in the input stay as written unless <code>--normalize-values</code> is set.</li>
 <li><code>-V, --version</code> - Print version information and exit</li>
@@ -2571,7 +2571,7 @@
 </ul>
 <p><strong>Interaction with JSON Output:</strong></p>
 <ul>
-<li><strong>Key order</strong>: JSON output always sorts keys alphabetically regardless of mode (Go's JSON encoder behavior)</li>
+<li><strong>Key order</strong>: JSON output sorts keys the same way canonical YAML does, regardless of mode</li>
 <li><strong>Comments</strong>: JSON doesn't support comments, so comments are lost regardless of mode</li>
 <li><strong>Custom tags</strong>: JSON doesn't support tags, so they are dropped regardless of mode, with a warning for each</li>
 <li>Both modes produce deterministic JSON output</li>
@@ -2610,7 +2610,7 @@
 <p><strong>Note:</strong> Both modes are deterministic and suitable for version control and CI/CD. The difference is in key ordering (sorted vs. authored) and comment preservation.</p>
 <p><strong>See also:</strong> <a href="../usage/output-modes/">Usage Guide - Output Modes</a> for detailed documentation and examples.</p>
 <h3 id="-normalize-values"><code>--normalize-values</code></h3>
-<p>Rewrite canonical YAML scalars from their resolved value, for example <code>0755</code> as <code>493</code> and <code>1.10</code> as <code>1.1</code>. The default keeps values as written.</p>
+<p>Rewrite canonical YAML scalars from their resolved value, for example <code>0755</code> as <code>493</code> and <code>1.10</code> as <code>1.1</code>. A float keeps a float spelling, so <code>1.0</code> stays <code>1.0</code>. The default keeps values as written.</p>
 <p><strong>Usage:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a>fyaml<span class="w"> </span>--normalize-values
 </code></pre></div>
@@ -2620,7 +2620,7 @@
 <li>Canonical YAML writes <code>0755</code>, <code>1.10</code>, dates, <code>~</code>, <code>yes</code> and quoted strings as they appear in the source</li>
 <li><code>--normalize-values</code> restores the rewritten spelling used by earlier versions</li>
 <li><code>--normalize-values</code> with <code>--mode preserve</code> is an error</li>
-<li>JSON output always converts scalars to JSON types and ignores this flag</li>
+<li>JSON values always convert to JSON types. JSON keys stay as written unless this flag is set, in which case they use the canonical YAML spelling</li>
 <li><code>--quote</code> styles quotes that fyaml adds. Quotes already in the input stay as written unless <code>--normalize-values</code> is set</li>
 </ul>
 <p><strong>See also:</strong> <a href="../usage/output-format/#values-as-written">Usage Guide - Values as written</a></p>

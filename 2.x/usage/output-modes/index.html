@@ -1145,12 +1145,13 @@
 <h2 id="json-output-and-modes">JSON Output and Modes</h2>
 <p>When using JSON output format:</p>
 <ul>
-<li><strong>Key order</strong>: JSON output always sorts keys alphabetically regardless of mode</li>
+<li><strong>Key order</strong>: JSON output sorts keys the same way canonical YAML does, regardless of mode</li>
+<li><strong>JSON keys</strong>: By default each key is the source text of the scalar; <code>--normalize-values</code> writes the canonical YAML spelling</li>
 <li><strong>Comments</strong>: JSON doesn't support comments, so comments are lost regardless of mode</li>
 <li><strong>Custom tags</strong>: JSON doesn't support tags, so tags such as <code>!Ref</code> and <code>!!set</code> are dropped regardless of mode, with a warning for each</li>
 <li>Both modes produce deterministic JSON output</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w">    </span><span class="c1"># Keys sorted alphabetically, comments lost</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w">    </span><span class="c1"># Keys sorted like canonical YAML, comments lost</span>
 </code></pre></div>
 
 
