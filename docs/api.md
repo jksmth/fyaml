@@ -396,6 +396,7 @@ The struct fields are the stable contract. `Tree()` and `Summary()` are presenta
 - `not-selected` - the entry was outside the `--split` paths
 - `scalar`, `list`, `alias` - the value is not a map
 - `no-map-children` - a map with no map children, so a folder would hold only its `@` file
+- `not-extracted` - a map stayed whole in its parent `@` file because none of its children could be split
 - `empty-map` - an empty map that a packed file cannot hold
 - `non-string-key` - the key is not a string, and a file or folder name packs as one
 - `unsafe-name` - the key is empty or cannot be a file or folder name

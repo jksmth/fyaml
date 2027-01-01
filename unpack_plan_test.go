@@ -532,8 +532,43 @@ func TestUnpack_KeptChildrenWhenParentCannotSplit(t *testing.T) {
 	if strings.Contains(summary, "no map children to split") {
 		t.Errorf("parent should not hide the child reasons:\n%s", summary)
 	}
-	if len(result.Kept) != 2 {
+	want := map[string]UnpackReason{
+		"jobs":        UnpackReasonNotExtracted,
+		"jobs.quoted": UnpackReasonKeyStyle,
+		"jobs.q2":     UnpackReasonKeyStyle,
+	}
+	if len(result.Kept) != len(want) {
 		t.Fatalf("Kept = %#v", result.Kept)
+	}
+	for _, k := range result.Kept {
+		if want[k.Path] != k.Reason {
+			t.Errorf("kept %s reason = %q, want %q", k.Path, k.Reason, want[k.Path])
+		}
+	}
+}
+
+func TestUnpack_KeptIncludesMapsThatStayWhole(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    env:\n      X: 1\n      Y:\n        z: 2\n")
+	result, err := Unpack(context.Background(), UnpackOptions{
+		File: file, Dir: unpackDest(t), Split: []string{"jobs.build.env.X"}, DryRun: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]UnpackReason{
+		"jobs":             UnpackReasonNotExtracted,
+		"jobs.build":       UnpackReasonNotExtracted,
+		"jobs.build.env":   UnpackReasonNotExtracted,
+		"jobs.build.env.X": UnpackReasonScalar,
+		"jobs.build.env.Y": UnpackReasonNotSelected,
+	}
+	if len(result.Kept) != len(want) {
+		t.Fatalf("Kept = %#v", result.Kept)
+	}
+	for _, k := range result.Kept {
+		if want[k.Path] != k.Reason {
+			t.Errorf("kept %s reason = %q, want %q", k.Path, k.Reason, want[k.Path])
+		}
 	}
 }
 

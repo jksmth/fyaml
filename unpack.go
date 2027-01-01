@@ -88,6 +88,9 @@ const (
 	// UnpackReasonNoMapChildren means the value is a map that has no map children,
 	// so a folder would hold nothing but its parent @ file.
 	UnpackReasonNoMapChildren UnpackReason = "no-map-children"
+	// UnpackReasonNotExtracted means a map stayed whole in its parent @ file
+	// because none of its children could be split.
+	UnpackReasonNotExtracted UnpackReason = "not-extracted"
 	// UnpackReasonEmptyMap means an empty map stayed because a packed file
 	// cannot hold one.
 	UnpackReasonEmptyMap UnpackReason = "empty-map"

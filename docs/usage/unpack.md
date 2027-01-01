@@ -99,6 +99,7 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 - an explicit `!!map` tag on a map that would become a file (`kept a.t: a !!map tag can't be kept in a file`)
 - an explicit tag on a map that would become a folder (`kept a: its tag can't be kept in a folder`)
 - a map with no map children to split
+- a map that stayed whole because none of its children could be split (`kept jobs: no child could be split`)
 
 List splitting will be added later. Paths such as `groups[name]`, `rules[labels.severity]`, and `items[]` already parse, and unpack rejects them until that support lands. Lists are never split unless asked. The later form writes `@` files with a numeric order prefix so list order can pack back.
 

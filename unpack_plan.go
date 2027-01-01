@@ -284,8 +284,7 @@ func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, at
 		return st.planFileChild(key, val, childDisplay, stayed)
 	}
 	if childrenAreMaps(val) {
-		appendMap(stayed, key, val)
-		return nil, "", nil
+		return st.stay(stayed, key, val, childDisplay, UnpackReasonNotExtracted, "no child could be split"), "", nil
 	}
 	return st.stay(stayed, key, val, childDisplay, UnpackReasonNoMapChildren, "no map children to split"), "", nil
 }
