@@ -1,0 +1,76 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/jksmth/fyaml/v2"
+)
+
+var (
+	unpackSplit  []string
+	unpackDryRun bool
+	unpackForce  bool
+)
+
+var unpackCmd = &cobra.Command{
+	Use:   "unpack FILE DIR",
+	Short: "Split a YAML file into a folder tree that pack can render back",
+	Long: `Unpack splits a YAML file into a folder tree that pack renders back.
+
+FILE is a .yml or .yaml document. DIR is the destination directory.
+
+With no --split, each top-level map is split one level. --split PATH is
+repeatable. Paths are dotted; each segment is an exact key or *, which
+matches exactly one level. Quote a key that contains dots: config["app.yaml"].
+
+Unpack is best effort and always verified. Scalars, lists, anchored maps,
+unsafe names, and keys with comments stay in the parent @ file. Before
+writing, unpack packs the planned tree with the same options as
+fyaml pack DIR -m preserve and compares it with fyaml's preserve-mode
+rendering of the input. If they differ, unpack writes nothing.
+
+--dry-run prints the planned tree and summary and writes nothing.
+--force allows a destination that is not empty.`,
+	Args: unpackArgs,
+	RunE: runUnpack,
+}
+
+func unpackArgs(cmd *cobra.Command, args []string) error {
+	if len(args) != 2 {
+		return markUsage(cmd, usageErrorf("unpack requires FILE and DIR"))
+	}
+	return nil
+}
+
+func runUnpack(cmd *cobra.Command, args []string) error {
+	opts := fyaml.UnpackOptions{
+		File:   args[0],
+		Dir:    args[1],
+		Split:  unpackSplit,
+		DryRun: unpackDryRun,
+		Force:  unpackForce,
+		Logger: log,
+	}
+	result, err := fyaml.Unpack(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+	if unpackDryRun {
+		fmt.Print(result.Tree)
+	}
+	fmt.Print(result.Summary)
+	return nil
+}
+
+func registerUnpackFlags(cmd *cobra.Command) {
+	cmd.Flags().StringArrayVar(&unpackSplit, "split", nil,
+		"Split this dotted path one level; repeatable. A segment is an exact key or *")
+	cmd.Flags().BoolVar(&unpackDryRun, "dry-run", false,
+		"Print the planned tree and summary without writing")
+	cmd.Flags().BoolVar(&unpackForce, "force", false,
+		"Write into a destination that is not empty")
+	registerBoolNegations(cmd.Flags())
+}

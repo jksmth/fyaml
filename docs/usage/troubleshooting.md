@@ -2,7 +2,7 @@
 
 ## Subcommand and Directory Name Conflicts
 
-If you have a directory named `pack` or `version`, you might encounter a conflict because these are also subcommand names. By default, `fyaml pack` will always invoke the pack subcommand, not try to pack a directory named "pack".
+If you have a directory named `pack`, `unpack`, or `version`, you might encounter a conflict because these are also subcommand names. By default, `fyaml pack` will always invoke the pack subcommand, not try to pack a directory named "pack".
 
 **Solution:** Use the `--dir` flag to explicitly specify the directory:
 

@@ -1,0 +1,5 @@
+groups:
+  - name: api
+    rules:
+      - alert: Down
+        expr: up == 0

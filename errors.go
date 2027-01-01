@@ -49,4 +49,29 @@ var (
 	// ErrCheckMismatch is returned when Check() finds differences between
 	// generated output and expected content.
 	ErrCheckMismatch = errors.New("output mismatch")
+
+	// ErrUnpackFileRequired is returned when Unpack File is empty.
+	ErrUnpackFileRequired = errors.New("unpack file is required")
+
+	// ErrUnpackDirRequired is returned when Unpack Dir is empty.
+	ErrUnpackDirRequired = errors.New("unpack directory is required")
+
+	// ErrUnpackDestNotEmpty is returned when the destination exists and is not empty, and Force is false.
+	ErrUnpackDestNotEmpty = errors.New("destination is not empty")
+
+	// ErrUnpackJSON is returned when the input file is JSON.
+	ErrUnpackJSON = errors.New("JSON input is not supported")
+
+	// ErrUnpackMultiDoc is returned when the input contains more than one YAML document.
+	ErrUnpackMultiDoc = errors.New("multi-document input is not supported")
+
+	// ErrInvalidSplitPath is returned when a --split path is malformed.
+	ErrInvalidSplitPath = errors.New("invalid split path")
+
+	// ErrListSplitUnsupported is returned when a --split path uses a list form.
+	ErrListSplitUnsupported = errors.New("list splitting is not supported yet")
+
+	// ErrUnpackSelfCheck is returned when packing the planned tree does not match
+	// the preserve-mode rendering of the input.
+	ErrUnpackSelfCheck = errors.New("unpack self-check failed")
 )

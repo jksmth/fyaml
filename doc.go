@@ -46,6 +46,14 @@
 //   - ErrInvalidAnchors
 //   - ErrInvalidIndent
 //   - ErrCheckMismatch
+//   - ErrUnpackFileRequired
+//   - ErrUnpackDirRequired
+//   - ErrUnpackDestNotEmpty
+//   - ErrUnpackJSON
+//   - ErrUnpackMultiDoc
+//   - ErrInvalidSplitPath
+//   - ErrListSplitUnsupported
+//   - ErrUnpackSelfCheck
 //
 // Use errors.Is() to check for specific errors:
 //

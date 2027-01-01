@@ -90,6 +90,9 @@ func TestRootCmd_PackFlags(t *testing.T) {
 		if flag := versionCmd.Flags().Lookup(flagName); flag != nil {
 			t.Errorf("pack flag %q should not exist on versionCmd", flagName)
 		}
+		if flag := unpackCmd.Flags().Lookup(flagName); flag != nil {
+			t.Errorf("pack flag %q should not exist on unpackCmd", flagName)
+		}
 	}
 	if packCmd.Parent() != rootCmd {
 		t.Error("packCmd should be a child of rootCmd")

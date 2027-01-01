@@ -32,6 +32,26 @@ func main() {
 
 ## Functions
 
+### `Unpack`
+
+```go
+func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error)
+```
+
+Splits a YAML file into a folder tree that `Pack` can render back.
+
+**Parameters:**
+
+- `ctx` - Context for cancellation
+- `opts` - UnpackOptions configuring the unpack operation
+
+**Returns:**
+
+- `*UnpackResult` - Planned files, tree, summary, and pack-back flags
+- `error` - Error if unpacking fails
+
+Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails.
+
 ### `Pack`
 
 ```go
@@ -317,6 +337,34 @@ logger := fyaml.NopLogger()
 ```
 
 ## Types
+
+### `UnpackOptions`
+
+Configures how a YAML file is split into a folder tree.
+
+```go
+type UnpackOptions struct {
+    File   string   // Required: input .yml or .yaml file
+    Dir    string   // Required: destination directory
+    Split  []string // Dotted paths to split; empty splits each top-level map one level
+    DryRun bool     // Plan and self-check without writing
+    Force  bool     // Allow a destination that is not empty
+    Logger Logger   // Optional logger
+}
+```
+
+Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` and `Force` are off by default.
+
+### `UnpackResult`
+
+```go
+type UnpackResult struct {
+    Files     []string
+    Tree      string
+    Summary   string
+    PackFlags []string
+}
+```
 
 ### `PackOptions`
 
@@ -628,6 +676,14 @@ var (
     ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
     ErrInvalidIndent        = errors.New("invalid indent")
     ErrCheckMismatch        = errors.New("output mismatch")
+    ErrUnpackFileRequired   = errors.New("unpack file is required")
+    ErrUnpackDirRequired    = errors.New("unpack directory is required")
+    ErrUnpackDestNotEmpty   = errors.New("destination is not empty")
+    ErrUnpackJSON           = errors.New("JSON input is not supported")
+    ErrUnpackMultiDoc       = errors.New("multi-document input is not supported")
+    ErrInvalidSplitPath     = errors.New("invalid split path")
+    ErrListSplitUnsupported = errors.New("list splitting is not supported yet")
+    ErrUnpackSelfCheck      = errors.New("unpack self-check failed")
 )
 ```
 

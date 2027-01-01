@@ -148,6 +148,50 @@ fyaml config/ --format json
 fyaml pack config/ --format json
 ```
 
+### `fyaml unpack FILE DIR`
+
+Split a YAML file into a folder tree that `pack` can render back.
+
+**Synopsis:**
+
+```bash
+fyaml unpack FILE DIR [--split PATH]... [--dry-run] [--force]
+```
+
+**Arguments:**
+
+- `FILE` - Input `.yml` or `.yaml` file
+- `DIR` - Destination directory
+
+**Flags:**
+
+- `--split string` - Split this dotted path one level. Repeatable. Each segment is an exact key or `*`. Quote a key that contains dots: `config["app.yaml"]`. With no `--split`, each top-level map is split one level.
+- `--dry-run` - Print the planned tree and summary without writing
+- `--force` - Write into a destination that is not empty
+
+Unpack flags are registered only on `unpack`. Pack flags are not accepted.
+
+**Behavior:**
+
+- Best effort, always verified. Scalars, lists, anchored maps, unsafe names, and keys with comments stay in the parent `@` file.
+- A comment on a key whose value would become a folder or file stays in the parent and is reported as `kept: has a comment that a folder can't hold`. Comments deeper inside the value survive.
+- Reordering is allowed and reported.
+- Before writing, unpack packs the planned tree as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. A mismatch writes nothing.
+- List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are rejected. List splitting is not supported yet.
+- JSON input and multi-document input are errors.
+- A top-level list or scalar writes a single `@.yml` without splitting.
+- `!include` is never reconstructed.
+
+See [Unpack a YAML File](usage/unpack.md).
+
+**Examples:**
+
+```bash
+fyaml unpack ci.yml ci/ --split jobs
+fyaml unpack values.yml values/ --dry-run
+fyaml unpack ci.yml ci/ --force
+```
+
 ### `fyaml version`
 
 Print version information. Both `fyaml version` (subcommand) and `fyaml --version` or `fyaml -V` (flag) work identically.
@@ -1180,7 +1224,7 @@ A `%YAML 1.x` directive is accepted and does not appear in the packed output. Wi
 
 ### Subcommand and Directory Name Conflicts
 
-If you have a directory named `pack` or `version`, use the `--dir` flag to explicitly specify the directory:
+If you have a directory named `pack`, `unpack`, or `version`, use the `--dir` flag to explicitly specify the directory:
 
 ```bash
 # Pack directory named "pack"
