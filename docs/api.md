@@ -364,6 +364,7 @@ type UnpackResult struct {
     Kept        []UnpackKept
     Reordered   []string
     PackBack    UnpackPackBack
+    EmptyRoot   bool
 }
 
 func (r *UnpackResult) Tree() string
@@ -387,7 +388,7 @@ type UnpackPackBack struct {
 }
 ```
 
-`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is only a description when the key is an alias or not a scalar, because `--split` can't name those. `Reordered` lists the maps whose keys will pack in file name order. In `Splits` and `Reordered`, the top-level map has an empty path. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. Slice fields are never nil; an unused list is an empty slice. Every reported path uses `--split` syntax, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`.
+`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is `--split` syntax when the key is a selectable scalar, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`. Otherwise the path is display-only: an alias key, a key that is not a scalar, or a key that contains both kinds of quote. `Reordered` lists the maps whose keys will pack in file name order. In `Splits` and `Reordered`, the top-level map has an empty path. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. Slice fields are never nil; an unused list is an empty slice. `EmptyRoot` is true when the input was an empty map and Unpack wrote a single `@` file.
 
 The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases. `Summary()` prints `kept PATH: reason` for a surprising stay. Expected stays such as `not-selected`, `scalar`, `list`, `alias`, `no-map-children`, and `not-extracted` stay in `Kept` and in debug logging.
 
@@ -725,6 +726,8 @@ var (
     ErrCheckMismatch        = errors.New("output mismatch")
     ErrFileRequired           = errors.New("file is required")
     ErrDestinationNotEmpty    = errors.New("destination is not empty")
+    ErrDestinationSymlink     = errors.New("destination is a symlink")
+    ErrDestinationNotDir      = errors.New("destination is not a directory")
     ErrUnpackInvalidYAML      = errors.New("invalid YAML input")
     ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
     ErrInvalidSplitPath       = errors.New("invalid split path")
@@ -781,6 +784,8 @@ if err != nil {
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
 - **ErrFileRequired** - Returned when unpack `File` is empty
 - **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty
+- **ErrDestinationSymlink** - Returned when the unpack destination is a symlink
+- **ErrDestinationNotDir** - Returned when the unpack destination exists and is not a directory
 - **ErrUnpackInvalidYAML** - Returned when unpack input is not valid YAML, including a map that repeats a key
 - **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, or its top level is a list or scalar
 - **ErrInvalidSplitPath** - Returned when a `--split` path is malformed, or uses a list form such as `groups[name]`, which is not supported yet

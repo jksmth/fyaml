@@ -56,6 +56,12 @@ var (
 	// ErrDestinationNotEmpty is returned when the unpack destination exists and is not empty.
 	ErrDestinationNotEmpty = errors.New("destination is not empty")
 
+	// ErrDestinationSymlink is returned when the unpack destination is a symlink.
+	ErrDestinationSymlink = errors.New("destination is a symlink")
+
+	// ErrDestinationNotDir is returned when the unpack destination exists and is not a directory.
+	ErrDestinationNotDir = errors.New("destination is not a directory")
+
 	// ErrUnpackInvalidYAML is returned when the unpack input is not valid YAML,
 	// including a map that repeats a key.
 	ErrUnpackInvalidYAML = errors.New("invalid YAML input")

@@ -124,8 +124,9 @@ const (
 // Path is a display path for the summary. It is not guaranteed to be unique:
 // two keys can render to the same display path.
 type UnpackKept struct {
-	// Path is the entry, in --split syntax. An alias key or a key that is not a
-	// scalar has no --split form, so its path is only a description.
+	// Path is --split syntax when the key is a selectable scalar. An alias key,
+	// a key that is not a scalar, or a key that contains both kinds of quote
+	// has no --split form, so its path is display-only.
 	Path    string
 	Reason  UnpackReason
 	Message string
@@ -159,8 +160,9 @@ type UnpackResult struct {
 	Reordered []string
 	// PackBack is what is needed to pack the tree back.
 	PackBack UnpackPackBack
-
-	emptyRoot bool
+	// EmptyRoot is true when the input was an empty map and Unpack wrote a
+	// single @ file.
+	EmptyRoot bool
 }
 
 // Tree returns the planned directory tree printed by --dry-run.
@@ -386,10 +388,10 @@ func checkDest(dir string) error {
 		return fmt.Errorf("failed to stat destination %s: %w", dir, err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("destination %s is a symlink", dir)
+		return unpackFail(ErrDestinationSymlink, fmt.Sprintf("destination %s is a symlink", dir))
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("destination %s is not a directory", dir)
+		return unpackFail(ErrDestinationNotDir, fmt.Sprintf("destination %s is not a directory", dir))
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {

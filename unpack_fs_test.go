@@ -61,8 +61,8 @@ func TestUnpack_RefusesSymlinkedDestination(t *testing.T) {
 	}
 	for _, dir := range []string{dest, dest + string(filepath.Separator)} {
 		_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dir})
-		if err == nil || !strings.Contains(err.Error(), "is a symlink") {
-			t.Errorf("Dir %q: err = %v, want a symlink error", dir, err)
+		if !errors.Is(err, ErrDestinationSymlink) {
+			t.Errorf("Dir %q: err = %v, want ErrDestinationSymlink", dir, err)
 		}
 	}
 	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 0 {
@@ -77,8 +77,8 @@ func TestUnpack_DryRunDestinationChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: asFile, DryRun: true})
-	if err == nil || !strings.Contains(err.Error(), "not a directory") {
-		t.Fatalf("dry-run dest file: %v", err)
+	if !errors.Is(err, ErrDestinationNotDir) {
+		t.Fatalf("dry-run dest file: %v, want ErrDestinationNotDir", err)
 	}
 }
 

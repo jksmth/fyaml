@@ -14,7 +14,7 @@ With no `--split`, each top-level map is split one level. `--split PATH` is repe
 - Paths are dotted, matching how pack turns folders into keys.
 - Each segment is an exact key or `*`, which matches exactly one level.
 - Quote a key that is empty or contains `.`, `[`, `]`, `*`, or a quote: `config["app.yaml"]`. Use single quotes around a key that contains `"`. A key that contains both kinds of quote can't be selected.
-- Paths in the summary use the same syntax, so they can be passed back to `--split`.
+- `Kept.Path` uses `--split` syntax when the key is a selectable scalar. Otherwise the path is display-only: an alias key, a key that is not a scalar, or a key that contains both kinds of quote.
 
 ```bash
 # One file per job

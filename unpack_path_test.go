@@ -104,6 +104,11 @@ func TestJoinPath_ParsesAsSplit(t *testing.T) {
 			}
 		}
 	}
+	both := `say "hi" it's`
+	path := joinPath("", &yaml.Node{Kind: yaml.ScalarNode, Value: both})
+	if _, err := parseSplitPath(path); !errors.Is(err, ErrInvalidSplitPath) {
+		t.Errorf("both-quote key %q displayed as %q, want ErrInvalidSplitPath", both, path)
+	}
 }
 
 func TestUnsafeNameReason_WindowsCharacters(t *testing.T) {

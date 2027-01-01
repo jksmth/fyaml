@@ -59,7 +59,7 @@ func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, opts Unpack
 		Splits:    plan.splits,
 		Kept:      plan.kept,
 		Reordered: plan.reordered,
-		emptyRoot: plan.emptyRoot,
+		EmptyRoot: plan.emptyRoot,
 		PackBack: UnpackPackBack{
 			Options: packBack,
 			Flags:   flags,
@@ -94,7 +94,7 @@ func formatUnpackSummary(result *UnpackResult) string {
 			fmt.Fprintf(&b, "kept %s: %s\n", k.Path, k.Message)
 		}
 	}
-	if result.emptyRoot {
+	if result.EmptyRoot {
 		fmt.Fprintf(&b, "empty map: wrote %s\n", emptyRootFile(result))
 	}
 	for _, path := range result.Reordered {

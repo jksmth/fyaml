@@ -628,6 +628,9 @@ func TestUnpack_DeeperSplitAndEmptyRoot(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := "empty map: wrote @" + filepath.Ext(name)
+		if !result.EmptyRoot {
+			t.Fatalf("%s EmptyRoot = false", name)
+		}
 		if !strings.Contains(result.Summary(), want) {
 			t.Fatalf("%s summary:\n%s", name, result.Summary())
 		}
