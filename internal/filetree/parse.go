@@ -40,6 +40,15 @@ func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 		return nil, nil
 	}
 
+	// Preserve mode keeps <<, so each document needs an order before maps merge.
+	if opts != nil && !opts.canonical() {
+		if origins := opts.origins(); origins != nil {
+			for _, doc := range documents {
+				origins.stamp(doc, origins.nextOrder())
+			}
+		}
+	}
+
 	root, err := n.mergeDocuments(documents, opts)
 	if err != nil {
 		return nil, err

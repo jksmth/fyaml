@@ -178,8 +178,20 @@ func (n *Node) Marshal(opts *Options) (*yaml.Node, error) {
 		opts.anchorHint = newAnchorHint(n.root(), opts)
 	}
 
+	var (
+		node *yaml.Node
+		err  error
+	)
 	if len(n.Children) == 0 {
-		return n.marshalLeafNode(opts)
+		node, err = n.marshalLeafNode(opts)
+	} else {
+		node, err = n.marshalParentNode(opts)
 	}
-	return n.marshalParentNode(opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkPreserveMerges(node, opts); err != nil {
+		return nil, err
+	}
+	return node, nil
 }

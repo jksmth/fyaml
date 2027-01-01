@@ -86,6 +86,11 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 		mergeTag(dst, src, opts)
 	}
 
+	preserve := opts != nil && !opts.canonical()
+	if preserve {
+		ensureMergeState(dst, opts, id)
+	}
+
 	// Build index of dst keys -> key node position
 	dstIndex := make(map[any]int, len(dst.Content)/2)
 	for i := 0; i+1 < len(dst.Content); i += 2 {
@@ -98,11 +103,19 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 		srcVal := src.Content[i+1]
 		k := id(srcKey)
 
+		if preserve && isMergeKey(srcKey) {
+			combinePreserveMerge(dst, src, srcKey, srcVal, opts, id, dstIndex)
+			continue
+		}
+
 		dstKeyPos, exists := dstIndex[k]
 		if !exists {
 			// New key - add it
 			mappingSet(dst, srcKey, srcVal)
 			dstIndex[k] = len(dst.Content) - 2
+			if preserve {
+				noteWriter(dst, k, src, srcKey, opts, id)
+			}
 			continue
 		}
 
@@ -119,6 +132,9 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 			}
 		}
 		dst.Content[dstKeyPos+1] = srcVal
+		if preserve {
+			noteWriter(dst, k, src, srcKey, opts, id)
+		}
 	}
 }
 
