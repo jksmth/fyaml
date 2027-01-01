@@ -191,7 +191,7 @@ yq eval . config/entities/item1.yml
 
 If includes should have been expanded, check:
 
-- Include paths are relative to the file containing the include
+- A path with a leading `/` resolves from the chroot root; any other path is relative to the file containing the include
 - Included files exist and are within the chroot boundary (defaults to pack directory, or set via `--chroot`)
 - Include syntax is correct (`!include`, `!include-text`, or `<<include()>>`)
 - If including from outside the pack directory, use `--chroot` to set the security boundary

@@ -107,6 +107,7 @@ app:
 ## Key Points
 
 - **Relative paths remain relative to the file containing the tag** - `../shared-includes/common.yaml` in `config1/app.yaml` is resolved relative to `config1/app.yaml`, not the current working directory
+- **A leading `/` resolves from the chroot root** - with `--chroot .`, `/shared-includes/common.yaml` is the same file from `config1` and `config2`
 - **Only files from the pack directory appear in output** - `shared-includes/` files don't appear in the output structure, only their content is included
 - **`--chroot` sets the security boundary** - Allows includes from outside the pack directory but within the chroot boundary
 - **Portable** - Works the same regardless of where you run the command from

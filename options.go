@@ -173,8 +173,9 @@ type PackOptions struct {
 	// If empty, defaults to Dir (current behavior).
 	// If set, allows includes and other operations from outside Dir but within Chroot.
 	// Does NOT affect what gets packed - that's still controlled by Dir.
-	// Does NOT affect path resolution - relative paths in !include tags remain
-	// relative to the file containing the tag (for portability).
+	// A path with a leading / in !include, !include-text, or <<include()>>
+	// resolves from the chroot root. Any other path stays relative to the
+	// file containing the include.
 	Chroot string
 
 	// Logger is an optional logger for warnings and verbose output. If nil, no logging
