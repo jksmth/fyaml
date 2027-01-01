@@ -340,6 +340,30 @@ func TestUnpack_YAML11PlainKeyMatchesPack(t *testing.T) {
 	}
 }
 
+func TestUnpack_IncludeDirectiveMatchesPack(t *testing.T) {
+	spaced := writeUnpackInput(t, "spaced.yml", "jobs:\n  build:\n    cmd: echo << include(script.sh) >>\n")
+	result, err := Unpack(context.Background(), UnpackOptions{
+		File: spaced, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("spaced include directive should unpack: %v", err)
+	}
+	if strings.Join(result.PackBack.Flags, " ") != "-m preserve --includes=false" {
+		t.Fatalf("flags = %v, want --includes=false", result.PackBack.Flags)
+	}
+
+	partial := writeUnpackInput(t, "partial.yml", "jobs:\n  build:\n    note: see <<include(\n")
+	result, err = Unpack(context.Background(), UnpackOptions{
+		File: partial, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("incomplete include text should unpack: %v", err)
+	}
+	if strings.Join(result.PackBack.Flags, " ") != "-m preserve" {
+		t.Fatalf("flags = %v, want no --includes=false", result.PackBack.Flags)
+	}
+}
+
 func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 	empty := writeUnpackInput(t, "empty.yml", "{}\n")
 	var emptyLog captureLogger

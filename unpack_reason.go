@@ -227,24 +227,3 @@ func losesComment(m *yaml.Node) (bool, error) {
 func nodeHasComment(n *yaml.Node) bool {
 	return n != nil && (n.HeadComment != "" || n.LineComment != "" || n.FootComment != "")
 }
-
-func nodeHasInclude(n *yaml.Node) bool {
-	if n == nil {
-		return false
-	}
-	if n.Tag == "!include" || n.Tag == "!include-text" {
-		return true
-	}
-	if n.Kind == yaml.ScalarNode && strings.Contains(n.Value, "<<include(") {
-		return true
-	}
-	for _, c := range n.Content {
-		if nodeHasInclude(c) {
-			return true
-		}
-	}
-	if n.Alias != nil && nodeHasInclude(n.Alias) {
-		return true
-	}
-	return false
-}

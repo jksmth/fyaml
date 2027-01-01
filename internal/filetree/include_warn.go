@@ -7,6 +7,27 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
+// HasInclude reports whether n contains include syntax that pack would process:
+// an !include or !include-text tag, or a scalar with a <<include(path)>> directive.
+func HasInclude(n *yaml.Node) bool {
+	if n == nil {
+		return false
+	}
+	switch n.Tag {
+	case "!include", "!include-text":
+		return true
+	}
+	if n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value) {
+		return true
+	}
+	for _, child := range n.Content {
+		if HasInclude(child) {
+			return true
+		}
+	}
+	return false
+}
+
 // warnDisabledIncludes logs include syntax that is left untouched because
 // includes are disabled (--includes=false). Nodes are not modified, so
 // the packed bytes stay the same and the command still exits 0.

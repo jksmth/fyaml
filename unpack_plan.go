@@ -82,7 +82,7 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals [
 		forceStay: forceStay,
 		log:       log,
 		plan: &unpackPlan{
-			hasInclude: nodeHasInclude(root),
+			hasInclude: filetree.HasInclude(root),
 			ext:        ext,
 			kept:       []UnpackKept{},
 			splits:     []UnpackSplit{},
