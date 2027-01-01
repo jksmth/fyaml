@@ -166,8 +166,8 @@ fyaml unpack FILE DIR [--split PATH]... [--dry-run] [--force] [--yaml-version au
 **Flags:**
 
 - `--split string` - Split this dotted path one level. Repeatable. Each segment is an exact key or `*`. Quote a key that contains dots: `config["app.yaml"]`. With no `--split`, each top-level map is split one level.
-- `--dry-run` - Print the planned tree and summary without writing
-- `--force` - Write planned files into a destination that is not empty. Existing files that are not planned stay in place. A planned path that already exists is overwritten and reported. Existing files that pack would load are included in the self-check. If they change the packed result, unpack writes nothing and names those files. If the packed result still matches, leftovers are reported as `left in place PATH`.
+- `--dry-run` - Print the planned tree and summary without writing. Runs the same destination checks as a write.
+- `--force` - Write planned files into a destination that is not empty. Existing files that are not planned stay in place. A planned path that already exists is overwritten and reported. The self-check includes existing files and loadable file symlinks that pack would load. If they change the packed result, or packing the merged view fails, unpack writes nothing and names those files. If the packed result still matches, leftovers are reported as `left in place PATH`. A failed write restores overwritten files from a temporary copy in the same folder.
 - `--yaml-version string` - YAML version used to read the input: `auto`, `1.1`, or `1.2` (default: `auto`). Same values as pack.
 
 Unpack flags are registered only on `unpack`. Pack flags are not accepted.
@@ -176,10 +176,12 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 
 - Best effort, always verified. Scalars, lists, anchored maps, unsafe names, and keys with comments stay in the parent `@` file.
 - A comment on a key whose value would become a folder or file stays in the parent and is reported as `kept: has a comment that a folder can't hold`. Comments deeper inside the value survive.
-- Reordering is allowed and reported. At every level, pack order is the keys left in the `@` file, then folders and files in file name order. A level is reported only when that order differs from the input.
-- Before writing, unpack packs the planned tree as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. Key order is ignored only on maps unpack split. A mismatch writes nothing. Unpack writes lowercase `.yml` or `.yaml`, matching the input's family.
+- Reordering is allowed and reported. At every level, pack order is the order pack walks that folder, sorted by path. `@` sorts after digits and `-`, and before letters. A level is reported only when that order differs from the input.
+- Before writing, unpack packs the planned tree as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. Key order is ignored only on maps whose packed order differs from the input. A mismatch writes nothing. Unpack writes lowercase `.yml` or `.yaml`, matching the input's family.
 - `Kept` lists every key left in a parent `@` file, including nested levels that stayed unselected.
-- An empty root map `{}` writes `@.yml` and reports `empty map: wrote @.yml`.
+- An empty root map `{}` writes `@.yml` or `@.yaml`, matching the input, and reports that file name.
+- Concurrent unpack runs on the same destination are unsupported.
+- Unpack refuses a planned path whose parent or target is a symlink.
 - List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are parsed and rejected. List splitting will be added later.
 - JSON input, multi-document input, and an empty file are errors. An empty file reports `cannot unpack FILE: it is empty`.
 - A `--split` pattern that matches nothing is an error, and the message names the pattern.

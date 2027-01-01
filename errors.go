@@ -57,7 +57,8 @@ var (
 	ErrDestinationNotEmpty = errors.New("destination is not empty")
 
 	// ErrUnpackUnsupportedInput is returned when the input cannot be unpacked:
-	// it is empty, JSON, multi-document, or its top level is a list or scalar.
+	// it is empty, JSON, multi-document, unreadable as YAML, or its top level
+	// is a list or scalar.
 	ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
 
 	// ErrInvalidSplitPath is returned when a --split path is malformed.

@@ -7,6 +7,9 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v4"
+
+	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
 // plannedFile is one file the planner intends to write.
@@ -31,21 +34,64 @@ type unpackPlan struct {
 }
 
 type planState struct {
-	ext     string
-	specs   [][]splitSeg
-	matched []bool
-	plan    *unpackPlan
+	ext       string
+	specs     [][]splitSeg
+	matched   []bool
+	plan      *unpackPlan
+	forceStay map[string]string
+	log       Logger
 }
 
-func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []string) (*unpackPlan, error) {
+type stayForce struct {
+	path    string
+	message string
+}
+
+func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []string, log Logger) (*unpackPlan, error) {
+	if log == nil {
+		log = logger.Nop()
+	}
+	forceStay := map[string]string{}
+	for attempt := 0; attempt < 64; attempt++ {
+		plan, err := planUnpackOnce(root, ext, specs, originals, forceStay, log)
+		if err != nil {
+			return nil, err
+		}
+		conflicts := aliasOrderConflicts(root, plan)
+		if len(conflicts) == 0 {
+			logPlan(log, plan)
+			return plan, nil
+		}
+		added := false
+		for _, c := range conflicts {
+			if _, ok := forceStay[c.path]; ok {
+				continue
+			}
+			forceStay[c.path] = c.message
+			added = true
+			log.Debugf("keep %s: %s", c.path, c.message)
+		}
+		if !added {
+			return nil, fmt.Errorf("%w: a cross-file alias would pack before its anchor", ErrUnpackSelfCheck)
+		}
+	}
+	return nil, fmt.Errorf("%w: a cross-file alias would pack before its anchor", ErrUnpackSelfCheck)
+}
+
+func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals []string, forceStay map[string]string, log Logger) (*unpackPlan, error) {
 	st := &planState{
-		ext:     ext,
-		specs:   specs,
-		matched: make([]bool, len(specs)),
+		ext:       ext,
+		specs:     specs,
+		matched:   make([]bool, len(specs)),
+		forceStay: forceStay,
+		log:       log,
 		plan: &unpackPlan{
 			hasInclude: nodeHasInclude(root),
 			ext:        ext,
 			splitPaths: map[string]bool{},
+			kept:       []UnpackKept{},
+			splits:     []UnpackSplit{},
+			reordered:  []string{},
 		},
 	}
 	if root.Kind == yaml.MappingNode && len(root.Content) == 0 && defaultSplit(originals) {
@@ -62,6 +108,7 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 	}
 	if !wrote {
 		st.plan.files = []plannedFile{{Rel: "@" + ext, Node: root}}
+		finalizePlan(root, st.plan)
 		return st.plan, nil
 	}
 	files, stayed = keepRootTag(root, files, stayed, extracted, st)
@@ -69,9 +116,7 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 	if stayed != nil && (len(stayed.Content) > 0 || stayed.HeadComment != "" || rootTagNeedsParent(root, stayed)) {
 		st.plan.files = append(st.plan.files, plannedFile{Rel: "@" + ext, Node: stayed})
 	}
-	st.plan.rootReordered = levelReordered(root, stayed, extracted, ext)
-	st.plan.splitPaths[""] = true
-	dedupeReorders(st.plan)
+	finalizePlan(root, st.plan)
 	return st.plan, nil
 }
 
@@ -131,7 +176,6 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	var extracted []string
 	collisions := caseCollisions(m)
 	lowerNames := map[string]string{}
-	splitMark := len(st.plan.splits)
 	keptMark := len(st.plan.kept)
 
 	for i := 0; i+1 < len(m.Content); i += 2 {
@@ -154,16 +198,6 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 		files = append(files, plannedFile{Rel: "@" + st.ext, Node: stayed})
 	}
 	sort.Strings(extracted)
-	if display != "" {
-		childSplits := append([]UnpackSplit{}, st.plan.splits[splitMark:]...)
-		parent := UnpackSplit{Path: display, Files: splitFilesRel(path, extracted), Kind: UnpackSplitMap}
-		st.plan.splits = append(st.plan.splits[:splitMark], parent)
-		st.plan.splits = append(st.plan.splits, childSplits...)
-		st.plan.splitPaths[display] = true
-		if levelReordered(m, stayed, extracted, st.ext) {
-			st.plan.reordered = append(st.plan.reordered, display)
-		}
-	}
 	return files, extracted, true, stayed, nil
 }
 
@@ -174,6 +208,9 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		appendMap(stayed, key, val)
 		st.keep(childDisplay, UnpackReasonNotSelected, "not selected by --split")
 		return nil, "", nil
+	}
+	if msg, ok := st.forceStay[childDisplay]; ok {
+		return st.stay(stayed, key, val, childDisplay, UnpackReasonAnchor, msg), "", nil
 	}
 	if reason, msg := extractBlockReason(key, val, lowerNames); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
@@ -247,6 +284,9 @@ func childrenAreMaps(m *yaml.Node) bool {
 }
 
 func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
+	if len(key.Value)+len(st.ext) > 255 {
+		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, "unsafe file name"), "", nil
+	}
 	if reason, msg := fileMapStayReason(val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
@@ -307,7 +347,6 @@ func shouldOpen(path []string, specs [][]splitSeg) (open, splitOne bool, matched
 		}
 		if splitPathHasPrefix(path, spec) {
 			open = true
-			matched = append(matched, i)
 			if spec[len(path)].kind == segWild {
 				splitOne = true
 			}
@@ -334,23 +373,133 @@ func hasDeeperSplit(path []string, specs [][]splitSeg) bool {
 	return false
 }
 
-func levelReordered(m, stayed *yaml.Node, extracted []string, ext string) bool {
-	if m == nil || m.Kind != yaml.MappingNode {
-		return false
+func logPlan(log Logger, plan *unpackPlan) {
+	for _, s := range plan.splits {
+		log.Debugf("split %s into %s", s.Path, strings.Join(s.Files, ", "))
 	}
-	var parentKeys, names []string
-	if stayed != nil && stayed.Kind == yaml.MappingNode {
-		for i := 0; i+1 < len(stayed.Content); i += 2 {
-			parentKeys = append(parentKeys, stayed.Content[i].Value)
+	for _, k := range plan.kept {
+		log.Debugf("kept %s: %s", k.Path, k.Message)
+	}
+	for _, path := range plan.reordered {
+		log.Debugf("reorder %s", path)
+	}
+	if plan.rootReordered {
+		log.Debugf("reorder top-level keys")
+	}
+}
+
+type packEntry struct {
+	packName string
+	key      string
+	folder   bool
+	node     *yaml.Node
+	display  string
+}
+
+func finalizePlan(root *yaml.Node, plan *unpackPlan) {
+	plan.splits = []UnpackSplit{}
+	plan.reordered = []string{}
+	plan.rootReordered = false
+	plan.splitPaths = map[string]bool{}
+	if plan.emptyRoot || root == nil || root.Kind != yaml.MappingNode {
+		return
+	}
+	files := plannedIndex(plan)
+	deriveLevel(root, nil, "", "", plan, files)
+	dedupeReorders(plan)
+}
+
+func plannedIndex(plan *unpackPlan) map[string]plannedFile {
+	out := make(map[string]plannedFile, len(plan.files))
+	for _, f := range plan.files {
+		out[plannedPath(f)] = f
+	}
+	return out
+}
+
+func deriveLevel(m *yaml.Node, path []string, display, prefix string, plan *unpackPlan, files map[string]plannedFile) {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return
+	}
+	var extracted []string
+	var entries []packEntry
+	type folderChild struct {
+		val          *yaml.Node
+		path         []string
+		display      string
+		folderPrefix string
+	}
+	var folders []folderChild
+	stayed := plannedNode(files, prefix+"@"+plan.ext)
+	if stayed != nil && stayed.Kind == yaml.MappingNode && len(stayed.Content) > 0 {
+		entries = append(entries, packEntry{packName: "@" + plan.ext, node: stayed})
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key := m.Content[i]
+		val := m.Content[i+1]
+		if key.Kind != yaml.ScalarNode {
+			continue
+		}
+		childDisplay := keyDisplay(key)
+		if display != "" {
+			childDisplay = display + "." + childDisplay
+		}
+		folderPrefix := prefix + key.Value + "/"
+		fileRel := prefix + key.Value + plan.ext
+		if hasFolder(files, folderPrefix) {
+			extracted = append(extracted, key.Value+"/")
+			entries = append(entries, packEntry{packName: key.Value, key: key.Value, folder: true, node: val, display: childDisplay})
+			folders = append(folders, folderChild{
+				val:          val,
+				path:         append(append([]string{}, path...), key.Value),
+				display:      childDisplay,
+				folderPrefix: folderPrefix,
+			})
+			continue
+		}
+		if f, ok := files[fileRel]; ok {
+			extracted = append(extracted, key.Value+plan.ext)
+			entries = append(entries, packEntry{packName: key.Value + plan.ext, key: key.Value, node: f.Node, display: childDisplay})
 		}
 	}
-	for _, name := range extracted {
-		name = strings.TrimSuffix(name, "/")
-		name = strings.TrimSuffix(name, ext)
-		names = append(names, name)
+	if len(extracted) == 0 {
+		return
 	}
-	sort.Strings(names)
-	order := append(parentKeys, names...)
+	sort.Strings(extracted)
+	if display != "" {
+		plan.splits = append(plan.splits, UnpackSplit{Path: display, Files: splitFilesRel(path, extracted), Kind: UnpackSplitMap})
+	}
+	if packedOrderDiffers(m, entries) {
+		plan.splitPaths[display] = true
+		if display == "" {
+			plan.rootReordered = true
+		} else {
+			plan.reordered = append(plan.reordered, display)
+		}
+	}
+	for _, folder := range folders {
+		deriveLevel(folder.val, folder.path, folder.display, folder.folderPrefix, plan, files)
+	}
+}
+
+func plannedNode(files map[string]plannedFile, rel string) *yaml.Node {
+	if f, ok := files[rel]; ok {
+		return f.Node
+	}
+	return nil
+}
+
+func hasFolder(files map[string]plannedFile, prefix string) bool {
+	for rel := range files {
+		if strings.HasPrefix(rel, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func packedOrderDiffers(m *yaml.Node, entries []packEntry) bool {
+	order := packedKeyOrder(entries)
 	var orig []string
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		orig = append(orig, m.Content[i].Value)
@@ -366,6 +515,26 @@ func levelReordered(m, stayed *yaml.Node, extracted []string, ext string) bool {
 	return false
 }
 
+func packedKeyOrder(entries []packEntry) []string {
+	sorted := append([]packEntry{}, entries...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		return filetree.PathLess(sorted[i].packName, sorted[j].packName)
+	})
+	var order []string
+	for _, e := range sorted {
+		if e.key == "" && e.node != nil && e.node.Kind == yaml.MappingNode {
+			for i := 0; i+1 < len(e.node.Content); i += 2 {
+				order = append(order, e.node.Content[i].Value)
+			}
+			continue
+		}
+		if e.key != "" {
+			order = append(order, e.key)
+		}
+	}
+	return order
+}
+
 func dedupeReorders(plan *unpackPlan) {
 	seen := map[string]bool{}
 	var out []string
@@ -376,5 +545,172 @@ func dedupeReorders(plan *unpackPlan) {
 		seen[r] = true
 		out = append(out, r)
 	}
+	if out == nil {
+		out = []string{}
+	}
 	plan.reordered = out
+}
+
+func aliasOrderConflicts(root *yaml.Node, plan *unpackPlan) []stayForce {
+	if root == nil || root.Kind != yaml.MappingNode || plan.emptyRoot {
+		return nil
+	}
+	files := plannedIndex(plan)
+	var out []stayForce
+	collectAliasConflicts(root, nil, "", "", plan, files, &out)
+	return out
+}
+
+func collectAliasConflicts(m *yaml.Node, path []string, display, prefix string, plan *unpackPlan, files map[string]plannedFile, out *[]stayForce) {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return
+	}
+	var entries []packEntry
+	stayed := plannedNode(files, prefix+"@"+plan.ext)
+	if stayed != nil && len(stayed.Content) > 0 {
+		entries = append(entries, packEntry{packName: "@" + plan.ext, node: stayed, display: display})
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key := m.Content[i]
+		val := m.Content[i+1]
+		if key.Kind != yaml.ScalarNode {
+			continue
+		}
+		childDisplay := keyDisplay(key)
+		if display != "" {
+			childDisplay = display + "." + childDisplay
+		}
+		folderPrefix := prefix + key.Value + "/"
+		fileRel := prefix + key.Value + plan.ext
+		if hasFolder(files, folderPrefix) {
+			entries = append(entries, packEntry{packName: key.Value, key: key.Value, folder: true, node: val, display: childDisplay})
+			childPath := append(append([]string{}, path...), key.Value)
+			collectAliasConflicts(val, childPath, childDisplay, folderPrefix, plan, files, out)
+			continue
+		}
+		if f, ok := files[fileRel]; ok {
+			entries = append(entries, packEntry{packName: key.Value + plan.ext, key: key.Value, node: f.Node, display: childDisplay})
+		}
+	}
+	if len(entries) < 2 {
+		return
+	}
+	sorted := append([]packEntry{}, entries...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		return filetree.PathLess(sorted[i].packName, sorted[j].packName)
+	})
+	anchorAt := map[string]int{}
+	anchorEntry := map[string]packEntry{}
+	for i, e := range sorted {
+		for _, name := range nodeAnchors(e.node) {
+			if _, ok := anchorAt[name]; !ok {
+				anchorAt[name] = i
+				anchorEntry[name] = e
+			}
+		}
+	}
+	for i, e := range sorted {
+		for _, name := range nodeAliases(e.node) {
+			at, ok := anchorAt[name]
+			if !ok || at <= i {
+				continue
+			}
+			owner := anchorEntry[name]
+			force := placementForAlias(sorted, owner, e)
+			if force.path != "" {
+				*out = append(*out, force)
+			}
+		}
+	}
+}
+
+func placementForAlias(sorted []packEntry, owner, user packEntry) stayForce {
+	userPath := user.display
+	if userPath == "" {
+		userPath = user.key
+	}
+	ownerPath := owner.display
+	if ownerPath == "" {
+		ownerPath = owner.key
+	}
+	// Prefer keeping the anchor-defining entry in the parent @ file when that
+	// file packs before the alias user.
+	if owner.key != "" && parentPacksBefore(sorted, user) {
+		return stayForce{
+			path:    ownerPath,
+			message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath),
+		}
+	}
+	if user.key != "" {
+		return stayForce{
+			path:    userPath,
+			message: fmt.Sprintf("its alias would pack before the anchor in %s", ownerPath),
+		}
+	}
+	if owner.key != "" {
+		return stayForce{
+			path:    ownerPath,
+			message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath),
+		}
+	}
+	return stayForce{}
+}
+
+func parentPacksBefore(sorted []packEntry, user packEntry) bool {
+	parentName := ""
+	for _, e := range sorted {
+		if e.key == "" {
+			parentName = e.packName
+			break
+		}
+	}
+	if parentName == "" {
+		// No parent file yet. An @ file would be added and packs before letter names,
+		// but not before digits or '-'. Compare the would-be parent name with the user.
+		parentName = "@.yml"
+		if strings.HasSuffix(user.packName, ".yaml") {
+			parentName = "@.yaml"
+		}
+	}
+	return filetree.PathLess(parentName, user.packName)
+}
+
+func nodeAnchors(n *yaml.Node) []string {
+	var out []string
+	walkNode(n, func(cur *yaml.Node) {
+		if cur.Anchor != "" {
+			out = append(out, cur.Anchor)
+		}
+	})
+	return out
+}
+
+func nodeAliases(n *yaml.Node) []string {
+	var out []string
+	walkNode(n, func(cur *yaml.Node) {
+		if cur.Kind != yaml.AliasNode {
+			return
+		}
+		name := cur.Value
+		if name == "" && cur.Alias != nil {
+			name = cur.Alias.Anchor
+		}
+		if name != "" {
+			out = append(out, name)
+		}
+	})
+	return out
+}
+
+func walkNode(n *yaml.Node, fn func(*yaml.Node)) {
+	if n == nil {
+		return
+	}
+	fn(n)
+	if n.Kind == yaml.AliasNode {
+		return
+	}
+	for _, c := range n.Content {
+		walkNode(c, fn)
+	}
 }

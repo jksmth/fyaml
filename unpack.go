@@ -37,7 +37,8 @@ type UnpackOptions struct {
 	// exactly one level. Quote a key that contains dots: config["app.yaml"].
 	Split []string
 
-	// DryRun plans the tree and runs the self-check without writing Dir.
+	// DryRun plans the tree, runs the same destination checks as a write, and
+	// runs the self-check without writing Dir.
 	DryRun bool
 
 	// Force allows writing into a destination that already exists and is not empty.
@@ -131,6 +132,8 @@ type UnpackPackBack struct {
 // UnpackResult is the outcome of Unpack. The struct fields are the stable
 // contract. Tree and Summary are presentation helpers; their exact wording
 // may change between releases.
+//
+// Slice fields are never nil. An unused list is an empty slice.
 type UnpackResult struct {
 	// Files are the paths Unpack wrote, or would write on a dry run.
 	// Each path is relative to Dir and uses forward slashes on every OS.
@@ -148,8 +151,10 @@ type UnpackResult struct {
 	PackBack UnpackPackBack
 	// Overwritten are existing destination files that Force replaced.
 	Overwritten []string
+	// LeftInPlace are existing destination files that Force left untouched.
+	// Each path is relative to Dir and uses forward slashes on every OS.
+	LeftInPlace []string
 
-	leftovers []string
 	emptyRoot bool
 }
 
@@ -247,22 +252,20 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 		return nil, err
 	}
 
-	plan, err := planUnpack(root, ext, specs, originals)
+	plan, err := planUnpack(root, ext, specs, originals, log)
 	if err != nil {
 		return nil, err
 	}
 
-	return finishUnpack(ctx, opts, ext, data, plan)
+	return finishUnpack(ctx, opts, ext, data, plan, log)
 }
 
-func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []byte, plan *unpackPlan) (*UnpackResult, error) {
+func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []byte, plan *unpackPlan, log Logger) (*UnpackResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("context canceled: %w", err)
 	}
-	if !opts.DryRun {
-		if err := checkDest(opts.Dir, opts.Force); err != nil {
-			return nil, err
-		}
+	if err := checkDest(opts.Dir, opts.Force); err != nil {
+		return nil, err
 	}
 	rendered, err := renderPlan(plan)
 	if err != nil {
@@ -271,20 +274,30 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 	if err := checkPlannedDirs(opts.Dir, rendered); err != nil {
 		return nil, err
 	}
+	if err := checkDestSymlinks(opts.Dir, rendered); err != nil {
+		return nil, err
+	}
 	leftovers, err := selfCheckUnpack(ctx, ext, data, rendered, plan, opts)
 	if err != nil {
 		return nil, err
 	}
 	result := buildUnpackResult(plan, rendered, opts)
-	result.leftovers = leftovers
+	result.LeftInPlace = leftovers
+	if result.LeftInPlace == nil {
+		result.LeftInPlace = []string{}
+	}
 	if opts.DryRun {
+		log.Debugf("dry-run: planned %d files", len(result.Files))
 		return result, nil
 	}
-	overwritten, err := writeUnpackTree(opts.Dir, rendered)
+	overwritten, err := writeUnpackTree(opts.Dir, rendered, opts.Force)
 	if err != nil {
 		return nil, err
 	}
 	result.Overwritten = overwritten
+	if result.Overwritten == nil {
+		result.Overwritten = []string{}
+	}
 	return result, nil
 }
 
@@ -336,7 +349,7 @@ func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log L
 		if len(bytes.TrimSpace(data)) == 0 {
 			return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
 		}
-		return nil, fmt.Errorf("failed to parse %s: %w", filename, err)
+		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("failed to parse %s: %v", filename, err))
 	}
 	if len(docs) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
@@ -361,9 +374,12 @@ func checkUnpackTopLevel(root *yaml.Node, filename string) error {
 func checkPlannedDirs(dir string, files map[string][]byte) error {
 	for _, rel := range sortedKeys(files) {
 		path := filepath.Join(dir, filepath.FromSlash(rel))
-		info, err := os.Stat(path)
+		info, err := os.Lstat(path)
 		if err != nil {
 			continue
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("cannot write %s: %s is a symlink", rel, rel)
 		}
 		if info.IsDir() {
 			return fmt.Errorf("cannot write %s: a directory with that name already exists in %s", rel, dir)
@@ -373,12 +389,15 @@ func checkPlannedDirs(dir string, files map[string][]byte) error {
 }
 
 func checkDest(dir string, force bool) error {
-	info, err := os.Stat(dir)
+	info, err := os.Lstat(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil
 		}
 		return fmt.Errorf("failed to stat destination %s: %w", dir, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("destination %s is a symlink", dir)
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("destination %s is not a directory", dir)
@@ -389,6 +408,42 @@ func checkDest(dir string, force bool) error {
 	}
 	if len(entries) > 0 && !force {
 		return unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("%s: %s (use --force to write into it)", ErrDestinationNotEmpty, dir))
+	}
+	return nil
+}
+
+func checkDestSymlinks(dir string, files map[string][]byte) error {
+	if _, err := os.Lstat(dir); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("failed to stat destination %s: %w", dir, err)
+	}
+	for _, rel := range sortedKeys(files) {
+		if !filepath.IsLocal(filepath.FromSlash(rel)) {
+			return fmt.Errorf("cannot write %s: path escapes %s", rel, dir)
+		}
+		parts := strings.Split(rel, "/")
+		cur := dir
+		for i, part := range parts {
+			cur = filepath.Join(cur, part)
+			info, err := os.Lstat(cur)
+			if err != nil {
+				if os.IsNotExist(err) {
+					break
+				}
+				return fmt.Errorf("failed to stat %s: %w", rel, err)
+			}
+			if info.Mode()&os.ModeSymlink != 0 {
+				shown := strings.Join(parts[:i+1], "/")
+				if i < len(parts)-1 || info.Mode()&os.ModeSymlink != 0 {
+					return fmt.Errorf("cannot write %s: %s is a symlink", rel, shown)
+				}
+			}
+			if i < len(parts)-1 && !info.IsDir() {
+				return fmt.Errorf("cannot write %s: %s is not a directory", rel, strings.Join(parts[:i+1], "/"))
+			}
+		}
 	}
 	return nil
 }

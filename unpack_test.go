@@ -68,10 +68,10 @@ func TestUnpack_GoldenRoundTrip(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dest := filepath.Join(t.TempDir(), "out")
-			unpackTo(t, tt.file, dest, UnpackOptions{Split: tt.split})
+			result := unpackTo(t, tt.file, dest, UnpackOptions{Split: tt.split})
 			got := packPreserve(t, dest)
 			want := preserveRender(t, tt.file)
-			if string(got) != string(want) && !preserveEqualIgnoreMapOrder(got, want) {
+			if string(got) != string(want) && !preserveEqualSplitOrder(got, want, allowedReorderPaths(result), YAMLVersionAuto) {
 				t.Fatalf("pack-back mismatch\npacked:\n%s\nexpected:\n%s", got, want)
 			}
 		})
@@ -176,7 +176,7 @@ jobs:
 		t.Errorf("packed output lost alias:\n%s", got)
 	}
 	want := preserveRender(t, file)
-	if string(got) != string(want) && !preserveEqualIgnoreMapOrder(got, want) {
+	if string(got) != string(want) && !preserveEqualSplitOrder(got, want, allowedReorderPaths(result), YAMLVersionAuto) {
 		t.Fatalf("pack-back mismatch\npacked:\n%s\nexpected:\n%s", got, want)
 	}
 }
@@ -248,14 +248,22 @@ func TestUnpack_DestForceAndDryRun(t *testing.T) {
 		t.Fatal("unpack wrote into a non-empty dest without --force")
 	}
 
-	result, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, DryRun: true, Split: []string{"jobs"}})
+	_, err = Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, DryRun: true, Split: []string{"jobs"}})
+	if !errors.Is(err, ErrDestinationNotEmpty) {
+		t.Fatalf("dry-run on a non-empty dest: %v, want ErrDestinationNotEmpty", err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "jobs")); err == nil {
+		t.Fatal("dry-run wrote files")
+	}
+	emptyDest := filepath.Join(t.TempDir(), "dry")
+	result, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: emptyDest, DryRun: true, Split: []string{"jobs"}})
 	if err != nil {
 		t.Fatalf("dry-run: %v", err)
 	}
 	if result.Tree() == "" || result.Summary() == "" {
 		t.Fatal("dry-run should return tree and summary")
 	}
-	if _, err := os.Stat(filepath.Join(dest, "jobs")); err == nil {
+	if _, err := os.Stat(emptyDest); err == nil {
 		t.Fatal("dry-run wrote files")
 	}
 
@@ -478,7 +486,7 @@ func TestUnpack_EmptyAndFlowMapsStay(t *testing.T) {
 			}
 			got := packPreserve(t, dest)
 			want := preserveRender(t, file)
-			if string(got) != string(want) && !preserveEqualIgnoreMapOrder(got, want) {
+			if string(got) != string(want) && !preserveEqualSplitOrder(got, want, allowedReorderPaths(result), YAMLVersionAuto) {
 				t.Fatalf("pack-back mismatch\npacked:\n%s\nexpected:\n%s", got, want)
 			}
 		})
@@ -494,7 +502,7 @@ func TestUnpack_CustomTagMapFileStillSplits(t *testing.T) {
 	}
 	got := packPreserve(t, dest)
 	want := preserveRender(t, file)
-	if string(got) != string(want) && !preserveEqualIgnoreMapOrder(got, want) {
+	if string(got) != string(want) && !preserveEqualSplitOrder(got, want, allowedReorderPaths(result), YAMLVersionAuto) {
 		t.Fatalf("pack-back mismatch\npacked:\n%s\nexpected:\n%s", got, want)
 	}
 }
@@ -847,7 +855,7 @@ func TestUnpack_ForceLeftoversAndRollback(t *testing.T) {
 		"@.yml":          []byte("name: CI\n"),
 		"jobs/build.yml": []byte("x: 1\n"),
 		"jobs/test.yml":  []byte("y: 2\n"),
-	})
+	}, true)
 	if err == nil {
 		t.Fatal("write onto a directory should fail")
 	}
@@ -992,7 +1000,9 @@ func TestUnpack_NormalisationCollisionMessage(t *testing.T) {
 
 type captureLogger struct{ b strings.Builder }
 
-func (c *captureLogger) Debugf(string, ...interface{}) {}
+func (c *captureLogger) Debugf(format string, args ...interface{}) {
+	fmt.Fprintf(&c.b, format+"\n", args...)
+}
 func (c *captureLogger) Warnf(format string, args ...interface{}) {
 	fmt.Fprintf(&c.b, format+"\n", args...)
 }
@@ -1027,6 +1037,20 @@ func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 	if strings.Contains(got, "@.yml") || strings.Contains(got, "fyaml-unpack-") {
 		t.Errorf("warning leaked a self-check path:\n%s", got)
 	}
+}
+
+func allowedReorderPaths(result *UnpackResult) map[string]bool {
+	out := map[string]bool{}
+	if result == nil {
+		return out
+	}
+	if result.RootReordered {
+		out[""] = true
+	}
+	for _, path := range result.Reordered {
+		out[path] = true
+	}
+	return out
 }
 
 func TestPlannedPath_OrderPrefix(t *testing.T) {

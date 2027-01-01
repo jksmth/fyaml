@@ -137,10 +137,16 @@ func buildTree(absRootPath string, pathNodes PathNodes) *Node {
 	return rootNode
 }
 
+// PathLess reports whether pack walks path a before path b.
+// Pack sorts children by canonical path with forward slashes.
+func PathLess(a, b string) bool {
+	return filepath.ToSlash(a) < filepath.ToSlash(b)
+}
+
 func sortChildren(node *Node) {
 	// Deterministic across OS: compare canonical absolute paths
 	sort.Slice(node.Children, func(i, j int) bool {
-		return filepath.ToSlash(node.Children[i].FullPath) < filepath.ToSlash(node.Children[j].FullPath)
+		return PathLess(node.Children[i].FullPath, node.Children[j].FullPath)
 	})
 	for _, child := range node.Children {
 		sortChildren(child)

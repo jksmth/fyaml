@@ -34,11 +34,12 @@ fyaml pack DIR -m preserve and compares it with fyaml's preserve-mode
 rendering of the input. If they differ, unpack writes nothing.
 
 --dry-run prints the planned tree and summary and writes nothing.
+It runs the same destination checks as a write.
 --force allows a destination that is not empty. Unpack writes only the
 planned files, leaves every other existing file in place, and reports
-each existing file it overwrites. Existing files that pack would load
-are included in the self-check. If they change the packed result,
-unpack writes nothing and names those files.
+each existing file it overwrites. Existing files and loadable file
+symlinks that pack would load are included in the self-check. If they
+change the packed result, unpack writes nothing and names those files.
 --yaml-version selects auto, 1.1, or 1.2, the same values as pack.`,
 	Args: unpackArgs,
 	RunE: runUnpack,

@@ -347,7 +347,7 @@ type UnpackOptions struct {
     File   string   // Required: input .yml or .yaml file
     Dir    string   // Required: destination directory
     Split  []string // Dotted paths to split; empty splits each top-level map one level
-    DryRun bool     // Plan and self-check without writing
+    DryRun bool     // Plan, run destination checks, and self-check without writing
     Force  bool     // Write planned files into a destination that is not empty
     YAMLVersion YAMLVersion // Same type and semantics as PackOptions.YAMLVersion; empty means auto
     Logger Logger   // Optional logger; same type and semantics as PackOptions.Logger
@@ -367,6 +367,7 @@ type UnpackResult struct {
     Reordered     []string
     PackBack      UnpackPackBack
     Overwritten   []string
+    LeftInPlace   []string
 }
 
 func (r *UnpackResult) Tree() string
@@ -390,7 +391,7 @@ type UnpackPackBack struct {
 }
 ```
 
-`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is a display path and is not guaranteed unique. `RootReordered` is true when the top-level keys will pack in file name order. `Reordered` lists only non-root paths whose keys will pack in file name order. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. `Force` fills `Overwritten` with existing files that were replaced.
+`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is a display path and is not guaranteed unique. `RootReordered` is true when the top-level keys will pack in file name order. `Reordered` lists only non-root paths whose keys will pack in file name order. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. `Force` fills `Overwritten` with existing files that were replaced and `LeftInPlace` with existing files that stayed. Slice fields are never nil; an unused list is an empty slice.
 
 The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases.
 

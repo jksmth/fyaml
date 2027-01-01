@@ -65,13 +65,17 @@ compose/
 
 Root-level files merge when packed, so a top-level map becomes a folder (`jobs/`), not `jobs.yml`. Nested maps become files (`jobs/build.yml`).
 
-`--dry-run` prints the planned tree and summary and writes nothing. Unpack always writes lowercase `.yml` or `.yaml`, matching the input's family. `in.YML` writes `@.yml` and `jobs/build.yml`.
+`--dry-run` prints the planned tree and summary and writes nothing. It runs the same destination checks as a write: the destination must not be a file, must be empty unless `--force` is set, and must not use a symlink on a planned path. Unpack always writes lowercase `.yml` or `.yaml`, matching the input's family. `in.YML` writes `@.yml` and `jobs/build.yml`.
 
 ## Destination files
 
 Unpack refuses a destination that already exists and is not empty. `--force` allows that destination. Unpack then writes only the planned files. It does not delete anything already in the directory. If a planned path already exists, unpack overwrites that file and reports `overwrote PATH`.
 
-With `--force`, the self-check packs a merged view: the existing files in the destination that pack would load, overlaid with the planned files. If that packed result does not match the input, unpack writes nothing and names the leftover files that get in the way. If it matches, those leftovers stay and are reported as `left in place PATH`. Writes stage every file beside its target, then rename them. A failure removes the temporary files and any file created in that run. Pre-existing files are not deleted.
+With `--force`, the self-check packs a merged view built the way pack walks the destination: existing files and loadable `.yml`, `.yaml`, and `.json` file symlinks, overlaid with the planned files. If packing that view fails, or the packed result does not match the input, unpack writes nothing and names the leftover files that get in the way. If it matches, those leftovers stay and are reported as `left in place PATH`.
+
+Unpack refuses a planned path whose parent or target is a symlink, a symlinked directory, or would escape the destination. Writes go through the destination directory and stage every file beside its target. Before a `--force` overwrite, unpack copies the existing file to a temporary file in the same folder. A failure removes the temporary files and any file created in that run, and restores each overwritten file from that copy. Pre-existing files that were not overwritten are not deleted.
+
+Without `--force`, the final placement does not replace a file that appeared after the destination check. Concurrent unpack runs on the same destination are unsupported.
 
 ## What stays in the parent file
 
@@ -81,7 +85,7 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 - a map that carries an anchor on the node itself
 - a key with a head, line, or foot comment, or a value node with such a comment (`kept jobs.lint: has a comment that a folder can't hold`)
 - comments deeper inside a value survive and do not block a split
-- a key that is unsafe as a file name (`/`, `\`, empty, leading `@` or `.`, `.` or `..`, NUL, longer than 255 bytes, a trailing space or dot, or a Windows reserved name such as `CON` or `COM1`)
+- a key that is unsafe as a file name (`/`, `\`, empty, leading `@` or `.`, `.` or `..`, NUL, a trailing space or dot, a Windows reserved name such as `CON` or `COM1`, or a file name whose key plus extension is longer than 255 bytes)
 - a non-string key
 - keys that collide case-insensitively with a sibling (`case-insensitive collision with a sibling`)
 - keys that are the same as a sibling after Unicode normalisation (`same name as a sibling after Unicode normalisation`)
@@ -113,11 +117,11 @@ cannot unpack FILE: the top level is a scalar, and fyaml folders need a map at t
 
 ## Reordering
 
-Pack order at every level is the keys left in the `@` file, then folders and files in file name order. `@` sorts before letters. Splitting `jobs` whose keys are `lint`, `test`, `build` packs them back as `build`, `lint`, `test`. Unpack allows that and reports `jobs: keys will be packed in file name order`. A nested level is reported only when that packed order differs from the input. `--split jobs.build` with `jobs` keys `build`, `test` reports `jobs` reordered, because `test` stays in `jobs/@.yml` and packs before `build/`. A kept `alpha` plus an extracted `zeta` does not reorder.
+Pack order at every level is the order pack walks that folder: children sorted by path. `@.yml` sorts after names that start with a digit or `-`, and before letters and `_`. Splitting `jobs` whose keys are `lint`, `test`, `build` packs them back as `build`, `lint`, `test`. Unpack allows that and reports `jobs: keys will be packed in file name order`. A level is reported only when that packed order differs from the input. `--split jobs.build` with `jobs` keys `build`, `test` reports `jobs` reordered, because `test` stays in `jobs/@.yml` and packs before `build/`. A kept `alpha` plus an extracted `zeta` does not reorder. A kept `name` plus an extracted `1build` does reorder, because `1build.yml` packs before `@.yml`.
 
 ## Self-check
 
-Before writing anything, unpack packs the planned tree with the same options as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. Key order is ignored only on maps unpack split. Every other map, including order inside a file, is compared strictly. Sequences stay strict. If either pack loaded no files, or the packed output is empty while the input is not, unpack writes nothing. If they differ, unpack writes nothing and reports the first differing line.
+Before writing anything, unpack packs the planned tree with the same options as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. Key order is ignored only on maps whose packed order differs from the input. Every other map, including order inside a file, is compared strictly. Sequences stay strict. If either pack loaded no files, or the packed output is empty while the input is not, unpack writes nothing. If they differ, unpack writes nothing and reports the first differing line.
 
 Unpack reads the input the way pack does, including a `%YAML` directive. `--yaml-version` accepts `auto`, `1.1`, and `1.2`, the same values as pack. The default is `auto`.
 
@@ -134,7 +138,7 @@ Byte identity with a handwritten file is not the guarantee. Preserve-mode pack a
 
 Flow style is kept. The guarantee is: unpack, then pack with `-m preserve`, matches fyaml's preserve-mode rendering of the input, ignoring key order only on the maps unpack split.
 
-An empty root map `{}` succeeds as a no-op. Unpack writes `@.yml` containing `{}` and reports `empty map: wrote @.yml`.
+An empty root map `{}` succeeds as a no-op. Unpack writes `@.yml` or `@.yaml`, matching the input, containing `{}` and reports `empty map: wrote @.yml` or `empty map: wrote @.yaml`.
 
 `!include`, `!include-text`, and `<<include()>>` are never reconstructed. If the input still contains those forms, pack the tree back with `--includes=false` so they stay unresolved.
 
@@ -146,3 +150,4 @@ An empty root map `{}` succeeds as a no-op. Unpack writes `@.yml` containing `{}
 - reconstructing `!include`
 - expanding aliases
 - escaping unsafe file names
+- concurrent unpack runs on the same destination
