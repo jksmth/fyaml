@@ -46,9 +46,8 @@
 //   - ErrInvalidAnchors
 //   - ErrInvalidIndent
 //   - ErrCheckMismatch
-//   - ErrUnpackFileRequired
-//   - ErrUnpackDirRequired
-//   - ErrUnpackDestNotEmpty
+//   - ErrFileRequired
+//   - ErrDestinationNotEmpty
 //   - ErrUnpackUnsupportedInput
 //   - ErrInvalidSplitPath
 //   - ErrListSplitUnsupported

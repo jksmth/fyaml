@@ -349,7 +349,7 @@ type UnpackOptions struct {
     Split  []string // Dotted paths to split; empty splits each top-level map one level
     DryRun bool     // Plan and self-check without writing
     Force  bool     // Write planned files into a destination that is not empty
-    Logger Logger   // Optional logger
+    Logger Logger   // Optional logger; same type and semantics as PackOptions.Logger
 }
 ```
 
@@ -365,9 +365,10 @@ type UnpackResult struct {
     Reordered   []string
     PackBack    UnpackPackBack
     Overwritten []string
-    Tree        string
-    Summary     string
 }
+
+func (r *UnpackResult) Tree() string
+func (r *UnpackResult) Summary() string
 
 type UnpackSplit struct {
     Path  string
@@ -387,9 +388,27 @@ type UnpackPackBack struct {
 }
 ```
 
-`Files` are the relative paths written, or planned on a dry run. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` records the path, a typed `UnpackReason`, and the human message. `Reordered` lists the paths whose keys will pack in file name order. An empty path means the top level. `PackBack.Options` can be passed to `Pack`. `Summary` is rendered from these fields. `Force` fills `Overwritten` with existing files that were replaced.
+`Files` are the relative paths written, or planned on a dry run. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` records the path, a typed `UnpackReason`, and the human message. `Reordered` lists the paths whose keys will pack in file name order. An empty path means the top level. `PackBack.Options` can be passed to `Pack`. `Force` fills `Overwritten` with existing files that were replaced.
+
+The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases.
+
+`UnpackReason` values are stable machine codes:
+
+- `not-selected` - the entry was outside the `--split` paths
+- `not-a-map` - a scalar, list, alias, or a map with no map children to split
+- `empty-map` - an empty map that a packed file cannot hold
+- `unsafe-name` - an unsafe name, empty key, non-string key, or case-insensitive collision
+- `comment` - a comment on the key or value that a file or folder name cannot hold
+- `anchor` - an anchor on the value that a file or folder would drop
+- `key-style` - quoting, a file-name quote, or a key tag that pack would change
+- `value-style` - flow style or an explicit tag on the value
+- `duplicate-key` - the same key appears more than once
+
+The human wording is in `UnpackKept.Message`. New reasons may be added in minor releases, for example when list splitting arrives. Callers should handle unknown values.
 
 List splitting will add another `UnpackSplitKind` and `@` files with a numeric order prefix. The result type stays the same.
+
+`UnpackOptions.Logger` has the same type and semantics as `PackOptions.Logger`: optional, nil means no logging, and a nil logger is replaced with a no-op logger.
 
 ### `PackOptions`
 
@@ -701,9 +720,8 @@ var (
     ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
     ErrInvalidIndent        = errors.New("invalid indent")
     ErrCheckMismatch        = errors.New("output mismatch")
-    ErrUnpackFileRequired   = errors.New("unpack file is required")
-    ErrUnpackDirRequired    = errors.New("unpack directory is required")
-    ErrUnpackDestNotEmpty   = errors.New("destination is not empty")
+    ErrFileRequired           = errors.New("file is required")
+    ErrDestinationNotEmpty    = errors.New("destination is not empty")
     ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
     ErrInvalidSplitPath       = errors.New("invalid split path")
     ErrListSplitUnsupported   = errors.New("list splitting is not supported yet")

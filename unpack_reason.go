@@ -11,28 +11,28 @@ import (
 
 func extractBlockReason(key, val *yaml.Node, lowerNames map[string]string) (UnpackReason, string) {
 	if key.Kind != yaml.ScalarNode || !isStringKey(key) {
-		return UnpackReasonNonStringKey, string(UnpackReasonNonStringKey)
+		return UnpackReasonUnsafeName, "non-string key"
 	}
 	if reason, msg := unsafeNameReason(key.Value); reason != "" {
 		return reason, msg
 	}
 	if nodeHasComment(key) || nodeHasComment(val) {
-		return UnpackReasonComment, string(UnpackReasonComment)
+		return UnpackReasonComment, "has a comment that a folder can't hold"
 	}
-	if reason := derivedKeyReason(key); reason != "" {
-		return reason, string(reason)
+	if reason, msg := derivedKeyStay(key); reason != "" {
+		return reason, msg
 	}
 	if val.Kind == yaml.AliasNode {
-		return UnpackReasonAlias, string(UnpackReasonAlias)
+		return UnpackReasonNotAMap, "alias"
 	}
 	if val.Kind != yaml.MappingNode {
 		if val.Kind == yaml.SequenceNode {
-			return UnpackReasonList, string(UnpackReasonList)
+			return UnpackReasonNotAMap, "list"
 		}
-		return UnpackReasonScalar, string(UnpackReasonScalar)
+		return UnpackReasonNotAMap, "scalar"
 	}
 	if val.Anchor != "" {
-		return UnpackReasonAnchor, string(UnpackReasonAnchor)
+		return UnpackReasonAnchor, "anchor on value"
 	}
 	return collisionReason(key.Value, lowerNames)
 }
@@ -47,9 +47,9 @@ func collisionReason(name string, lowerNames map[string]string) (UnpackReason, s
 	}
 	if prev != name {
 		msg := fmt.Sprintf("case-insensitive collision with %s", prev)
-		return UnpackReasonCaseCollision, msg
+		return UnpackReasonUnsafeName, msg
 	}
-	return UnpackReasonDuplicateKey, string(UnpackReasonDuplicateKey)
+	return UnpackReasonDuplicateKey, "duplicate key"
 }
 
 func fileMapStayReason(val *yaml.Node) (UnpackReason, string) {
@@ -57,13 +57,13 @@ func fileMapStayReason(val *yaml.Node) (UnpackReason, string) {
 		return "", ""
 	}
 	if len(val.Content) == 0 {
-		return UnpackReasonEmptyMap, string(UnpackReasonEmptyMap)
+		return UnpackReasonEmptyMap, "empty map"
 	}
 	if val.Style&yaml.FlowStyle != 0 {
-		return UnpackReasonFlowFile, string(UnpackReasonFlowFile)
+		return UnpackReasonValueStyle, "flow style can't be kept in a file"
 	}
 	if mapHasExplicitTag(val) && (val.Tag == "!!map" || val.Tag == "") {
-		return UnpackReasonMapTagFile, string(UnpackReasonMapTagFile)
+		return UnpackReasonValueStyle, "a !!map tag can't be kept in a file"
 	}
 	return "", ""
 }
@@ -73,10 +73,10 @@ func folderMapStayReason(val *yaml.Node) (UnpackReason, string) {
 		return "", ""
 	}
 	if val.Style&yaml.FlowStyle != 0 {
-		return UnpackReasonFlowFolder, string(UnpackReasonFlowFolder)
+		return UnpackReasonValueStyle, "flow style can't be kept in a folder"
 	}
 	if mapHasExplicitTag(val) {
-		return UnpackReasonTagFolder, string(UnpackReasonTagFolder)
+		return UnpackReasonValueStyle, "its tag can't be kept in a folder"
 	}
 	return "", ""
 }
@@ -123,18 +123,18 @@ func caseCollisions(m *yaml.Node) map[string]bool {
 	return out
 }
 
-func derivedKeyReason(key *yaml.Node) UnpackReason {
+func derivedKeyStay(key *yaml.Node) (UnpackReason, string) {
 	if !derivedKeyChanges(key) {
-		return ""
+		return "", ""
 	}
 	if key.Tag == "!!str" {
-		return UnpackReasonKeyTag
+		return UnpackReasonKeyStyle, "its tag can't be kept in a file name"
 	}
 	switch key.Style {
 	case yaml.DoubleQuotedStyle, yaml.SingleQuotedStyle, yaml.LiteralStyle, yaml.FoldedStyle, yaml.TaggedStyle:
-		return UnpackReasonKeyQuoting
+		return UnpackReasonKeyStyle, "its quoting can't be kept in a file name"
 	}
-	return UnpackReasonFileNameQuote
+	return UnpackReasonKeyStyle, "a file name would quote this key"
 }
 
 func derivedKeyChanges(key *yaml.Node) bool {
@@ -191,17 +191,17 @@ func isStringKey(key *yaml.Node) bool {
 
 func unsafeNameReason(name string) (UnpackReason, string) {
 	if name == "" {
-		return UnpackReasonEmptyKey, string(UnpackReasonEmptyKey)
+		return UnpackReasonUnsafeName, "empty key"
 	}
 	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, 0) {
-		return UnpackReasonUnsafeName, string(UnpackReasonUnsafeName)
+		return UnpackReasonUnsafeName, "unsafe file name"
 	}
 	if strings.HasPrefix(name, "@") || strings.HasPrefix(name, ".") {
-		return UnpackReasonUnsafeName, string(UnpackReasonUnsafeName)
+		return UnpackReasonUnsafeName, "unsafe file name"
 	}
 	for _, r := range name {
 		if r == 0 || unicode.IsControl(r) {
-			return UnpackReasonUnsafeName, string(UnpackReasonUnsafeName)
+			return UnpackReasonUnsafeName, "unsafe file name"
 		}
 	}
 	return "", ""

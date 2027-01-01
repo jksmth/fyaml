@@ -40,8 +40,9 @@ type UnpackOptions struct {
 	// Unpack writes only the planned files and does not delete anything already there.
 	Force bool
 
-	// Logger is an optional logger for warnings and verbose output. If nil, no
-	// logging is performed.
+	// Logger is an optional logger for warnings and verbose output. If nil, no logging
+	// is performed. fyaml writes nothing to stderr itself: to collect warnings, pass a
+	// Logger whose Warnf keeps them.
 	Logger Logger
 
 	// afterTempWrite is a test seam. When set, it runs after the planned tree
@@ -68,30 +69,39 @@ type UnpackSplit struct {
 	Kind UnpackSplitKind
 }
 
-// UnpackReason is why an entry stayed in its parent @ file.
+// UnpackReason is a stable machine code for why an entry stayed in its parent
+// @ file. The human wording lives in UnpackKept.Message and may change.
+// New reasons may be added in minor releases, for example when list splitting
+// arrives. Callers should handle unknown values.
 type UnpackReason string
 
 const (
-	UnpackReasonNotSelected   UnpackReason = "not selected by --split"
-	UnpackReasonNonStringKey  UnpackReason = "non-string key"
-	UnpackReasonUnsafeName    UnpackReason = "unsafe file name"
-	UnpackReasonEmptyKey      UnpackReason = "empty key"
-	UnpackReasonComment       UnpackReason = "has a comment that a folder can't hold"
-	UnpackReasonKeyQuoting    UnpackReason = "its quoting can't be kept in a file name"
-	UnpackReasonKeyTag        UnpackReason = "its tag can't be kept in a file name"
-	UnpackReasonFileNameQuote UnpackReason = "a file name would quote this key"
-	UnpackReasonAlias         UnpackReason = "alias"
-	UnpackReasonList          UnpackReason = "list"
-	UnpackReasonScalar        UnpackReason = "scalar"
-	UnpackReasonAnchor        UnpackReason = "anchor on value"
-	UnpackReasonCaseCollision UnpackReason = "case-insensitive collision"
-	UnpackReasonDuplicateKey  UnpackReason = "duplicate key"
-	UnpackReasonNoMapChildren UnpackReason = "no map children to split"
-	UnpackReasonEmptyMap      UnpackReason = "empty map"
-	UnpackReasonFlowFile      UnpackReason = "flow style can't be kept in a file"
-	UnpackReasonFlowFolder    UnpackReason = "flow style can't be kept in a folder"
-	UnpackReasonMapTagFile    UnpackReason = "a !!map tag can't be kept in a file"
-	UnpackReasonTagFolder     UnpackReason = "its tag can't be kept in a folder"
+	// UnpackReasonNotSelected means the entry was outside the --split paths.
+	UnpackReasonNotSelected UnpackReason = "not-selected"
+	// UnpackReasonNotAMap means the value is not a map that unpack can split:
+	// a scalar, a list, an alias, or a map with no map children to split.
+	UnpackReasonNotAMap UnpackReason = "not-a-map"
+	// UnpackReasonEmptyMap means an empty map stayed because a packed file
+	// cannot hold one.
+	UnpackReasonEmptyMap UnpackReason = "empty-map"
+	// UnpackReasonUnsafeName means the key cannot be a file or folder name:
+	// an unsafe name, an empty key, a non-string key, or a case-insensitive
+	// collision with a sibling.
+	UnpackReasonUnsafeName UnpackReason = "unsafe-name"
+	// UnpackReasonComment means a comment on the key or value cannot be kept
+	// in a file or folder name.
+	UnpackReasonComment UnpackReason = "comment"
+	// UnpackReasonAnchor means the value carries an anchor that a file or
+	// folder would drop.
+	UnpackReasonAnchor UnpackReason = "anchor"
+	// UnpackReasonKeyStyle means the key's quoting, tag, or a file-name quote
+	// would change when packed back from a file name.
+	UnpackReasonKeyStyle UnpackReason = "key-style"
+	// UnpackReasonValueStyle means flow style or an explicit tag on the value
+	// cannot be kept in a file or folder.
+	UnpackReasonValueStyle UnpackReason = "value-style"
+	// UnpackReasonDuplicateKey means the same key appears more than once.
+	UnpackReasonDuplicateKey UnpackReason = "duplicate-key"
 )
 
 // UnpackKept is one entry that stayed in a parent @ file.
@@ -109,7 +119,9 @@ type UnpackPackBack struct {
 	Flags []string
 }
 
-// UnpackResult is the outcome of Unpack.
+// UnpackResult is the outcome of Unpack. The struct fields are the stable
+// contract. Tree and Summary are presentation helpers; their exact wording
+// may change between releases.
 type UnpackResult struct {
 	// Files are the relative paths Unpack wrote, or would write on a dry run.
 	Files []string
@@ -123,10 +135,24 @@ type UnpackResult struct {
 	PackBack UnpackPackBack
 	// Overwritten are existing destination files that Force replaced.
 	Overwritten []string
-	// Tree is the planned directory tree, as printed by --dry-run.
-	Tree string
-	// Summary is the CLI summary, rendered from the fields above.
-	Summary string
+}
+
+// Tree returns the planned directory tree printed by --dry-run.
+// The exact wording may change between releases.
+func (r *UnpackResult) Tree() string {
+	if r == nil {
+		return ""
+	}
+	return formatUnpackTree(r.PackBack.Options.Dir, r.Files)
+}
+
+// Summary returns the CLI summary rendered from the result fields.
+// The exact wording may change between releases.
+func (r *UnpackResult) Summary() string {
+	if r == nil {
+		return ""
+	}
+	return formatUnpackSummary(r)
 }
 
 type unpackError struct {
@@ -158,10 +184,10 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 		return nil, fmt.Errorf("context canceled: %w", err)
 	}
 	if opts.File == "" {
-		return nil, fmt.Errorf("%w", ErrUnpackFileRequired)
+		return nil, fmt.Errorf("%w", ErrFileRequired)
 	}
 	if opts.Dir == "" {
-		return nil, fmt.Errorf("%w", ErrUnpackDirRequired)
+		return nil, fmt.Errorf("%w", ErrDirectoryRequired)
 	}
 
 	log := opts.Logger
@@ -232,7 +258,6 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 		return nil, err
 	}
 	result.Overwritten = overwritten
-	result.Summary = formatUnpackSummary(result, opts.Dir)
 	return result, nil
 }
 
@@ -331,7 +356,7 @@ func checkDest(dir string, force bool) error {
 		return fmt.Errorf("failed to read destination %s: %w", dir, err)
 	}
 	if len(entries) > 0 && !force {
-		return unpackFail(ErrUnpackDestNotEmpty, fmt.Sprintf("%s: %s (use --force to write into it)", ErrUnpackDestNotEmpty, dir))
+		return unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("%s: %s (use --force to write into it)", ErrDestinationNotEmpty, dir))
 	}
 	return nil
 }

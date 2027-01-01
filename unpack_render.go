@@ -69,13 +69,12 @@ func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, dir string)
 			Options: PackOptions{Dir: dir, Mode: ModePreserve, Includes: includes},
 			Flags:   flags,
 		},
-		Tree: formatUnpackTree(dir, rendered),
 	}
-	result.Summary = formatUnpackSummary(result, dir)
 	return result
 }
 
-func formatUnpackSummary(result *UnpackResult, dir string) string {
+func formatUnpackSummary(result *UnpackResult) string {
+	dir := result.PackBack.Options.Dir
 	var b strings.Builder
 	for _, s := range result.Splits {
 		fmt.Fprintf(&b, "split %s into %s\n", s.Path, strings.Join(s.Files, ", "))
@@ -97,11 +96,11 @@ func formatUnpackSummary(result *UnpackResult, dir string) string {
 	return b.String()
 }
 
-func formatUnpackTree(dir string, files map[string][]byte) string {
+func formatUnpackTree(dir string, files []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s/\n", dir)
 	root := &treeNode{children: map[string]*treeNode{}}
-	for _, rel := range sortedKeys(files) {
+	for _, rel := range files {
 		parts := strings.Split(rel, "/")
 		cur := root
 		for i, p := range parts {
@@ -309,7 +308,7 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 			return nil, err
 		}
 		if len(entries) > 0 {
-			return nil, unpackFail(ErrUnpackDestNotEmpty, fmt.Sprintf("%s: %s (use --force to write into it)", ErrUnpackDestNotEmpty, dir))
+			return nil, unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("%s: %s (use --force to write into it)", ErrDestinationNotEmpty, dir))
 		}
 	}
 	var overwritten []string

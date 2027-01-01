@@ -61,9 +61,9 @@ func runUnpack(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if unpackDryRun {
-		fmt.Print(result.Tree)
+		fmt.Print(result.Tree())
 	}
-	fmt.Print(result.Summary)
+	fmt.Print(result.Summary())
 	return nil
 }
 

@@ -50,14 +50,11 @@ var (
 	// generated output and expected content.
 	ErrCheckMismatch = errors.New("output mismatch")
 
-	// ErrUnpackFileRequired is returned when Unpack File is empty.
-	ErrUnpackFileRequired = errors.New("unpack file is required")
+	// ErrFileRequired is returned when Unpack File is empty.
+	ErrFileRequired = errors.New("file is required")
 
-	// ErrUnpackDirRequired is returned when Unpack Dir is empty.
-	ErrUnpackDirRequired = errors.New("unpack directory is required")
-
-	// ErrUnpackDestNotEmpty is returned when the destination exists and is not empty, and Force is false.
-	ErrUnpackDestNotEmpty = errors.New("destination is not empty")
+	// ErrDestinationNotEmpty is returned when the destination exists and is not empty, and Force is false.
+	ErrDestinationNotEmpty = errors.New("destination is not empty")
 
 	// ErrUnpackUnsupportedInput is returned when the input cannot be unpacked:
 	// it is empty, JSON, multi-document, or its top level is a list or scalar.

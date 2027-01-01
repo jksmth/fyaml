@@ -117,7 +117,7 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 	if !open {
 		appendMap(stayed, key, val)
 		if atRoot {
-			st.keep(childDisplay, UnpackReasonNotSelected, string(UnpackReasonNotSelected))
+			st.keep(childDisplay, UnpackReasonNotSelected, "not selected by --split")
 		}
 		return nil, "", nil
 	}
@@ -125,7 +125,7 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
 	if collisions[strings.ToLower(key.Value)] {
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonCaseCollision, "case-insensitive collision with a sibling"), "", nil
+		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, "case-insensitive collision with a sibling"), "", nil
 	}
 	if atRoot || childSplitOne || hasDeeperSplit(childPath, st.specs) {
 		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, childSplitOne, lowerNames, stayed)
@@ -172,7 +172,7 @@ func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, at
 	if !atRoot && splitOne {
 		return st.planFileChild(key, val, childDisplay, lowerNames, stayed)
 	}
-	return st.stay(stayed, key, val, childDisplay, UnpackReasonNoMapChildren, string(UnpackReasonNoMapChildren)), "", nil
+	return st.stay(stayed, key, val, childDisplay, UnpackReasonNotAMap, "no map children to split"), "", nil
 }
 
 func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
