@@ -238,3 +238,54 @@ func TestSpecialCaseFile(t *testing.T) {
 		t.Error("specialCaseDirectory() returned true for @common.yml file (should only be true for directories)")
 	}
 }
+
+func TestMarshal_DirectoryNamesKeepDots(t *testing.T) {
+	tmpDir := createTestDir(t, map[string]string{
+		"v1.0/f.yml":  "from: v10\n",
+		"v1.1/g.yml":  "from: v11\n",
+		"a.b.c/g.yml": "from: abc\n",
+		"1.0/y.yml":   "from: one\n",
+		"dir/h.j.yml": "from: file\n",
+	}, nil)
+
+	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+		t.Run(string(mode), func(t *testing.T) {
+			tree, err := NewTree(tmpDir)
+			assertNoError(t, err)
+			opts := &Options{Chroot: tmpDir, Mode: mode}
+			node, err := tree.Marshal(opts)
+			assertNoError(t, err)
+			out, err := EncodeYAML(node, opts)
+			assertNoError(t, err)
+			got := string(out)
+
+			for _, want := range []string{
+				"v1.0:\n",
+				"v1.1:\n",
+				"a.b.c:\n",
+				"'1.0':\n",
+				"h.j:\n",
+				"from: v10\n",
+				"from: v11\n",
+			} {
+				if !strings.Contains(got, want) {
+					t.Errorf("%s output missing %q:\n%s", mode, want, got)
+				}
+			}
+			for _, bad := range []string{"v1:\n", "a.b:\n", "'1':\n"} {
+				if strings.Contains(got, bad) {
+					t.Errorf("%s output still strips a directory name (%q):\n%s", mode, bad, got)
+				}
+			}
+
+			jsonOut, err := EncodeJSON(node, opts)
+			assertNoError(t, err)
+			jsonGot := string(jsonOut)
+			for _, want := range []string{`"v1.0"`, `"v1.1"`, `"a.b.c"`, `"1.0"`, `"h.j"`} {
+				if !strings.Contains(jsonGot, want) {
+					t.Errorf("%s JSON missing %s:\n%s", mode, want, jsonGot)
+				}
+			}
+		})
+	}
+}
