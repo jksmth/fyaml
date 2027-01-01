@@ -1144,6 +1144,20 @@
 <li>An alias to an anchor in an earlier document of the same file names that definition and suggests <code>--anchors file</code></li>
 </ul>
 <p><strong>Solution:</strong> Re-run with a wider <code>--anchors</code> scope, or define the anchor in the same document. An anchor that no file defines reports <code>unknown anchor "d" in &lt;file&gt;:&lt;line&gt;:&lt;col&gt;: referenced</code>. Two definitions at the nearest level report an ambiguity error that names the alias and every candidate.</p>
+<p><strong>"cannot include \"nope.txt\" at g.yml:1:4: file not found"</strong></p>
+<ul>
+<li>An <code>!include</code>, <code>!include-text</code>, or <code>&lt;&lt;include()&gt;&gt;</code> names a file that is not there</li>
+<li>The message keeps the path as written and the file, line, and column of the include</li>
+<li>A path with a leading <code>/</code> is looked up from the chroot root, so <code>cannot include "/scripts/c.yml" at g.yml:1:4: file not found</code> means <code>scripts/c.yml</code> is missing under that root</li>
+<li>Including a directory reports <code>is a directory</code></li>
+</ul>
+<p><strong>Solution:</strong> Create the file, or correct the path. Relative paths are resolved from the file that contains the include.</p>
+<p><strong>"cannot include \"/../x.yml\" at app.yml:1:4: path is outside the chroot /tmp/ri3"</strong></p>
+<ul>
+<li>The include path resolves outside the chroot boundary</li>
+<li><code>--chroot</code> defaults to the pack directory</li>
+</ul>
+<p><strong>Solution:</strong> Move the file inside the chroot, or pass <code>--chroot</code> for a wider root that still contains the file.</p>
 <p><strong>"!include at m.yml:1:4 requires --includes to process it"</strong></p>
 <ul>
 <li>A file contains <code>!include</code>, <code>!include-text</code>, or a <code>&lt;&lt;include(file)&gt;&gt;</code> directive, and includes were turned off with <code>--includes=false</code></li>

@@ -2279,8 +2279,8 @@
 <p><strong>Error Cases:</strong></p>
 <ul>
 <li><code>!include</code> on non-scalar — "must be used on a scalar value"</li>
-<li>Missing file — "could not open path/to/file for inclusion"</li>
-<li>Path escapes chroot boundary — "include path escapes chroot boundary"</li>
+<li>Missing file — <code>cannot include "path/to/file" at file.yml:1:4: file not found</code></li>
+<li>Path escapes chroot boundary — <code>cannot include "../outside.yml" at file.yml:1:4: path is outside the chroot &lt;chroot&gt;</code></li>
 <li>Invalid YAML/JSON in included file — "failed to parse YAML/JSON in path"</li>
 <li>Cyclic <code>!include</code> — include cycles are detected and reported as an error</li>
 </ul>
