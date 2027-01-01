@@ -53,7 +53,7 @@ var (
 	// ErrFileRequired is returned when Unpack File is empty.
 	ErrFileRequired = errors.New("file is required")
 
-	// ErrDestinationNotEmpty is returned when the destination exists and is not empty, and Force is false.
+	// ErrDestinationNotEmpty is returned when the unpack destination exists and is not empty.
 	ErrDestinationNotEmpty = errors.New("destination is not empty")
 
 	// ErrUnpackInvalidYAML is returned when the unpack input is not valid YAML,

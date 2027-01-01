@@ -8,7 +8,7 @@ import (
 )
 
 func TestUnpackCmd_FlagsAreLocal(t *testing.T) {
-	for _, name := range []string{"split", "dry-run", "force", "yaml-version"} {
+	for _, name := range []string{"split", "dry-run", "yaml-version"} {
 		if unpackCmd.Flags().Lookup(name) == nil {
 			t.Errorf("unpack flag %q missing", name)
 		}

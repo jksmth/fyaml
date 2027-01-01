@@ -12,7 +12,6 @@ import (
 var (
 	unpackSplit       []string
 	unpackDryRun      bool
-	unpackForce       bool
 	unpackYAMLVersion string
 )
 
@@ -21,7 +20,7 @@ var unpackCmd = &cobra.Command{
 	Short: "Split a YAML file into a folder tree that pack can render back",
 	Long: `Unpack splits a YAML file into a folder tree that pack renders back.
 
-FILE is a .yml or .yaml document. DIR is the destination directory.
+FILE is a .yml or .yaml document. DIR is a new or empty destination directory.
 
 With no --split, each top-level map is split one level. --split PATH is
 repeatable. Paths are dotted; each segment is an exact key or *, which
@@ -34,11 +33,6 @@ in canonical mode, and compares them. If they differ, unpack writes nothing.
 
 --dry-run prints the planned tree and summary and writes nothing.
 It runs the same destination checks as a write.
---force allows a destination that is not empty. Unpack writes only the
-planned files, leaves every other existing file in place, and reports
-each existing file it overwrites. Existing files and loadable file
-symlinks that pack would load are included in the self-check. If they
-change the packed result, unpack writes nothing and names those files.
 --yaml-version selects auto, 1.1, or 1.2, the same values as pack.`,
 	Args: unpackArgs,
 	RunE: runUnpack,
@@ -61,7 +55,6 @@ func runUnpack(cmd *cobra.Command, args []string) error {
 		Dir:         args[1],
 		Split:       unpackSplit,
 		DryRun:      unpackDryRun,
-		Force:       unpackForce,
 		YAMLVersion: version,
 		Logger:      log,
 	}
@@ -81,8 +74,6 @@ func registerUnpackFlags(cmd *cobra.Command) {
 		"Split this dotted path one level; repeatable. A segment is an exact key or *. Quote a key that contains dots: config[\"app.yaml\"]")
 	cmd.Flags().BoolVar(&unpackDryRun, "dry-run", false,
 		"Print the planned tree and summary without writing")
-	cmd.Flags().BoolVar(&unpackForce, "force", false,
-		"Write planned files into a destination that is not empty")
 	cmd.Flags().StringVar(&unpackYAMLVersion, "yaml-version", "auto",
 		"YAML version used to read the input: auto, 1.1, or 1.2")
 	registerBoolNegations(cmd.Flags())

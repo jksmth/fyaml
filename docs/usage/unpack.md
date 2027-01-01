@@ -66,17 +66,17 @@ compose/
 
 Root-level files merge when packed, so a top-level map becomes a folder (`jobs/`), not `jobs.yml`. Nested maps become files (`jobs/build.yml`).
 
-`--dry-run` prints the planned tree and summary and writes nothing. It runs the same destination checks as a write: the destination must not be a file, must be empty unless `--force` is set, and must not use a symlink on a planned path. Unpack always writes lowercase `.yml` or `.yaml`, matching the input's family. `in.YML` writes `@.yml` and `jobs/build.yml`.
+`--dry-run` prints the planned tree and summary and writes nothing. It runs the same destination checks as a write: the destination must be a new or empty folder, and it must not be a symlink. Unpack always writes lowercase `.yml` or `.yaml`, matching the input's family. `in.YML` writes `@.yml` and `jobs/build.yml`.
 
 ## Destination files
 
-Unpack refuses a destination that already exists and is not empty. `--force` allows that destination. Unpack then writes only the planned files. It does not delete anything already in the directory. If a planned path already exists, unpack overwrites that file and reports `overwrote PATH`.
+Unpack writes only to a new or empty destination folder. A destination that already exists and is not empty is an error:
 
-With `--force`, the self-check packs a merged view built the way pack walks the destination: existing files and loadable `.yml`, `.yaml`, and `.json` file symlinks, overlaid with the planned files. If packing that view fails, or the packed result does not match the input, unpack writes nothing and names the leftover files that get in the way. If it matches, those leftovers stay and are reported as `left in place PATH`.
+```
+destination out is not empty: choose an empty or new folder
+```
 
-Unpack refuses a planned path whose parent or target is a symlink, a symlinked directory, a non-regular file, or would escape the destination. A planned folder path must be a real directory. With `--force`, unpack writes each file under a temporary name beside its target, and renames an existing file aside before replacing it. A failure removes the temporary files and any file created in that run, and renames each aside file back. If a restore fails, unpack leaves the aside file in place and names that path in the error. Pre-existing files that were not overwritten are not deleted. A crash during a `--force` run can leave `.unpack-*` files in the destination. Pack ignores those names, and they are safe to delete.
-
-Without `--force`, unpack never replaces a file. If one appears at a planned path after the destination check, unpack stops with an error naming that file, and removes only the files and folders it created. Concurrent unpack runs on the same destination are unsupported.
+Unpack refuses a destination that is a symlink. Writes go through the destination directory. Each file is created exclusively, so unpack never replaces a file. If a file appears at a planned path after the destination check, unpack stops with an error naming that file, and removes only the files and folders it created. Concurrent unpack runs on the same destination are unsupported.
 
 ## What stays in the parent file
 

@@ -155,19 +155,18 @@ Split a YAML file into a folder tree that `pack` can render back.
 **Synopsis:**
 
 ```bash
-fyaml unpack FILE DIR [--split PATH]... [--dry-run] [--force] [--yaml-version auto|1.1|1.2]
+fyaml unpack FILE DIR [--split PATH]... [--dry-run] [--yaml-version auto|1.1|1.2]
 ```
 
 **Arguments:**
 
 - `FILE` - Input `.yml` or `.yaml` file
-- `DIR` - Destination directory
+- `DIR` - New or empty destination directory
 
 **Flags:**
 
 - `--split string` - Split this dotted path one level. Repeatable. Each segment is an exact key or `*`. Quote a key that is empty or contains `.`, `[`, `]`, `*`, or a quote: `config["app.yaml"]`. Reported paths use the same form. With no `--split`, each top-level map is split one level.
 - `--dry-run` - Print the planned tree and summary without writing. Runs the same destination checks as a write.
-- `--force` - Write planned files into a destination that is not empty. Existing files that are not planned stay in place. A planned path that already exists is overwritten and reported. The self-check includes existing files and loadable file symlinks that pack would load. If they change the packed result, or packing the merged view fails, unpack writes nothing and names those files. If the packed result still matches, leftovers are reported as `left in place PATH`. A failed write renames each overwritten file back from a unique aside name in the same folder. If a restore fails, the aside file stays and the error names that path. A crash can leave `.unpack-*` files, which pack ignores and which are safe to delete.
 - `--yaml-version string` - YAML version used to read the input: `auto`, `1.1`, or `1.2` (default: `auto`). Same values as pack.
 
 Unpack flags are registered only on `unpack`. Pack flags are not accepted.
@@ -181,13 +180,13 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 - `Kept` lists every key left in a parent `@` file, including nested levels that stayed unselected.
 - An empty root map `{}` writes `@.yml` or `@.yaml`, matching the input, and reports that file name.
 - Concurrent unpack runs on the same destination are unsupported.
-- Unpack refuses a planned path whose parent or target is a symlink, or whose target is not a regular file.
+- Unpack writes only to a new or empty destination folder. A destination that is not empty is `destination DIR is not empty: choose an empty or new folder`.
+- Unpack refuses a destination that is a symlink. Each file is created exclusively, and a failed write removes only the files and folders that run created.
 - List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are parsed and rejected. List splitting will be added later.
 - JSON input, multi-document input, duplicate keys, and an empty file are errors. An empty file reports `cannot unpack FILE: it is empty`.
 - A `--split` pattern that matches nothing is an error, and the message names the pattern.
 - A top-level list or scalar is an error, and unpack writes nothing: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
 - `--split 'services.*.environment'` splits one level inside each service environment.
-- `--force` writes only the planned files and does not delete anything already in the destination. A planned path that already exists is overwritten and reported.
 - Kept entries are reported as `kept PATH: reason`.
 - A key kept because its quoting, tag, or a file-name quote would change it is reported as `kept PATH: its quoting can't be kept in a file name`, `kept PATH: its tag can't be kept in a file name`, or `kept PATH: a file name would quote this key`.
 - An empty map, a flow-style map, or a map whose explicit tag a file or folder can't hold stays in the parent and is reported as `kept PATH: empty map`, `kept PATH: flow style can't be kept in a file`, `kept PATH: flow style can't be kept in a folder`, `kept PATH: a !!map tag can't be kept in a file`, or `kept PATH: its tag can't be kept in a folder`.
@@ -200,7 +199,6 @@ See [Unpack a YAML File](usage/unpack.md).
 ```bash
 fyaml unpack ci.yml ci/ --split jobs
 fyaml unpack values.yml values/ --dry-run
-fyaml unpack ci.yml ci/ --force
 ```
 
 ### `fyaml version`

@@ -40,12 +40,6 @@ type UnpackOptions struct {
 	// runs the self-check without writing Dir.
 	DryRun bool
 
-	// Force allows writing into a destination that already exists and is not empty.
-	// Unpack writes only the planned files and does not delete anything already there.
-	// Existing files that pack would load are included in the self-check. If they
-	// change the packed result, Unpack writes nothing.
-	Force bool
-
 	// YAMLVersion selects YAML 1.1 or 1.2 scalar rules, with the same type and
 	// semantics as PackOptions.YAMLVersion. Empty means YAMLVersionAuto.
 	YAMLVersion YAMLVersion
@@ -161,11 +155,6 @@ type UnpackResult struct {
 	Reordered []string
 	// PackBack is what is needed to pack the tree back.
 	PackBack UnpackPackBack
-	// Overwritten are existing destination files that Force replaced.
-	Overwritten []string
-	// LeftInPlace are existing destination files that Force left untouched.
-	// Each path is relative to Dir and uses forward slashes on every OS.
-	LeftInPlace []string
 
 	emptyRoot bool
 }
@@ -213,14 +202,13 @@ func unpackFail(sentinel error, msg string) error {
 //
 // Unpack is best effort and always verified. It splits map values, leaves
 // scalars, lists, anchored maps, unsafe names and commented keys in the parent
-// @ file, then packs the planned tree in preserve mode and compares it with
-// fyaml's preserve-mode rendering of the input. If they differ, Unpack writes
-// nothing and returns ErrUnpackSelfCheck.
+// @ file, then packs the planned tree and the input in preserve mode and in
+// canonical mode and compares them. If they differ, Unpack writes nothing and
+// returns ErrUnpackSelfCheck.
 //
-// UnpackOptions.File and UnpackOptions.Dir are required. An empty Split splits
-// each top-level map one level. DryRun skips writing. Force allows a non-empty
-// destination: Unpack writes the planned files and leaves every other existing
-// file in place.
+// UnpackOptions.File and UnpackOptions.Dir are required. Dir must be a new or
+// empty folder. An empty Split splits each top-level map one level. DryRun
+// skips writing.
 func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("context canceled: %w", err)
@@ -285,34 +273,24 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("context canceled: %w", err)
 	}
-	if err := checkDest(opts.Dir, opts.Force); err != nil {
+	if err := checkDest(opts.Dir); err != nil {
 		return nil, err
 	}
 	rendered, err := renderPlan(plan)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkPlannedDirs(opts.Dir, rendered); err != nil {
-		return nil, err
-	}
-	if err := checkDestSymlinks(opts.Dir, rendered); err != nil {
-		return nil, err
-	}
-	leftovers, err := selfCheckUnpack(ctx, ext, data, rendered, plan, opts)
-	if err != nil {
+	if err := selfCheckUnpack(ctx, ext, data, rendered, plan, opts); err != nil {
 		return nil, err
 	}
 	result := buildUnpackResult(plan, rendered, opts)
-	result.LeftInPlace = leftovers
 	if opts.DryRun {
 		log.Debugf("dry-run: planned %d files", len(result.Files))
 		return result, nil
 	}
-	overwritten, err := writeUnpackTree(opts.Dir, rendered, opts.Force)
-	if err != nil {
+	if err := writeUnpackTree(opts.Dir, rendered); err != nil {
 		return nil, err
 	}
-	result.Overwritten = overwritten
 	return result, nil
 }
 
@@ -386,27 +364,7 @@ func checkUnpackTopLevel(root *yaml.Node, filename string) error {
 	return unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: the top level is %s, and fyaml folders need a map at the top", filename, kind))
 }
 
-func checkPlannedDirs(dir string, files map[string][]byte) error {
-	for _, rel := range sortedKeys(files) {
-		path := filepath.Join(dir, filepath.FromSlash(rel))
-		info, err := os.Lstat(path)
-		if err != nil {
-			continue
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("cannot write %s: %s is a symlink", rel, rel)
-		}
-		if info.IsDir() {
-			return fmt.Errorf("cannot write %s: a directory with that name already exists in %s", rel, dir)
-		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("cannot write %s: %s is not a regular file", rel, rel)
-		}
-	}
-	return nil
-}
-
-func checkDest(dir string, force bool) error {
+func checkDest(dir string) error {
 	// Clean drops a trailing slash, which would make Lstat follow a symlink.
 	info, err := os.Lstat(filepath.Clean(dir))
 	if err != nil {
@@ -425,47 +383,8 @@ func checkDest(dir string, force bool) error {
 	if err != nil {
 		return fmt.Errorf("failed to read destination %s: %w", dir, err)
 	}
-	if len(entries) > 0 && !force {
-		return unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("%s: %s (use --force to write into it)", ErrDestinationNotEmpty, dir))
-	}
-	return nil
-}
-
-func checkDestSymlinks(dir string, files map[string][]byte) error {
-	if _, err := os.Lstat(dir); err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return fmt.Errorf("failed to stat destination %s: %w", dir, err)
-	}
-	for _, rel := range sortedKeys(files) {
-		if !filepath.IsLocal(filepath.FromSlash(rel)) {
-			return fmt.Errorf("cannot write %s: path escapes %s", rel, dir)
-		}
-		parts := strings.Split(rel, "/")
-		cur := dir
-		for i, part := range parts {
-			cur = filepath.Join(cur, part)
-			info, err := os.Lstat(cur)
-			if err != nil {
-				if os.IsNotExist(err) {
-					break
-				}
-				return fmt.Errorf("failed to stat %s: %w", rel, err)
-			}
-			if info.Mode()&os.ModeSymlink != 0 {
-				shown := strings.Join(parts[:i+1], "/")
-				if i < len(parts)-1 || info.Mode()&os.ModeSymlink != 0 {
-					return fmt.Errorf("cannot write %s: %s is a symlink", rel, shown)
-				}
-			}
-			if i < len(parts)-1 && !info.IsDir() {
-				return fmt.Errorf("cannot write %s: %s is not a directory", rel, strings.Join(parts[:i+1], "/"))
-			}
-			if i == len(parts)-1 && !info.Mode().IsRegular() {
-				return fmt.Errorf("cannot write %s: %s is not a regular file", rel, rel)
-			}
-		}
+	if len(entries) > 0 {
+		return unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("destination %s is not empty: choose an empty or new folder", dir))
 	}
 	return nil
 }

@@ -121,7 +121,7 @@ func TestUnpack_StructuredResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Unpack: %v", err)
 	}
-	if result.Files == nil || result.Splits == nil || result.Kept == nil || result.Reordered == nil || result.Overwritten == nil || result.LeftInPlace == nil {
+	if result.Files == nil || result.Splits == nil || result.Kept == nil || result.Reordered == nil {
 		t.Fatalf("nil slice field: %#v", result)
 	}
 	if len(result.Splits) != 2 || result.Splits[1].Path != "jobs" || result.Splits[1].Kind != UnpackSplitMap {

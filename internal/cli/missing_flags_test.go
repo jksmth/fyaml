@@ -367,19 +367,14 @@ func resetPackFlags(t *testing.T) {
 	set("indent-lists", "false")
 	set("follow-external-symlinks", "false")
 	_ = unpackCmd.Flags().Set("dry-run", "false")
-	_ = unpackCmd.Flags().Set("force", "false")
 	unpackSplit = nil
 	unpackDryRun = false
-	unpackForce = false
 	unpackYAMLVersion = "auto"
 	_ = unpackCmd.Flags().Set("yaml-version", "auto")
 	if flag := unpackCmd.Flags().Lookup("split"); flag != nil {
 		flag.Changed = false
 	}
 	if flag := unpackCmd.Flags().Lookup("dry-run"); flag != nil {
-		flag.Changed = false
-	}
-	if flag := unpackCmd.Flags().Lookup("force"); flag != nil {
 		flag.Changed = false
 	}
 	set("no-includes", "false")

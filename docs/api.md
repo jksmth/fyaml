@@ -50,7 +50,7 @@ Splits a YAML file into a folder tree that `Pack` can render back.
 - `*UnpackResult` - Splits, kept entries, reorders, pack-back options, and files
 - `error` - Error if unpacking fails
 
-Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`). An empty file is an error: `cannot unpack FILE: it is empty`. Invalid YAML, including a map that repeats a key, is `ErrUnpackInvalidYAML`.
+Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. `Dir` must be a new or empty folder. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`). An empty file is an error: `cannot unpack FILE: it is empty`. Invalid YAML, including a map that repeats a key, is `ErrUnpackInvalidYAML`.
 
 ### `Pack`
 
@@ -348,13 +348,12 @@ type UnpackOptions struct {
     Dir    string   // Required: destination directory
     Split  []string // Dotted paths to split; empty splits each top-level map one level
     DryRun bool     // Plan, run destination checks, and self-check without writing
-    Force  bool     // Write planned files into a destination that is not empty
     YAMLVersion YAMLVersion // Same type and semantics as PackOptions.YAMLVersion; empty means auto
     Logger Logger   // Optional logger; same type and semantics as PackOptions.Logger
 }
 ```
 
-Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` and `Force` are off by default. List splitting will be added later.
+Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` is off by default. `Dir` must be a new or empty folder. List splitting will be added later.
 
 ### `UnpackResult`
 
@@ -365,8 +364,6 @@ type UnpackResult struct {
     Kept        []UnpackKept
     Reordered   []string
     PackBack    UnpackPackBack
-    Overwritten []string
-    LeftInPlace []string
 }
 
 func (r *UnpackResult) Tree() string
@@ -390,7 +387,7 @@ type UnpackPackBack struct {
 }
 ```
 
-`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is only a description when the key is an alias or not a scalar, because `--split` can't name those. `Reordered` lists the maps whose keys will pack in file name order. In `Splits` and `Reordered`, the top-level map has an empty path. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. `Force` fills `Overwritten` with existing files that were replaced and `LeftInPlace` with existing files that stayed. Slice fields are never nil; an unused list is an empty slice. Every reported path uses `--split` syntax, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`.
+`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is only a description when the key is an alias or not a scalar, because `--split` can't name those. `Reordered` lists the maps whose keys will pack in file name order. In `Splits` and `Reordered`, the top-level map has an empty path. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. Slice fields are never nil; an unused list is an empty slice. Every reported path uses `--split` syntax, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`.
 
 The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases.
 
@@ -782,7 +779,7 @@ if err != nil {
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
 - **ErrFileRequired** - Returned when unpack `File` is empty
-- **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty, and `Force` is false
+- **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty
 - **ErrUnpackInvalidYAML** - Returned when unpack input is not valid YAML, including a map that repeats a key
 - **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, or its top level is a list or scalar
 - **ErrInvalidSplitPath** - Returned when a `--split` path is malformed, or uses a list form such as `groups[name]`, which is not supported yet
