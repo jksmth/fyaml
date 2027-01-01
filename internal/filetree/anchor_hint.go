@@ -42,13 +42,27 @@ func (h *anchorHintPolicy) index() map[string][]string {
 	return h.idx
 }
 
-// definingFile returns the last file other than current that defines name.
-// Last among the other files matches the last-wins rule used when anchors
-// are enabled. An empty result means no other file defines it.
+// definingFile returns the file the suggested scope would resolve to.
+// Search uses the same nearest-first order as lookup: the alias folder, then
+// each parent folder, then anywhere else. At one level the last file is named.
+// An empty result means no other file defines it.
 func (h *anchorHintPolicy) definingFile(name, current string) string {
+	files := h.index()[name]
+	aliasDir := anchorDir(current)
+	for _, dir := range ancestorDirs(aliasDir) {
+		var other string
+		for _, file := range files {
+			if file != current && anchorDir(file) == dir {
+				other = file
+			}
+		}
+		if other != "" {
+			return other
+		}
+	}
 	var other string
-	for _, file := range h.index()[name] {
-		if file != current {
+	for _, file := range files {
+		if file != current && !onAncestorChain(aliasDir, anchorDir(file)) {
 			other = file
 		}
 	}
@@ -230,14 +244,9 @@ func (h *anchorHintPolicy) suggestion(name, aliasFile string) string {
 	if h == nil {
 		return "use --anchors global"
 	}
-	aliasDir := anchorDir(aliasFile)
-	for _, file := range h.index()[name] {
-		if file == aliasFile {
-			continue
-		}
-		if onAncestorChain(aliasDir, anchorDir(file)) {
-			return "use --anchors folder or --anchors global"
-		}
+	file := h.definingFile(name, aliasFile)
+	if file != "" && onAncestorChain(anchorDir(aliasFile), anchorDir(file)) {
+		return "use --anchors folder or --anchors global"
 	}
 	return "use --anchors global"
 }

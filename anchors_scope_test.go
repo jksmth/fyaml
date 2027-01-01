@@ -76,6 +76,22 @@ func TestPack_Anchors_Issue124(t *testing.T) {
 	}
 }
 
+func TestPack_Anchors_DocumentHintNamesNearestSibling(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"teamA/@defs.yml": "defaults: &defaults\n  owner: team-a\n",
+		"teamA/svc.yml":   "svc:\n  <<: *defaults\n  name: a1\n",
+		"teamB/@defs.yml": "defaults: &defaults\n  owner: team-b\n",
+	})
+	_, err := packScope(t, dir, AnchorsDocument, ModeCanonical, FormatYAML)
+	want := `unknown anchor "defaults" in teamA/svc.yml:2:7: it is defined in teamA/@defs.yml; use --anchors folder or --anchors global`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("document hint = %v, want %s", err, want)
+	}
+	if strings.Contains(err.Error(), "teamB/@defs.yml") {
+		t.Fatalf("document hint named the sibling definition: %v", err)
+	}
+}
+
 func TestPack_Anchors_FolderAmbiguous(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"teamA/@a.yml":  "defaults: &defaults\n  owner: a\n",

@@ -143,6 +143,25 @@ func TestAnchorHint_AnchorsOnUnchanged(t *testing.T) {
 	}
 }
 
+func TestAnchorHint_SiblingFoldersNameNearest(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"teamA/@defs.yml": "defaults: &defaults\n  owner: team-a\n",
+		"teamA/svc.yml":   "svc:\n  <<: *defaults\n  name: a1\n",
+		"teamB/@defs.yml": "defaults: &defaults\n  owner: team-b\n",
+	}, nil)
+	_, err := packMap(t, dir, &Options{PackDir: dir, Anchors: anchorsDocument})
+	assertErrorContains(t, err, `unknown anchor "defaults" in teamA/svc.yml:2:7: it is defined in teamA/@defs.yml; use --anchors folder or --anchors global`)
+	if strings.Contains(err.Error(), "teamB/@defs.yml") {
+		t.Fatalf("document hint named the sibling definition: %v", err)
+	}
+
+	_, err = packMap(t, dir, &Options{PackDir: dir, Anchors: anchorsFile})
+	assertErrorContains(t, err, `unknown anchor "defaults" in teamA/svc.yml:2:7: it is defined in teamA/@defs.yml; use --anchors folder or --anchors global`)
+	if strings.Contains(err.Error(), "teamB/@defs.yml") {
+		t.Fatalf("file hint named the sibling definition: %v", err)
+	}
+}
+
 func TestAnchorHint_LastOtherFile(t *testing.T) {
 	// z.yml sorts last among the files that define d, and that is the one named.
 	dir := createTestDir(t, map[string]string{
