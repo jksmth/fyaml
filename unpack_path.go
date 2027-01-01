@@ -37,7 +37,7 @@ func (s splitSeg) matches(key string) bool {
 // parseSplitPath parses a dotted --split path into a segment AST.
 // Each segment is a field, *, a quoted field in brackets, a group-by list
 // form, or a positional list form. List forms parse here and are rejected
-// later, at plan time.
+// in Unpack before planning.
 func parseSplitPath(path string) ([]splitSeg, error) {
 	if path == "" {
 		return nil, fmt.Errorf("%w: empty path", ErrInvalidSplitPath)
