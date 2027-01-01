@@ -398,11 +398,15 @@ The struct fields are the stable contract. `Tree()` and `Summary()` are presenta
 `UnpackReason` values are stable machine codes:
 
 - `not-selected` - the entry was outside the `--split` paths
-- `not-a-map` - a scalar, list, alias, or a map with no map children to split
+- `scalar`, `list`, `alias` - the value is not a map
+- `no-map-children` - a map with no map children, so a folder would hold only its `@` file
 - `empty-map` - an empty map that a packed file cannot hold
-- `unsafe-name` - an unsafe name, empty key, non-string key, case-insensitive collision, or the same name as a sibling after Unicode normalisation
-- `comment` - a comment on the key or value that a file or folder name cannot hold
+- `non-string-key` - the key is not a string, and a file or folder name packs as one
+- `unsafe-name` - the key is empty or cannot be a file or folder name
+- `name-collision` - a sibling would use the same file or folder name, for example because it differs only in case or is the same name after Unicode normalisation
+- `comment` - a comment on the key or value, or inside it, would be lost in a file or folder
 - `anchor` - an anchor on the value that a file or folder would drop
+- `alias-order` - a file or folder would pack an alias before the anchor it uses
 - `key-style` - quoting, a file-name quote, or a key tag that pack would change
 - `value-style` - flow style or an explicit tag on the value
 

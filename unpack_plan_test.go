@@ -29,7 +29,7 @@ func TestUnpack_StayReasons(t *testing.T) {
 		{
 			name: "not a map", body: "jobs:\n  build:\n    x: 1\n  name: ci\n",
 			split: []string{"jobs"}, want: []string{"kept jobs.name: scalar"},
-			reason: UnpackReasonNotAMap, path: "jobs.name", parent: filepath.Join("jobs", "@.yml"), present: "name: ci",
+			reason: UnpackReasonScalar, path: "jobs.name", parent: filepath.Join("jobs", "@.yml"), present: "name: ci",
 		},
 		{
 			name: "empty map", body: "a:\n  e: {}\n  g:\n    y: 2\n",
@@ -47,9 +47,9 @@ func TestUnpack_StayReasons(t *testing.T) {
 			reason: UnpackReasonComment, path: "jobs.lint", parent: filepath.Join("jobs", "@.yml"), present: "# lint job",
 		},
 		{
-			name: "anchor", body: "jobs:\n  zzz:\n    def: &perm\n      x: 1\n  aaa:\n    use: *perm\n",
+			name: "alias order", body: "jobs:\n  zzz:\n    def: &perm\n      x: 1\n  aaa:\n    use: *perm\n",
 			split: []string{"jobs"}, want: []string{"kept jobs.zzz:", "jobs.aaa"},
-			reason: UnpackReasonAnchor, path: "jobs.zzz", parent: filepath.Join("jobs", "@.yml"), present: "&perm",
+			reason: UnpackReasonAliasOrder, path: "jobs.zzz", parent: filepath.Join("jobs", "@.yml"), present: "&perm",
 		},
 		{
 			name: "key style", body: "jobs:\n  \"quoted\":\n    x: 1\n  ok:\n    y: 2\n",
@@ -92,6 +92,33 @@ func TestUnpack_StayReasons(t *testing.T) {
 				t.Errorf("%s missing %q:\n%s", tt.parent, tt.present, body)
 			}
 			assertPackBack(t, file, dest)
+		})
+	}
+}
+
+func TestUnpack_ReasonPerCause(t *testing.T) {
+	tests := []struct {
+		name, body, path string
+		want             UnpackReason
+	}{
+		{"alias", "jobs:\n  one: &x\n    a: 1\n  two: *x\n  three:\n    a: 1\n", "jobs.two", UnpackReasonAlias},
+		{"non-string key", "jobs:\n  1:\n    a: 1\n  two:\n    a: 1\n", "jobs.1", UnpackReasonNonStringKey},
+		{"case collision", "jobs:\n  A:\n    a: 1\n  a:\n    a: 1\n  two:\n    a: 1\n", "jobs.A", UnpackReasonNameCollision},
+		{"anchor on value", "jobs:\n  one: &x\n    a: 1\n  two:\n    a: 1\n", "jobs.one", UnpackReasonAnchor},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file := writeUnpackInput(t, "a.yml", tt.body)
+			result := unpackTo(t, file, unpackDest(t), UnpackOptions{Split: []string{"jobs"}})
+			for _, k := range result.Kept {
+				if k.Path == tt.path {
+					if k.Reason != tt.want {
+						t.Fatalf("reason = %q, want %q", k.Reason, tt.want)
+					}
+					return
+				}
+			}
+			t.Fatalf("%s was not kept: %#v", tt.path, result.Kept)
 		})
 	}
 }

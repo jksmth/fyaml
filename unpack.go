@@ -85,22 +85,36 @@ type UnpackReason string
 const (
 	// UnpackReasonNotSelected means the entry was outside the --split paths.
 	UnpackReasonNotSelected UnpackReason = "not-selected"
-	// UnpackReasonNotAMap means the value is not a map that unpack can split:
-	// a scalar, a list, an alias, or a map with no map children to split.
-	UnpackReasonNotAMap UnpackReason = "not-a-map"
+	// UnpackReasonScalar means the value is a scalar.
+	UnpackReasonScalar UnpackReason = "scalar"
+	// UnpackReasonList means the value is a list.
+	UnpackReasonList UnpackReason = "list"
+	// UnpackReasonAlias means the value is an alias.
+	UnpackReasonAlias UnpackReason = "alias"
+	// UnpackReasonNoMapChildren means the value is a map that has no map children,
+	// so a folder would hold nothing but its parent @ file.
+	UnpackReasonNoMapChildren UnpackReason = "no-map-children"
 	// UnpackReasonEmptyMap means an empty map stayed because a packed file
 	// cannot hold one.
 	UnpackReasonEmptyMap UnpackReason = "empty-map"
-	// UnpackReasonUnsafeName means the key cannot be a file or folder name:
-	// an unsafe name, an empty key, a non-string key, or a case-insensitive
-	// collision with a sibling.
+	// UnpackReasonNonStringKey means the key is not a string, and a file or
+	// folder name always packs as one.
+	UnpackReasonNonStringKey UnpackReason = "non-string-key"
+	// UnpackReasonUnsafeName means the key is empty or cannot be a file or
+	// folder name.
 	UnpackReasonUnsafeName UnpackReason = "unsafe-name"
-	// UnpackReasonComment means a comment on the key or value cannot be kept
-	// in a file or folder name.
+	// UnpackReasonNameCollision means the key and a sibling would use the same
+	// file or folder name, for example because they differ only in case.
+	UnpackReasonNameCollision UnpackReason = "name-collision"
+	// UnpackReasonComment means a comment on the key or value, or inside it, would
+	// be lost in a file or folder.
 	UnpackReasonComment UnpackReason = "comment"
 	// UnpackReasonAnchor means the value carries an anchor that a file or
 	// folder would drop.
 	UnpackReasonAnchor UnpackReason = "anchor"
+	// UnpackReasonAliasOrder means a file or folder would pack an alias before
+	// the anchor it uses.
+	UnpackReasonAliasOrder UnpackReason = "alias-order"
 	// UnpackReasonKeyStyle means the key's quoting, tag, or a file-name quote
 	// would change when packed back from a file name.
 	UnpackReasonKeyStyle UnpackReason = "key-style"

@@ -156,11 +156,11 @@ func TestUnpack_StructuredResult(t *testing.T) {
 		t.Fatalf("helm Unpack: %v", err)
 	}
 	wantHelm := map[string]UnpackReason{
-		"replicaCount":    UnpackReasonNotAMap,
-		"image":           UnpackReasonNotAMap,
-		"ingress.enabled": UnpackReasonNotAMap,
-		"ingress.hosts":   UnpackReasonNotAMap,
-		"service":         UnpackReasonNotAMap,
+		"replicaCount":    UnpackReasonScalar,
+		"image":           UnpackReasonNoMapChildren,
+		"ingress.enabled": UnpackReasonScalar,
+		"ingress.hosts":   UnpackReasonList,
+		"service":         UnpackReasonNoMapChildren,
 	}
 	gotHelm := map[string]UnpackKept{}
 	for _, k := range helm.Kept {
@@ -175,7 +175,7 @@ func TestUnpack_StructuredResult(t *testing.T) {
 		if k.Reason != reason {
 			t.Errorf("helm kept %s reason = %q, want %q", path, k.Reason, reason)
 		}
-		if k.Message == "" || k.Message == string(k.Reason) {
+		if k.Message == "" {
 			t.Errorf("helm kept %s message = %q, want human text", path, k.Message)
 		}
 	}

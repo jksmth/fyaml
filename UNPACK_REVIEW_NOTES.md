@@ -73,8 +73,8 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 | M1 failed write removes files it didn't create | done | `createTree` uses exclusive create and removes only what it created. The same flaw in the `--force` rollback is left for the decision above. |
 | M2 comments cause refusals | done | Byte comparison with the input in pack order. A trailing comment may move one level, as pack does to its own output. A map that would lose a comment stays whole with the `comment` reason. In a comment-heavy fuzz run, refusals fell from 340 to 47 of about 3,800, and the samples I checked were comments the parser really drops. |
 | A1 reported paths | done | `joinPath` writes `config["app.yaml"]`. A test parses the result with the `--split` parser. |
-| A2 reasons | in progress | One reason per cause, in place of `not-a-map`. |
-| A3 top-level map in the result | not started | Report it with an empty path, and remove `RootReordered`. |
+| A2 reasons | done | New: `scalar`, `list`, `alias`, `no-map-children`, `non-string-key`, `name-collision`, `alias-order`. Removed: `not-a-map`. |
+| A3 top-level map in the result | in progress | Report it with an empty path, and remove `RootReordered`. |
 | A4 list-form errors | not started | Use `ErrInvalidSplitPath`, and remove `ErrListSplitUnsupported`. |
 | A5 invalid input errors | not started | `ErrUnpackInvalidYAML`, with the cause wrapped. |
 | Low items and dead code | not started | Trailing-slash symlink, `foo` with `foo.yml`, Windows name characters, cancellation errors, quoted summary path, unused helpers. |

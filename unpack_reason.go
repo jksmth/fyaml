@@ -9,8 +9,8 @@ import (
 )
 
 func extractBlockReason(key, val *yaml.Node) (UnpackReason, string) {
-	if key.Kind != yaml.ScalarNode || !isStringKey(key) {
-		return UnpackReasonUnsafeName, "non-string key"
+	if !isStringKey(key) {
+		return UnpackReasonNonStringKey, "non-string key"
 	}
 	if reason, msg := unsafeNameReason(key.Value); reason != "" {
 		return reason, msg
@@ -21,14 +21,13 @@ func extractBlockReason(key, val *yaml.Node) (UnpackReason, string) {
 	if reason, msg := derivedKeyStay(key); reason != "" {
 		return reason, msg
 	}
-	if val.Kind == yaml.AliasNode {
-		return UnpackReasonNotAMap, "alias"
-	}
-	if val.Kind != yaml.MappingNode {
-		if val.Kind == yaml.SequenceNode {
-			return UnpackReasonNotAMap, "list"
-		}
-		return UnpackReasonNotAMap, "scalar"
+	switch val.Kind {
+	case yaml.AliasNode:
+		return UnpackReasonAlias, "alias"
+	case yaml.SequenceNode:
+		return UnpackReasonList, "list"
+	case yaml.ScalarNode:
+		return UnpackReasonScalar, "scalar"
 	}
 	if val.Anchor != "" {
 		return UnpackReasonAnchor, "anchor on value"
@@ -80,46 +79,29 @@ func yaml11BoolKey(s string) bool {
 	return false
 }
 
-func caseCollisions(m *yaml.Node) map[string][]string {
+// nameCollisions groups the keys of m that could use the same file or folder
+// name, by nameFold of each key. Every key in a group stays in the parent file.
+func nameCollisions(m *yaml.Node) map[string][]string {
 	groups := map[string][]string{}
-	if m == nil || m.Kind != yaml.MappingNode {
-		return nil
-	}
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		key := m.Content[i]
-		val := m.Content[i+1]
-		if reason, _ := extractBlockReason(key, val); reason != "" {
-			continue
-		}
-		lower := nameFold(key.Value)
-		groups[lower] = append(groups[lower], key.Value)
-	}
-	out := map[string][]string{}
-	for lower, names := range groups {
-		seen := map[string]bool{}
-		var uniq []string
-		for _, n := range names {
-			if seen[n] {
-				continue
-			}
-			seen[n] = true
-			uniq = append(uniq, n)
-		}
-		if len(uniq) > 1 {
-			out[lower] = uniq
+		if reason, _ := extractBlockReason(key, m.Content[i+1]); reason == "" {
+			groups[nameFold(key.Value)] = append(groups[nameFold(key.Value)], key.Value)
 		}
 	}
-	return out
+	for fold, names := range groups {
+		if len(names) == 1 {
+			delete(groups, fold)
+		}
+	}
+	return groups
 }
 
 func collisionMessage(name, sibling string) string {
-	if sibling != "" && nfcName(name) == nfcName(sibling) {
+	if nfcName(name) == nfcName(sibling) {
 		return "same name as a sibling after Unicode normalisation"
 	}
-	if sibling != "" && sibling != name {
-		return fmt.Sprintf("case-insensitive collision with %s", sibling)
-	}
-	return "case-insensitive collision with a sibling"
+	return fmt.Sprintf("case-insensitive collision with %s", sibling)
 }
 
 func derivedKeyStay(key *yaml.Node) (UnpackReason, string) {

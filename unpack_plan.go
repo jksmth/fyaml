@@ -171,7 +171,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	copyMapMeta(stayed, m)
 	var files []plannedFile
 	var extracted []string
-	collisions := caseCollisions(m)
+	collisions := nameCollisions(m)
 	keptMark := len(st.plan.kept)
 
 	for i := 0; i+1 < len(m.Content); i += 2 {
@@ -206,7 +206,7 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		return nil, "", nil
 	}
 	if msg, ok := st.forceStay[childDisplay]; ok {
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonAnchor, msg), "", nil
+		return st.stay(stayed, key, val, childDisplay, UnpackReasonAliasOrder, msg), "", nil
 	}
 	if reason, msg := extractBlockReason(key, val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
@@ -216,7 +216,7 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		if sibling == key.Value {
 			sibling = names[1]
 		}
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, collisionMessage(key.Value, sibling)), "", nil
+		return st.stay(stayed, key, val, childDisplay, UnpackReasonNameCollision, collisionMessage(key.Value, sibling)), "", nil
 	}
 	if atRoot || childSplitOne || hasDeeperSplit(childPath, st.specs) {
 		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, childSplitOne, stayed)
@@ -271,7 +271,7 @@ func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, at
 		appendMap(stayed, key, val)
 		return nil, "", nil
 	}
-	return st.stay(stayed, key, val, childDisplay, UnpackReasonNotAMap, "no map children to split"), "", nil
+	return st.stay(stayed, key, val, childDisplay, UnpackReasonNoMapChildren, "no map children to split"), "", nil
 }
 
 func childrenAreMaps(m *yaml.Node) bool {
