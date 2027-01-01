@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -156,11 +155,7 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
 		}
 		included := func(node *yaml.Node, file string) error { return recordTags(node, file, opts) }
-		applyIncluded := func(node *yaml.Node, absPath string) error {
-			data, err := os.ReadFile(absPath)
-			if err != nil {
-				return err
-			}
+		applyIncluded := func(node *yaml.Node, absPath string, data []byte) error {
 			rel := absPath
 			if opts != nil {
 				if r, relErr := filepath.Rel(n.packDirectory(opts), absPath); relErr == nil {

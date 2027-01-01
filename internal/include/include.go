@@ -118,22 +118,24 @@ func LoadFileText(path string, baseDir string, chroot string) (string, error) {
 // LoadFileFragment reads in and parses a given file returning a YAML node.
 // Paths are resolved relative to baseDir and must be within chroot.
 func LoadFileFragment(path string, baseDir string, chroot string) (*yaml.Node, error) {
-	return loadFileFragment(path, baseDir, chroot, nil)
+	node, _, err := loadFileFragment(path, baseDir, chroot, nil)
+	return node, err
 }
 
 // loadFileFragment parses path as a YAML node. loadOpts, when set, are applied
 // to that parse so aliases in the fragment can use the caller's anchor policy.
 // Paths are resolved relative to baseDir and must be within chroot.
-func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yaml.Option) (*yaml.Node, error) {
+// The returned bytes are the file contents that were parsed.
+func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yaml.Option) (*yaml.Node, []byte, error) {
 	absChroot, relPath, err := resolvePath(path, baseDir, chroot)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Use os.Root to read file - automatically prevents directory traversal
 	root, err := os.OpenRoot(absChroot)
 	if err != nil {
-		return nil, fmt.Errorf("could not open chroot %s: %w", chroot, err)
+		return nil, nil, fmt.Errorf("could not open chroot %s: %w", chroot, err)
 	}
 	defer func() {
 		_ = root.Close() // Ignore error in defer - resource cleanup
@@ -141,7 +143,7 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 
 	data, err := root.ReadFile(relPath)
 	if err != nil {
-		return nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
+		return nil, nil, fmt.Errorf("could not open %s for inclusion: %w", path, err)
 	}
 
 	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
@@ -172,9 +174,9 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
+		return nil, nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
-	return fragmentNode(node), nil
+	return fragmentNode(node), data, nil
 }
 
 // fragmentNode returns n, or a null scalar when the parser produced no node.
@@ -372,13 +374,13 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 		}
 		defer chain.leave()
 
-		fragment, err := loadFileFragment(includePath, baseDir, chroot, chain.loadOpts)
+		fragment, data, err := loadFileFragment(includePath, baseDir, chroot, chain.loadOpts)
 		if err != nil {
 			return err
 		}
 		fragment = fragmentNode(fragment)
 		if chain.apply != nil {
-			if err := chain.apply(fragment, absInclude); err != nil {
+			if err := chain.apply(fragment, absInclude, data); err != nil {
 				return err
 			}
 		}
@@ -525,11 +527,12 @@ func ProcessIncludesInFileWithOptions(node *yaml.Node, filePath, baseDir, chroot
 
 // FragmentApply is called after an included YAML file is parsed and before the
 // includes inside that file are processed. absPath is the included file.
-type FragmentApply func(n *yaml.Node, absPath string) error
+// data is the bytes the include loader already read for that file.
+type FragmentApply func(n *yaml.Node, absPath string, data []byte) error
 
 // ProcessIncludesInFileWithApply is ProcessIncludesInFileWithOptions with a hook
 // that can rewrite each included fragment, for example to apply YAML 1.1 rules
-// from that file's own %YAML header.
+// from that file's own %YAML header. data is the bytes already read for the file.
 func ProcessIncludesInFileWithApply(node *yaml.Node, filePath, baseDir, chroot, relBase string, included IncludedFunc, apply FragmentApply, loadOpts ...yaml.Option) error {
 	if relBase == "" {
 		relBase = chroot
