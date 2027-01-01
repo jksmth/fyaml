@@ -2226,9 +2226,10 @@
 <p><strong>Behavior:</strong></p>
 <ul>
 <li><strong>Chroot boundary</strong>: All includes must resolve to paths within the chroot boundary (defaults to pack directory)</li>
-<li><strong>Relative paths</strong>: File paths are resolved relative to the file containing the include</li>
-<li>For nested includes, paths in included files are resolved relative to the included file's location, not the original file</li>
-<li><strong>Absolute paths</strong>: Allowed but must be within the chroot boundary</li>
+<li><strong>Chroot-root paths</strong>: A path with a leading <code>/</code> resolves from the chroot root. <code>--chroot</code> defaults to DIR, so the plain case roots at DIR</li>
+<li><strong>Relative paths</strong>: Any other path is resolved relative to the file containing the include</li>
+<li>For nested includes, those paths in included files are resolved relative to the included file's location, not the original file</li>
+<li><strong>Absolute filesystem paths</strong>: Not supported. A leading <code>/</code> always means the chroot root</li>
 <li><strong>Nested includes</strong>:</li>
 <li><code>!include</code> supports nested includes — included YAML files can contain their own <code>!include</code>, <code>!include-text</code>, or <code>&lt;&lt;include()&gt;&gt;</code> directives</li>
 <li><code>!include-text</code> and <code>&lt;&lt;include()&gt;&gt;</code> are single-level only — the included text content is not processed for further includes</li>
@@ -2306,7 +2307,8 @@
 <li>If not set: Includes must be within the pack directory (DIR) - default behavior</li>
 <li>If set: Includes can come from outside DIR but must be within the chroot boundary</li>
 <li>Does NOT affect what gets packed - DIR still controls which files appear in output</li>
-<li>Does NOT affect path resolution - relative paths in <code>!include</code> tags remain relative to the file containing the tag</li>
+<li>A path with a leading <code>/</code> in <code>!include</code>, <code>!include-text</code>, or <code>&lt;&lt;include()&gt;&gt;</code> resolves from the chroot root</li>
+<li>Any other path remains relative to the file containing the include</li>
 </ul>
 <p><strong>Use Case: Shared Includes</strong></p>
 <p>The primary use case for <code>--chroot</code> is sharing include files across multiple configuration directories:</p>

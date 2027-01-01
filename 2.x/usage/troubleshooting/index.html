@@ -1266,7 +1266,7 @@
 <p><strong>Verify includes are working:</strong></p>
 <p>If includes should have been expanded, check:</p>
 <ul>
-<li>Include paths are relative to the file containing the include</li>
+<li>A path with a leading <code>/</code> resolves from the chroot root; any other path is relative to the file containing the include</li>
 <li>Included files exist and are within the chroot boundary (defaults to pack directory, or set via <code>--chroot</code>)</li>
 <li>Include syntax is correct (<code>!include</code>, <code>!include-text</code>, or <code>&lt;&lt;include()&gt;&gt;</code>)</li>
 <li>If including from outside the pack directory, use <code>--chroot</code> to set the security boundary</li>
