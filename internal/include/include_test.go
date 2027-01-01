@@ -161,9 +161,9 @@ func TestMaybeIncludeFile_EmbeddedAndMultiple(t *testing.T) {
 		{name: "exact does not rescan", input: "<<include(nested.txt)>>", want: "<<include(b.txt)>>"},
 		{name: "embedded does not rescan", input: "x <<include(nested.txt)>> y", want: "x <<include(b.txt)>> y"},
 		{name: "embedded keeps angle brackets", input: "pre <<include(angles.txt)>> post", want: "pre echo '<<something>>' post"},
-		{name: "missing exact", input: "<<include(missing.txt)>>", wantErr: "could not open"},
-		{name: "missing embedded", input: "see <<include(missing.txt)>>", wantErr: "could not open"},
-		{name: "missing second", input: "<<include(a.txt)>> <<include(missing.txt)>>", wantErr: "could not open"},
+		{name: "missing exact", input: "<<include(missing.txt)>>", wantErr: "cannot include"},
+		{name: "missing embedded", input: "see <<include(missing.txt)>>", wantErr: "cannot include"},
+		{name: "missing second", input: "<<include(a.txt)>> <<include(missing.txt)>>", wantErr: "cannot include"},
 		{name: "no directive", input: "plain text", want: "plain text"},
 	}
 
@@ -262,8 +262,8 @@ func TestMaybeIncludeFile_ErrorFileNotFound(t *testing.T) {
 	if err == nil {
 		t.Error("MaybeIncludeFile() expected error for missing file")
 	}
-	if !strings.Contains(err.Error(), "could not open") {
-		t.Errorf("MaybeIncludeFile() error = %v, want 'could not open'", err)
+	if !strings.Contains(err.Error(), "cannot include") {
+		t.Errorf("MaybeIncludeFile() error = %v, want 'cannot include'", err)
 	}
 }
 
@@ -456,8 +456,8 @@ func TestMaybeIncludeFile_ChrootRootPathEscapes(t *testing.T) {
 	if err == nil {
 		t.Error("MaybeIncludeFile() expected error for chroot-root path that escapes")
 	}
-	if !strings.Contains(err.Error(), "escapes chroot boundary") {
-		t.Errorf("MaybeIncludeFile() error = %v, want 'escapes chroot boundary'", err)
+	if !strings.Contains(err.Error(), "outside the chroot") {
+		t.Errorf("MaybeIncludeFile() error = %v, want 'outside the chroot'", err)
 	}
 }
 
@@ -494,14 +494,14 @@ func TestMaybeIncludeFile_RelativePathEscapesChroot(t *testing.T) {
 	if err == nil {
 		t.Error("MaybeIncludeFile() expected error for path escaping chroot")
 	}
-	if !strings.Contains(err.Error(), "escapes chroot boundary") {
-		t.Errorf("MaybeIncludeFile() error = %v, want 'escapes chroot boundary'", err)
+	if !strings.Contains(err.Error(), "outside the chroot") {
+		t.Errorf("MaybeIncludeFile() error = %v, want 'outside the chroot'", err)
 	}
 }
 
 func TestMaybeIncludeFile_OpenRootError(t *testing.T) {
 	// Test error when chroot doesn't exist
-	// The path validation catches this before os.OpenRoot, resulting in "escapes chroot boundary" error
+	// The path validation catches this before os.OpenRoot, resulting in "outside the chroot" error
 	tmpDir := t.TempDir()
 	nonexistentRoot := filepath.Join(tmpDir, "nonexistent")
 
@@ -511,9 +511,9 @@ func TestMaybeIncludeFile_OpenRootError(t *testing.T) {
 	}
 	// When chroot doesn't exist, filepath.Rel yields a path whose first element
 	// is ".." (for example "../test.sh"). That is a real parent element, so
-	// validation still reports "escapes chroot boundary" before os.OpenRoot.
-	if !strings.Contains(err.Error(), "escapes chroot boundary") {
-		t.Errorf("MaybeIncludeFile() error = %v, want 'escapes chroot boundary'", err)
+	// validation still reports "outside the chroot" before os.OpenRoot.
+	if !strings.Contains(err.Error(), "outside the chroot") {
+		t.Errorf("MaybeIncludeFile() error = %v, want 'outside the chroot'", err)
 	}
 }
 
@@ -532,9 +532,9 @@ func TestInlineIncludes_ErrorPropagation(t *testing.T) {
 		t.Error("InlineIncludes() expected error for invalid include")
 	}
 	// Error should be propagated from MaybeIncludeFile
-	// When chroot doesn't exist, this results in "escapes chroot boundary" error
-	if !strings.Contains(err.Error(), "escapes chroot boundary") {
-		t.Errorf("InlineIncludes() error = %v, want 'escapes chroot boundary'", err)
+	// When chroot doesn't exist, this results in "outside the chroot" error
+	if !strings.Contains(err.Error(), "outside the chroot") {
+		t.Errorf("InlineIncludes() error = %v, want 'outside the chroot'", err)
 	}
 }
 
@@ -871,8 +871,8 @@ func TestProcessIncludeTag_PathEscaping(t *testing.T) {
 	if err == nil {
 		t.Error("ProcessIncludeTag() expected error for path escaping")
 	}
-	if !strings.Contains(err.Error(), "escapes chroot boundary") {
-		t.Errorf("ProcessIncludeTag() error = %v, want 'escapes chroot boundary'", err)
+	if !strings.Contains(err.Error(), "outside the chroot") {
+		t.Errorf("ProcessIncludeTag() error = %v, want 'outside the chroot'", err)
 	}
 }
 
@@ -1583,10 +1583,10 @@ func TestResolvePath_DotDotPathElement(t *testing.T) {
 			_, rel, err := resolvePath(tt.path, tt.baseDir, absPack)
 			if tt.wantRel == "" {
 				if err == nil {
-					t.Fatalf("resolvePath(%q) succeeded with rel %q, want escapes chroot boundary", tt.path, rel)
+					t.Fatalf("resolvePath(%q) succeeded with rel %q, want outside the chroot", tt.path, rel)
 				}
-				if !strings.Contains(err.Error(), "escapes chroot boundary") {
-					t.Fatalf("resolvePath(%q) error = %v, want 'escapes chroot boundary'", tt.path, err)
+				if !strings.Contains(err.Error(), "outside the chroot") {
+					t.Fatalf("resolvePath(%q) error = %v, want 'outside the chroot'", tt.path, err)
 				}
 				return
 			}
@@ -1633,8 +1633,8 @@ func TestInclude_DotDotNamesAreNotEscapes(t *testing.T) {
 					if err == nil {
 						t.Fatalf("%s %q succeeded:\n%s", mechanism, tt.path, out)
 					}
-					if !strings.Contains(err.Error(), "escapes chroot boundary") {
-						t.Fatalf("%s %q error = %v, want 'escapes chroot boundary'", mechanism, tt.path, err)
+					if !strings.Contains(err.Error(), "outside the chroot") {
+						t.Fatalf("%s %q error = %v, want 'outside the chroot'", mechanism, tt.path, err)
 					}
 					return
 				}
@@ -1866,15 +1866,15 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("missing file", func(t *testing.T) {
 		_, _, err := loadFileFragment("missing.yml", tmpDir, absDir, opts)
-		if err == nil || !strings.Contains(err.Error(), "could not open missing.yml for inclusion") {
-			t.Fatalf("error = %v, want could not open missing.yml", err)
+		if err == nil || !strings.Contains(err.Error(), `cannot include "missing.yml": file not found`) {
+			t.Fatalf("error = %v, want missing.yml file not found", err)
 		}
 	})
 
 	t.Run("chroot escape", func(t *testing.T) {
 		_, _, err := loadFileFragment("../outside.yml", tmpDir, absDir, opts)
-		if err == nil || !strings.Contains(err.Error(), "escapes chroot boundary") {
-			t.Fatalf("error = %v, want escapes chroot boundary", err)
+		if err == nil || !strings.Contains(err.Error(), "outside the chroot") {
+			t.Fatalf("error = %v, want outside the chroot", err)
 		}
 	})
 
@@ -2046,8 +2046,8 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "escape.yml"), tmpDir, absDir, absDir, nil, plugin)
-		if err == nil || !strings.Contains(err.Error(), "escapes chroot boundary") {
-			t.Fatalf("error = %v, want escapes chroot boundary", err)
+		if err == nil || !strings.Contains(err.Error(), "outside the chroot") {
+			t.Fatalf("error = %v, want outside the chroot", err)
 		}
 	})
 

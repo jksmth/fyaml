@@ -48,6 +48,22 @@ fyaml /path/to/pack
 
 **Solution:** Re-run with a wider `--anchors` scope, or define the anchor in the same document. An anchor that no file defines reports `unknown anchor "d" in <file>:<line>:<col>: referenced`. Two definitions at the nearest level report an ambiguity error that names the alias and every candidate.
 
+**"cannot include \"nope.txt\" at g.yml:1:4: file not found"**
+
+- An `!include`, `!include-text`, or `<<include()>>` names a file that is not there
+- The message keeps the path as written and the file, line, and column of the include
+- A path with a leading `/` is looked up from the chroot root, so `cannot include "/scripts/c.yml" at g.yml:1:4: file not found` means `scripts/c.yml` is missing under that root
+- Including a directory reports `is a directory`
+
+**Solution:** Create the file, or correct the path. Relative paths are resolved from the file that contains the include.
+
+**"cannot include \"/../x.yml\" at app.yml:1:4: path is outside the chroot /tmp/ri3"**
+
+- The include path resolves outside the chroot boundary
+- `--chroot` defaults to the pack directory
+
+**Solution:** Move the file inside the chroot, or pass `--chroot` for a wider root that still contains the file.
+
 **"!include at m.yml:1:4 requires --includes to process it"**
 
 - A file contains `!include`, `!include-text`, or a `<<include(file)>>` directive, and includes were turned off with `--includes=false`

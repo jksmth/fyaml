@@ -167,7 +167,7 @@ command: <<include(scripts/hello.sh)>>
 run: echo <<include(scripts/hello.sh)>> && echo <<include(scripts/bye.sh)>>
 ```
 
-Replacement walks the original scalar once. Text brought in from a file is copied through unchanged, so a `<<include()>>` inside that file stays as written, and `<<` sequences in the file stay as written. A missing file is an error (`could not open path for inclusion`). The same rules apply to JSON strings: a value that is exactly the directive is replaced with the file contents, and a directive inside a longer JSON string is replaced in place.
+Replacement walks the original scalar once. Text brought in from a file is copied through unchanged, so a `<<include()>>` inside that file stays as written, and `<<` sequences in the file stay as written. A missing file is an error (`cannot include "path" at file.yml:1:4: file not found`). The same rules apply to JSON strings: a value that is exactly the directive is replaced with the file contents, and a directive inside a longer JSON string is replaced in place.
 
 ## Combining Include Mechanisms
 
