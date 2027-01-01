@@ -167,6 +167,10 @@ func (n *Node) basename() string {
 }
 
 func (n *Node) name() string {
+	// Directory names are keys as written. Only files drop their extension.
+	if n.Info.IsDir() {
+		return n.basename()
+	}
 	return strings.TrimSuffix(n.basename(), filepath.Ext(n.basename()))
 }
 

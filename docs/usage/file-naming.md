@@ -21,11 +21,18 @@ fyaml automatically ignores:
 
 ## File Name to Key Mapping
 
-The filename (without extension) becomes the key in the output:
+Only files lose their extension. The filename without that extension becomes the key in the output:
 
 - `item1.yml` → key: `item1`
 - `entity-item.yaml` → key: `entity-item`
 - `config.json` → key: `config`
+- `h.j.yml` → key: `h.j`
+
+Directory names are kept whole, including any dots:
+
+- `v1.0/` → key: `v1.0`
+- `a.b.c/` → key: `a.b.c`
+- `1.0/` → key: `'1.0'`
 
 A name that YAML would read as a boolean, null, or number is quoted in the packed file, so `no.yml` becomes `'no':` by default. `--quote` chooses those quotes. The same rule applies to directory names, in both canonical and preserve mode.
 
