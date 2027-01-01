@@ -67,7 +67,7 @@ const (
 
 // UnpackSplit is one map that Unpack split into files or folders.
 type UnpackSplit struct {
-	// Path is the dotted source path of the split map.
+	// Path is the split map, in --split syntax.
 	Path string
 	// Files are the files or folders written for this split, relative to Dir,
 	// using forward slashes on every OS. A folder path ends with /.
@@ -113,6 +113,8 @@ const (
 // Path is a display path for the summary. It is not guaranteed to be unique:
 // two keys can render to the same display path.
 type UnpackKept struct {
+	// Path is the entry, in --split syntax. An alias key or a key that is not a
+	// scalar has no --split form, so its path is only a description.
 	Path    string
 	Reason  UnpackReason
 	Message string

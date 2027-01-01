@@ -2,53 +2,62 @@ package fyaml
 
 import (
 	"errors"
+	"reflect"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 )
 
 func TestParseSplitPath(t *testing.T) {
 	tests := []struct {
-		in      string
-		want    string
-		wantErr error
-		kind    splitSegKind
-		key     string
-		quoted  bool
+		in   string
+		want []splitSeg
 	}{
-		{in: "jobs", want: "jobs", kind: segField, key: "jobs"},
-		{in: "jobs.*", want: "jobs.*"},
-		{in: "services.*.environment", want: "services.*.environment"},
-		{in: `config["app.yaml"]`, want: `config."app.yaml"`, kind: segField, key: "app.yaml", quoted: true},
-		{in: `["app.yaml"]`, want: `"app.yaml"`},
-		{in: "groups[name]", want: "groups.[name]", kind: segGroupBy, key: "name"},
-		{in: "rules[labels.severity]", want: "rules.[labels.severity]", kind: segGroupBy, key: "labels.severity"},
-		{in: "items[]", want: "items.[]", kind: segPositional},
-		{in: "", wantErr: ErrInvalidSplitPath},
-		{in: "jobs.", wantErr: ErrInvalidSplitPath},
-		{in: ".jobs", wantErr: ErrInvalidSplitPath},
-		{in: "jobs.**", wantErr: ErrInvalidSplitPath},
+		{in: "jobs", want: []splitSeg{{kind: segField, key: "jobs"}}},
+		{in: "jobs.*", want: []splitSeg{{kind: segField, key: "jobs"}, {kind: segWild}}},
+		{in: "services.*.environment", want: []splitSeg{{kind: segField, key: "services"}, {kind: segWild}, {kind: segField, key: "environment"}}},
+		{in: `config["app.yaml"]`, want: []splitSeg{{kind: segField, key: "config"}, {kind: segField, key: "app.yaml"}}},
+		{in: `["app.yaml"]`, want: []splitSeg{{kind: segField, key: "app.yaml"}}},
+		{in: "groups[name]", want: []splitSeg{{kind: segField, key: "groups"}, {kind: segGroupBy, key: "name"}}},
+		{in: "rules[labels.severity]", want: []splitSeg{{kind: segField, key: "rules"}, {kind: segGroupBy, key: "labels.severity"}}},
+		{in: "items[]", want: []splitSeg{{kind: segField, key: "items"}, {kind: segPositional}}},
+		{in: ""},
+		{in: "jobs."},
+		{in: ".jobs"},
+		{in: "jobs.**"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
 			got, err := parseSplitPath(tt.in)
-			if tt.wantErr != nil {
-				if !errors.Is(err, tt.wantErr) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			if tt.want == nil {
+				if !errors.Is(err, ErrInvalidSplitPath) {
+					t.Fatalf("error = %v, want ErrInvalidSplitPath", err)
 				}
 				return
 			}
-			if err != nil {
-				t.Fatalf("parseSplitPath(%q): %v", tt.in, err)
-			}
-			if formatSplitPath(got) != tt.want {
-				t.Errorf("path = %q, want %q", formatSplitPath(got), tt.want)
-			}
-			if tt.kind == 0 && tt.key == "" && !tt.quoted {
-				return
-			}
-			last := got[len(got)-1]
-			if last.kind != tt.kind || last.key != tt.key || last.quoted != tt.quoted {
-				t.Errorf("last segment = %#v", last)
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("parseSplitPath = %#v, %v, want %#v", got, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestJoinPath_ParsesAsSplit(t *testing.T) {
+	keys := []string{"jobs", "my key", " pad ", "a/b", "build:linux", "<<", "@x", "app.yaml", "", "*", "**", "x*", "a[0]", "]", `say "hi"`, "it's", "é"}
+	for _, key := range keys {
+		for _, parent := range []string{"", "config", `["a.b"]`} {
+			path := joinPath(parent, &yaml.Node{Kind: yaml.ScalarNode, Value: key})
+			got, err := parseSplitPath(path)
+			if err != nil {
+				t.Errorf("parseSplitPath(%q): %v", path, err)
+				continue
+			}
+			if last := got[len(got)-1]; last != (splitSeg{kind: segField, key: key}) {
+				t.Errorf("%q parsed as %#v, want key %q", path, last, key)
+			}
+			if parent != "" && len(got) != 2 {
+				t.Errorf("%q has %d segments, want 2", path, len(got))
+			}
+		}
 	}
 }

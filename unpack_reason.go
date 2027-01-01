@@ -188,31 +188,26 @@ func isStringKey(key *yaml.Node) bool {
 	}
 }
 
-func keyDisplay(key *yaml.Node) string {
-	if key.Kind == yaml.AliasNode {
-		name := key.Value
-		if name == "" && key.Alias != nil {
-			name = key.Alias.Anchor
-		}
-		if name == "" {
-			return "*alias"
-		}
-		return "*" + name
-	}
-	if key.Kind != yaml.ScalarNode {
-		return "non-string key"
-	}
-	if strings.Contains(key.Value, ".") {
-		return fmt.Sprintf("%q", key.Value)
-	}
-	return key.Value
-}
-
+// joinPath appends key to path in --split syntax. A name that --split would read
+// as more than one plain key is quoted, for example config["app.yaml"].
 func joinPath(path string, key *yaml.Node) string {
-	if path == "" {
-		return keyDisplay(key)
+	name := key.Value
+	switch {
+	case key.Kind == yaml.AliasNode:
+		name = "*" + aliasName(key)
+	case key.Kind != yaml.ScalarNode:
+		name = "non-scalar key"
+	case name == "" || strings.ContainsAny(name, `.[]*"'`):
+		quote := `"`
+		if strings.Contains(name, quote) {
+			quote = "'"
+		}
+		return path + "[" + quote + name + quote + "]"
 	}
-	return path + "." + keyDisplay(key)
+	if path == "" {
+		return name
+	}
+	return path + "." + name
 }
 
 func appendMap(m, key, val *yaml.Node) {

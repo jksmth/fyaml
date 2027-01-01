@@ -19,9 +19,8 @@ const (
 // Field and wild segments match map keys. Group-by and positional segments
 // are the list forms groups[name], rules[labels.severity] and items[].
 type splitSeg struct {
-	kind   splitSegKind
-	key    string
-	quoted bool
+	kind splitSegKind
+	key  string
 }
 
 func (s splitSeg) matches(key string) bool {
@@ -33,29 +32,6 @@ func (s splitSeg) matches(key string) bool {
 	default:
 		return false
 	}
-}
-
-func (s splitSeg) String() string {
-	switch s.kind {
-	case segWild:
-		return "*"
-	case segPositional:
-		return "[]"
-	case segGroupBy:
-		return "[" + s.key + "]"
-	}
-	if s.quoted || strings.ContainsAny(s.key, ".[]*\"'") {
-		return fmt.Sprintf("%q", s.key)
-	}
-	return s.key
-}
-
-func formatSplitPath(segs []splitSeg) string {
-	parts := make([]string, len(segs))
-	for i, s := range segs {
-		parts[i] = s.String()
-	}
-	return strings.Join(parts, ".")
 }
 
 // parseSplitPath parses a dotted --split path into a segment AST.
@@ -153,7 +129,7 @@ func parseQuotedField(path string, i int, rest string) (splitSeg, int, error) {
 		return splitSeg{}, 0, fmt.Errorf("%w: %q", ErrInvalidSplitPath, path)
 	}
 	consumed := i + 1 + 1 + end + 1 + 1
-	return splitSeg{kind: segField, key: key, quoted: true}, consumed, nil
+	return splitSeg{kind: segField, key: key}, consumed, nil
 }
 
 func splitPathMatches(path []string, spec []splitSeg) bool {
