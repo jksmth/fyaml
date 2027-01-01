@@ -23,12 +23,12 @@ func TestUnpack_StayReasons(t *testing.T) {
 	}{
 		{
 			name: "not selected", body: "name: ci\njobs:\n  build:\n    x: 1\n",
-			split: []string{"jobs"},
+			split:  []string{"jobs"},
 			reason: UnpackReasonNotSelected, path: "name", parent: "@.yml", present: "name: ci",
 		},
 		{
 			name: "not a map", body: "jobs:\n  build:\n    x: 1\n  name: ci\n",
-			split: []string{"jobs"},
+			split:  []string{"jobs"},
 			reason: UnpackReasonScalar, path: "jobs.name", parent: filepath.Join("jobs", "@.yml"), present: "name: ci",
 		},
 		{
@@ -277,22 +277,25 @@ func TestUnpack_NameSafety(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  café:\n    x: 1\n  cafe\u0301:\n    y: 2\n  CON:\n    z: 3\n  \"trail.\":\n    w: 4\n  Foo:\n    a: 1\n  foo:\n    b: 2\n  ok:\n    q: 5\n")
 	dest := unpackDest(t)
 	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
-	summary := result.Summary()
-	for _, want := range []string{
-		"same name as a sibling after Unicode normalisation",
-		"CON",
-		"trail.",
-		"case-insensitive collision",
-	} {
-		if !strings.Contains(summary, want) {
-			t.Errorf("summary missing %q:\n%s", want, summary)
+	want := map[string]UnpackReason{
+		"jobs.café":       UnpackReasonNameCollision,
+		"jobs.cafe\u0301": UnpackReasonNameCollision,
+		"jobs.CON":        UnpackReasonUnsafeName,
+		`jobs["trail."]`:  UnpackReasonUnsafeName,
+		"jobs.Foo":        UnpackReasonNameCollision,
+		"jobs.foo":        UnpackReasonNameCollision,
+	}
+	got := map[string]UnpackReason{}
+	for _, k := range result.Kept {
+		got[k.Path] = k.Reason
+	}
+	for path, reason := range want {
+		if got[path] != reason {
+			t.Errorf("kept %s reason = %q, want %q\nKept = %#v", path, got[path], reason, result.Kept)
 		}
 	}
-	if strings.Contains(summary, "case-insensitive collision") && strings.Count(summary, "Unicode normalisation") == 0 {
-		t.Errorf("NFC collision used only the case wording:\n%s", summary)
-	}
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "ok.yml")); err != nil {
-		t.Fatalf("safe key should split: %v\n%s", err, summary)
+		t.Fatalf("safe key should split: %v\n%s", err, result.Summary())
 	}
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "Foo.yml")); err == nil {
 		t.Fatal("Foo.yml should not be written")
