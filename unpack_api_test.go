@@ -101,6 +101,19 @@ func TestUnpack_TopLevelListOrScalar(t *testing.T) {
 	}
 }
 
+func TestUnpack_SummaryQuotesDir(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
+	for dir, want := range map[string]string{"out": "out", "my out": "'my out'", "it's": `'it'\''s'`} {
+		result, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dir, DryRun: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line := "pack back with: fyaml pack " + want + " -m preserve\n"; !strings.Contains(result.Summary(), line) {
+			t.Errorf("summary = %q, want %q", result.Summary(), line)
+		}
+	}
+}
+
 func TestUnpack_StructuredResult(t *testing.T) {
 	result, err := Unpack(context.Background(), UnpackOptions{
 		File: "testdata/unpack/actions.yml", Dir: "out", Split: []string{"jobs"}, DryRun: true,

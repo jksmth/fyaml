@@ -110,7 +110,6 @@ func splitSummaryNames(files []string) []string {
 }
 
 func formatUnpackSummary(result *UnpackResult) string {
-	dir := result.PackBack.Options.Dir
 	var b strings.Builder
 	for _, s := range result.Splits {
 		fmt.Fprintf(&b, "split %s into %s\n", mapLabel(s.Path), strings.Join(splitSummaryNames(s.Files), ", "))
@@ -130,7 +129,7 @@ func formatUnpackSummary(result *UnpackResult) string {
 	for _, path := range result.LeftInPlace {
 		fmt.Fprintf(&b, "left in place %s\n", path)
 	}
-	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", dir, strings.Join(result.PackBack.Flags, " "))
+	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", shellQuote(result.PackBack.Options.Dir), strings.Join(result.PackBack.Flags, " "))
 	return b.String()
 }
 
@@ -140,6 +139,13 @@ func mapLabel(path string) string {
 		return "top level"
 	}
 	return path
+}
+
+func shellQuote(s string) string {
+	if !strings.ContainsAny(s, " \t\n\"'\\$`&;|<>()*?[]#~!{}") {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func emptyRootFile(result *UnpackResult) string {
