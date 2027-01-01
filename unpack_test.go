@@ -379,6 +379,106 @@ func TestUnpack_DerivedKeyStayReasons(t *testing.T) {
 	}
 }
 
+func TestUnpack_EmptyAndFlowMapsStay(t *testing.T) {
+	tests := []struct {
+		name    string
+		body    string
+		split   []string
+		want    []string
+		parent  string
+		present []string
+	}{
+		{
+			name:    "empty map",
+			body:    "a:\n  e: {}\n  g:\n    y: 2\n",
+			split:   []string{"a"},
+			want:    []string{"kept a.e: empty map"},
+			parent:  filepath.Join("a", "@.yml"),
+			present: []string{"e: {}"},
+		},
+		{
+			name:    "flow map file",
+			body:    "a:\n  f: {x: 1}\n  g:\n    y: 2\n",
+			split:   []string{"a"},
+			want:    []string{"kept a.f: flow style can't be kept in a file"},
+			parent:  filepath.Join("a", "@.yml"),
+			present: []string{"f: {x: 1}"},
+		},
+		{
+			name:    "explicit !!map file",
+			body:    "a:\n  t: !!map\n    x: 1\n  g:\n    y: 2\n",
+			split:   []string{"a"},
+			want:    []string{"kept a.t: a !!map tag can't be kept in a file"},
+			parent:  filepath.Join("a", "@.yml"),
+			present: []string{"t: !!map"},
+		},
+		{
+			name:    "flow parent folder",
+			body:    "a: {e: {x: 1}, g: {y: 2}}\nb:\n  z: 3\n",
+			split:   []string{"a", "b"},
+			want:    []string{"kept a: flow style can't be kept in a folder"},
+			parent:  "@.yml",
+			present: []string{"a: {e: {x: 1}, g: {y: 2}}"},
+		},
+		{
+			name:    "tagged parent folder",
+			body:    "a: !MyMap\n  e:\n    x: 1\n  g:\n    y: 2\nb:\n  z: 3\n",
+			split:   []string{"a", "b"},
+			want:    []string{"kept a: its tag can't be kept in a folder"},
+			parent:  "@.yml",
+			present: []string{"a: !MyMap"},
+		},
+		{
+			name:    "flow folder child",
+			body:    "a:\n  e: {inner: {x: 1}}\n  g:\n    y: 2\n",
+			split:   []string{"a.*"},
+			want:    []string{"kept a.e: flow style can't be kept in a folder"},
+			parent:  filepath.Join("a", "@.yml"),
+			present: []string{"e: {inner: {x: 1}}"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file := writeUnpackInput(t, "in.yml", tt.body)
+			dest := filepath.Join(t.TempDir(), "out")
+			result := unpackTo(t, file, dest, UnpackOptions{Split: tt.split})
+			for _, want := range tt.want {
+				if !strings.Contains(result.Summary, want) {
+					t.Errorf("summary missing %q:\n%s", want, result.Summary)
+				}
+			}
+			body, err := os.ReadFile(filepath.Join(dest, tt.parent))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.present {
+				if !strings.Contains(string(body), want) {
+					t.Errorf("%s missing %q:\n%s", tt.parent, want, body)
+				}
+			}
+			got := packPreserve(t, dest)
+			want := preserveRender(t, file)
+			if string(got) != string(want) && !preserveEqualIgnoreMapOrder(got, want) {
+				t.Fatalf("pack-back mismatch\npacked:\n%s\nexpected:\n%s", got, want)
+			}
+		})
+	}
+}
+
+func TestUnpack_CustomTagMapFileStillSplits(t *testing.T) {
+	file := writeUnpackInput(t, "in.yml", "a:\n  t: !MyMap\n    x: 1\n  g:\n    y: 2\n")
+	dest := filepath.Join(t.TempDir(), "out")
+	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"a"}})
+	if _, err := os.Stat(filepath.Join(dest, "a", "t.yml")); err != nil {
+		t.Fatalf("custom-tagged map should become a file: %v\n%s", err, result.Summary)
+	}
+	got := packPreserve(t, dest)
+	want := preserveRender(t, file)
+	if string(got) != string(want) && !preserveEqualIgnoreMapOrder(got, want) {
+		t.Fatalf("pack-back mismatch\npacked:\n%s\nexpected:\n%s", got, want)
+	}
+}
+
 func TestUnpack_SelfCheckFailureHook(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  test:\n    y: 2\n")
 	dest := filepath.Join(t.TempDir(), "out")

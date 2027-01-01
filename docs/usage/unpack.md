@@ -44,6 +44,10 @@ Unpack splits only map values. These stay in the parent `@` file and are reporte
 - a key whose quoting or style can't be kept in a file name (`kept jobs.quoted: its quoting can't be kept in a file name`)
 - a key whose `!!str` tag can't be kept in a file name (`kept jobs.on: its tag can't be kept in a file name`)
 - a plain key that a file name would quote (`kept jobs.on: a file name would quote this key`)
+- an empty map (`kept a.e: empty map`)
+- a flow-style map that would become a file (`kept a.f: flow style can't be kept in a file`) or a folder (`kept a: flow style can't be kept in a folder`)
+- an explicit `!!map` tag on a map that would become a file (`kept a.t: a !!map tag can't be kept in a file`)
+- an explicit tag on a map that would become a folder (`kept a: its tag can't be kept in a folder`)
 - a map with no map children to split
 
 List splitting (`groups[name]`, `rules[labels.severity]`, `items[]`) is not supported yet. Those paths are rejected.

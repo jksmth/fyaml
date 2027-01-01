@@ -296,6 +296,11 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg) (*unpackPlan, e
 			plan.stayed = append(plan.stayed, stayNote{path: display, reason: reason})
 			continue
 		}
+		if reason := folderMapStayReason(val); reason != "" {
+			appendMap(stayed, key, val)
+			plan.stayed = append(plan.stayed, stayNote{path: display, reason: reason})
+			continue
+		}
 
 		// Root files merge and do not become keys, so a top-level map is
 		// always written as a folder.
@@ -402,6 +407,11 @@ func planSplitMap(m *yaml.Node, path []string, display, ext string, specs [][]sp
 		}
 
 		if childSplitOne || hasDeeperSplit(childPath, specs) {
+			if reason := folderMapStayReason(val); reason != "" {
+				appendMap(stayed, key, val)
+				stayedNotes = append(stayedNotes, stayNote{path: childDisplay, reason: reason})
+				continue
+			}
 			deeperOne := childSplitOne || wildcardPrefix(childPath, specs)
 			childFiles, childSplit, childStay, childReorder, wrote, err := planSplitMap(val, childPath, childDisplay, ext, specs, matched, deeperOne)
 			if err != nil {
@@ -409,6 +419,11 @@ func planSplitMap(m *yaml.Node, path []string, display, ext string, specs [][]sp
 			}
 			if !wrote {
 				if splitOne {
+					if reason := fileMapStayReason(val); reason != "" {
+						appendMap(stayed, key, val)
+						stayedNotes = append(stayedNotes, stayNote{path: childDisplay, reason: reason})
+						continue
+					}
 					body, dumpErr := dumpPreserve(val)
 					if dumpErr != nil {
 						return nil, nil, nil, nil, false, dumpErr
@@ -439,6 +454,11 @@ func planSplitMap(m *yaml.Node, path []string, display, ext string, specs [][]sp
 			continue
 		}
 
+		if reason := fileMapStayReason(val); reason != "" {
+			appendMap(stayed, key, val)
+			stayedNotes = append(stayedNotes, stayNote{path: childDisplay, reason: reason})
+			continue
+		}
 		body, err := dumpPreserve(val)
 		if err != nil {
 			return nil, nil, nil, nil, false, err
@@ -538,6 +558,39 @@ func extractBlockReason(key, val *yaml.Node, lowerNames map[string]string) strin
 		}
 	}
 	return ""
+}
+
+func fileMapStayReason(val *yaml.Node) string {
+	if val == nil || val.Kind != yaml.MappingNode {
+		return ""
+	}
+	if len(val.Content) == 0 {
+		return "empty map"
+	}
+	if val.Style&yaml.FlowStyle != 0 {
+		return "flow style can't be kept in a file"
+	}
+	if mapHasExplicitTag(val) && (val.Tag == "!!map" || val.Tag == "") {
+		return "a !!map tag can't be kept in a file"
+	}
+	return ""
+}
+
+func folderMapStayReason(val *yaml.Node) string {
+	if val == nil || val.Kind != yaml.MappingNode {
+		return ""
+	}
+	if val.Style&yaml.FlowStyle != 0 {
+		return "flow style can't be kept in a folder"
+	}
+	if mapHasExplicitTag(val) {
+		return "its tag can't be kept in a folder"
+	}
+	return ""
+}
+
+func mapHasExplicitTag(n *yaml.Node) bool {
+	return n != nil && n.Style&yaml.TaggedStyle != 0
 }
 
 var yaml11Base60Key = regexp.MustCompile(`^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?$`)
@@ -1060,7 +1113,12 @@ func stayReasonUsesColon(reason string) bool {
 	case "has a comment that a folder can't hold",
 		"its quoting can't be kept in a file name",
 		"its tag can't be kept in a file name",
-		"a file name would quote this key":
+		"a file name would quote this key",
+		"empty map",
+		"flow style can't be kept in a file",
+		"flow style can't be kept in a folder",
+		"a !!map tag can't be kept in a file",
+		"its tag can't be kept in a folder":
 		return true
 	}
 	return false
