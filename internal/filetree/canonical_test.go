@@ -554,7 +554,7 @@ func TestMarshalCanonical_KeyIdentityAcrossFiles(t *testing.T) {
 			"!!binary aGk=: 2\n", `"aGk=": 2`},
 		{"zero and negative zero are one key",
 			map[string]string{"@a.yml": "0.0: 1\n", "@b.yml": "-0.0: 2\n"},
-			"0.0: 2\n", `"0": 2`},
+			"0.0: 2\n", `"0.0": 2`},
 		{"a file replaces a scalar under its name",
 			map[string]string{"@a.yml": "foo: 1\n", "foo/x.yml": "a: 1\n"},
 			"foo:\n  x:\n    a: 1\n", `"x": {`},

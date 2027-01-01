@@ -12,7 +12,7 @@ legacy: yes
 quoted: "yes"
 ```
 
-`--normalize-values` writes the resolved value instead, which is the spelling earlier versions used: `0755` becomes `493`, `1.10` becomes `1.1`, a date becomes a timestamp, and quotes stay only where the value needs them. `--normalize-values` cannot be used with `--mode preserve`. JSON output always converts scalars to JSON types and ignores the flag.
+`--normalize-values` writes the resolved value instead, which is the spelling earlier versions used: `0755` becomes `493`, `1.10` becomes `1.1`, a date becomes a timestamp, and quotes stay only where the value needs them. `--normalize-values` cannot be used with `--mode preserve`. JSON output always converts scalar values to JSON types. JSON keys stay as written by default, and `--normalize-values` writes each key with the same spelling canonical YAML uses.
 
 `--quote` chooses the quotes fyaml adds. The default is `single`. By default that is only for keys fyaml creates from file names, such as `no.yml`. With `--normalize-values`, `--quote` also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized. `--quote legacy` and `--quote double` restore the other quote styles.
 
@@ -82,7 +82,7 @@ fyaml --format json --indent 4
 
 `--line-width` does not affect JSON. `encoding/json` writes each string on one line. Passing the flag with `--format json` is accepted and ignored, the same way `--quote` and `--indent-lists` apply only to YAML.
 
-JSON has no infinity or NaN, so a value that resolves to either is an error that names the value as written and its file, line, and column; mapping keys still become strings, the same as other non-string keys.
+JSON has no infinity or NaN, so a value that resolves to either is an error that names the value as written and its file, line, and column; mapping keys still become strings, the same as other non-string keys. By default a JSON key is the source text of the scalar, so `0x10` stays `"0x10"` and `~` stays `"~"`; `--normalize-values` writes the canonical YAML spelling instead.
 
 ## Binary Data
 
@@ -142,7 +142,7 @@ Preserve mode YAML also keeps custom tags, with two exceptions: it drops a tag o
 YAML allows map keys to be non-string types (numbers, booleans, etc.). **fyaml preserves these key types for YAML output** but normalizes them to strings for JSON output (JSON format requirement).
 
 - **YAML output** (both modes): Non-string keys are preserved. For example, `123: value` stays as `123: value`, and `0x10: value` stays as `0x10: value` unless `--normalize-values` is set.
-- **JSON output** (both modes): Non-string keys are converted to strings. For example, `123: value` becomes `"123": value`.
+- **JSON output** (both modes): Non-string keys are converted to strings. By default the string is the source text, so `0x10: value` becomes `"0x10": value`. `--normalize-values` uses the canonical YAML spelling, so that key becomes `"16": value`.
 
 **Example:**
 
@@ -168,11 +168,11 @@ true: boolean key
 }
 ```
 
-**Sort order:** Canonical mode sorts booleans and numbers first by value (`false` counts as 0 and `true` as 1), then null, then strings, then dates, then `!!binary` keys. In strings, digits sort by number, so `item2` comes before `item10`.
+**Sort order:** Canonical mode sorts booleans and numbers first by value (`false` counts as 0 and `true` as 1), then null, then strings, then dates, then `!!binary` keys. In strings, digits sort by number, so `item2` comes before `item10`. JSON keys keep the previous order: they sort by the string form of the resolved value, so changing the written spelling does not move a key.
 
 **Keys that become the same JSON string:** `1` and `"1"` are different keys in YAML but the same key in JSON. When a map has both, JSON output keeps the value of the one that comes last in the merged map, before sorting.
 
-**Merged keys:** In canonical YAML and in JSON, keys that arrive through a merge (`<<: *base`) keep their type, just like keys written in the map itself. `0x10: a` merged into another map is the number `16` there too, not the string `"0x10"`. Canonical YAML still writes the key as `0x10` unless `--normalize-values` is set.
+**Merged keys:** In canonical YAML and in JSON, keys that arrive through a merge (`<<: *base`) keep their type, just like keys written in the map itself. `0x10: a` merged into another map is the number `16` there too, not the string `"0x10"`. Canonical YAML and default JSON still write the key as `0x10` unless `--normalize-values` is set.
 
 A plain `<<` is a merge only as a map key. As a value it is the string `"<<"`.
 

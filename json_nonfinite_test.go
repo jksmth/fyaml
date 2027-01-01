@@ -60,7 +60,7 @@ func TestPack_JSON_NonFiniteKeysBecomeStrings(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", mode, err)
 		}
-		want := "{\n  \"+Inf\": 1,\n  \"-Inf\": 3,\n  \"NaN\": 2\n}"
+		want := "{\n  \".inf\": 1,\n  \"-.inf\": 3,\n  \".nan\": 2\n}"
 		if string(got) != want {
 			t.Errorf("%s JSON got:\n%s\nwant:\n%s", mode, got, want)
 		}

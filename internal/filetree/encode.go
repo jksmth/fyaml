@@ -66,7 +66,7 @@ func EncodeJSON(node *yaml.Node, opts *Options) ([]byte, error) {
 	}
 
 	var compact, out bytes.Buffer
-	if err := writeJSON(&compact, node); err != nil {
+	if err := writeJSON(&compact, node, opts); err != nil {
 		return nil, err
 	}
 	if err := json.Indent(&out, compact.Bytes(), "", strings.Repeat(" ", opts.EffectiveIndent())); err != nil {
@@ -77,7 +77,9 @@ func EncodeJSON(node *yaml.Node, opts *Options) ([]byte, error) {
 
 // checkJSONValues reports the first scalar value that JSON cannot represent.
 // Mapping keys are skipped: JSON keys are strings, so a key that resolves to
-// infinity or NaN is written with the same key-to-string rule as other keys.
+// infinity or NaN is written with the same key spelling as other keys. By
+// default that spelling is the source text; NormalizeValues uses the canonical
+// YAML spelling.
 func checkJSONValues(n *yaml.Node, origins *tagOrigins) error {
 	if n == nil {
 		return nil
@@ -121,17 +123,17 @@ func jsonNonFinite(n *yaml.Node) bool {
 	return ok && (math.IsInf(f, 0) || math.IsNaN(f))
 }
 
-func writeJSON(buf *bytes.Buffer, n *yaml.Node) error {
+func writeJSON(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 	switch n.Kind {
 	case yaml.MappingNode:
-		return writeJSONObject(buf, n)
+		return writeJSONObject(buf, n, opts)
 	case yaml.SequenceNode:
 		buf.WriteByte('[')
 		for i, child := range n.Content {
 			if i > 0 {
 				buf.WriteByte(',')
 			}
-			if err := writeJSON(buf, child); err != nil {
+			if err := writeJSON(buf, child, opts); err != nil {
 				return err
 			}
 		}
@@ -146,13 +148,22 @@ func writeJSON(buf *bytes.Buffer, n *yaml.Node) error {
 	}
 }
 
-// writeJSONObject writes a mapping with its keys sorted. JSON keys are strings, so
-// keys that differ only by type (1 and "1") become one key; the later value wins.
-func writeJSONObject(buf *bytes.Buffer, n *yaml.Node) error {
+// writeJSONObject writes a mapping with its keys sorted by the same resolved-value
+// string JSON used before: fmt.Sprint of the key's resolved value. Sorting by the
+// written spelling would change that order. JSON keys are strings, so keys whose
+// resolved values Sprint to the same text (1 and "1", or 1 and 1.0) become one
+// key; the later value wins, and the written key is the spelling of that later key.
+func writeJSONObject(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 	values := make(map[string]*yaml.Node, len(n.Content)/2)
+	texts := make(map[string]string, len(n.Content)/2)
 	keys := make([]string, 0, len(n.Content)/2)
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		id, err := scalarValue(n.Content[i])
+		keyNode := n.Content[i]
+		id, err := scalarValue(keyNode)
+		if err != nil {
+			return err
+		}
+		text, err := jsonKeySpelling(keyNode, opts)
 		if err != nil {
 			return err
 		}
@@ -161,6 +172,7 @@ func writeJSONObject(buf *bytes.Buffer, n *yaml.Node) error {
 			keys = append(keys, key)
 		}
 		values[key] = n.Content[i+1]
+		texts[key] = text
 	}
 	sort.Strings(keys)
 
@@ -169,16 +181,30 @@ func writeJSONObject(buf *bytes.Buffer, n *yaml.Node) error {
 		if i > 0 {
 			buf.WriteByte(',')
 		}
-		if err := writeJSONValue(buf, key); err != nil {
+		if err := writeJSONValue(buf, texts[key]); err != nil {
 			return err
 		}
 		buf.WriteByte(':')
-		if err := writeJSON(buf, values[key]); err != nil {
+		if err := writeJSON(buf, values[key], opts); err != nil {
 			return err
 		}
 	}
 	buf.WriteByte('}')
 	return nil
+}
+
+// jsonKeySpelling returns the JSON string for a mapping key. The default is the
+// source text without YAML quotes. NormalizeValues uses the spelling canonical
+// YAML writes for that key.
+func jsonKeySpelling(n *yaml.Node, opts *Options) (string, error) {
+	if !opts.normalizeValues() {
+		return n.Value, nil
+	}
+	key := *n
+	if err := canonicalizeScalar(&key, opts); err != nil {
+		return "", err
+	}
+	return key.Value, nil
 }
 
 func writeJSONValue(buf *bytes.Buffer, value any) error {

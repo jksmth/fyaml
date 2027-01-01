@@ -58,7 +58,8 @@ type Options struct {
 	JSON bool
 
 	// NormalizeValues rewrites scalars in canonical YAML from their resolved value
-	// instead of keeping them as written. JSON is always written from the value.
+	// instead of keeping them as written. JSON values are always written from the
+	// resolved value. JSON keys stay as written unless NormalizeValues is set.
 	NormalizeValues bool
 
 	// YAML dump style (used by DumperOptions)
