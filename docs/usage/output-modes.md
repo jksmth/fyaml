@@ -92,11 +92,12 @@ alpha: value-a
 
 When using JSON output format:
 
-- **Key order**: JSON output always sorts keys alphabetically regardless of mode
+- **Key order**: JSON output sorts keys the same way canonical YAML does, regardless of mode
+- **JSON keys**: By default each key is the source text of the scalar; `--normalize-values` writes the canonical YAML spelling
 - **Comments**: JSON doesn't support comments, so comments are lost regardless of mode
 - **Custom tags**: JSON doesn't support tags, so tags such as `!Ref` and `!!set` are dropped regardless of mode, with a warning for each
 - Both modes produce deterministic JSON output
 
 ```bash
-fyaml --format json --mode preserve    # Keys sorted alphabetically, comments lost
+fyaml --format json --mode preserve    # Keys sorted like canonical YAML, comments lost
 ```

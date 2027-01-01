@@ -56,6 +56,35 @@ func TestPack_YAMLVersion_ExplicitModes(t *testing.T) {
 	}
 }
 
+func TestPack_JSON_BooleanKeys(t *testing.T) {
+	dir := createTestDir(t, map[string]string{"b.yml": "true: t\nyes: y\n"})
+	got, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "{\n  \"true\": \"t\",\n  \"yes\": \"y\"\n}"; string(got) != want {
+		t.Fatalf("YAML 1.2 JSON keys:\n%s", got)
+	}
+
+	yesDir := createTestDir(t, map[string]string{"b.yml": "yes: kept\n"})
+	got, err = Pack(context.Background(), PackOptions{Dir: yesDir, Format: FormatJSON, YAMLVersion: YAMLVersion11})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// YAML 1.1 conversion rewrites the key node to true before JSON is written.
+	if want := "{\n  \"true\": \"kept\"\n}"; string(got) != want {
+		t.Fatalf("YAML 1.1 JSON keys:\n%s", got)
+	}
+
+	got, err = Pack(context.Background(), PackOptions{Dir: yesDir, Format: FormatJSON, YAMLVersion: YAMLVersion11, NormalizeValues: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "{\n  \"true\": \"kept\"\n}"; string(got) != want {
+		t.Fatalf("YAML 1.1 normalized JSON keys:\n%s", got)
+	}
+}
+
 func TestPack_YAMLVersion_JSONAndNormalize(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"config.yml": "%YAML 1.1\n---\nenabled: yes\nquoted: \"yes\"\n",

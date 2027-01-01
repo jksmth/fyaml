@@ -76,7 +76,7 @@ fyaml [global flags] [DIR] [flags]
 - `--indent-lists` - Indent block sequences under their key (default: false). `--compact-sequences` is an alias: true keeps compact lists, false is `--indent-lists`.
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
-- `--normalize-values` - Write canonical YAML values in a standard form (`0755` as `493`, `1.10` as `1.1`) instead of as written (default: false). Cannot be used with `--mode preserve`. JSON output ignores it.
+- `--normalize-values` - Write canonical YAML values in a standard form (`0755` as `493`, `1.10` as `1.1`) instead of as written (default: false). Cannot be used with `--mode preserve`. JSON values still convert to JSON types. JSON keys stay as written unless this flag is set, in which case they use the canonical YAML spelling.
 - `-o, --output string` - Write output to file. `-` writes to stdout, or reads stdin when used with `--check` (default: stdout)
 - `--quote string` - Style of quotes added to strings: `single`, `double`, or `legacy` (default: `single`). An empty value is rejected. Quotes already in the input stay as written unless `--normalize-values` is set.
 - `-V, --version` - Print version information and exit
@@ -904,7 +904,7 @@ fyaml -m preserve         # Preserve order and comments
 
 **Interaction with JSON Output:**
 
-- **Key order**: JSON output always sorts keys alphabetically regardless of mode (Go's JSON encoder behavior)
+- **Key order**: JSON output sorts keys the same way canonical YAML does, regardless of mode
 - **Comments**: JSON doesn't support comments, so comments are lost regardless of mode
 - **Custom tags**: JSON doesn't support tags, so they are dropped regardless of mode, with a warning for each
 - Both modes produce deterministic JSON output
@@ -946,7 +946,7 @@ fyaml -m preserve --yaml-version 1.1
 
 ### `--normalize-values`
 
-Rewrite canonical YAML scalars from their resolved value, for example `0755` as `493` and `1.10` as `1.1`. The default keeps values as written.
+Rewrite canonical YAML scalars from their resolved value, for example `0755` as `493` and `1.10` as `1.1`. A float keeps a float spelling, so `1.0` stays `1.0`. The default keeps values as written.
 
 **Usage:**
 
@@ -961,7 +961,7 @@ fyaml --normalize-values
 - Canonical YAML writes `0755`, `1.10`, dates, `~`, `yes` and quoted strings as they appear in the source
 - `--normalize-values` restores the rewritten spelling used by earlier versions
 - `--normalize-values` with `--mode preserve` is an error
-- JSON output always converts scalars to JSON types and ignores this flag
+- JSON values always convert to JSON types. JSON keys stay as written unless this flag is set, in which case they use the canonical YAML spelling
 - `--quote` styles quotes that fyaml adds. Quotes already in the input stay as written unless `--normalize-values` is set
 
 **See also:** [Usage Guide - Values as written](usage/output-format.md#values-as-written)

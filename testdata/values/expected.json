@@ -1,8 +1,8 @@
 {
+  "9": "nine",
   "16": {
     "from": "second"
   },
-  "9": "nine",
   "block": "line1\nline2\n",
   "core": "7",
   "count": 3,

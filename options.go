@@ -110,7 +110,8 @@ type PackOptions struct {
 
 	// NormalizeValues rewrites scalars in canonical YAML from their resolved value,
 	// for example 0755 as 493. The default (false) keeps values as written. JSON
-	// output always converts values to JSON types and ignores this field.
+	// values are always converted to JSON types. JSON keys stay as written unless
+	// NormalizeValues is set, in which case they use the canonical YAML spelling.
 	// NormalizeValues with ModePreserve is an error.
 	NormalizeValues bool
 

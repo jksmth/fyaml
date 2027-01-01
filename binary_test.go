@@ -187,9 +187,9 @@ func TestPack_Binary_KeyNormalisation(t *testing.T) {
 		"true: !!binary aGVsbG8=\n" +
 		"name: plain\n"
 	jsonWant := `{
+  "true": "aGVsbG8=",
   "123": "gIGC",
-  "name": "plain",
-  "true": "aGVsbG8="
+  "name": "plain"
 }`
 	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, false, false), canonYAML)
 	assertPack(t, packFiles(t, files, FormatYAML, ModePreserve, MergeShallow, false, false), preserveYAML)
@@ -206,7 +206,7 @@ func TestPack_Binary_BinaryKey(t *testing.T) {
 			t.Fatalf("binary key not preserved:\n%s", got)
 		}
 		js := packFiles(t, files, FormatJSON, mode, MergeShallow, false, false)
-		assertPack(t, js, "{\n  \"gIGC\": \"kept\",\n  \"name\": \"plain\"\n}")
+		assertPack(t, js, "{\n  \"name\": \"plain\",\n  \"gIGC\": \"kept\"\n}")
 	}
 }
 

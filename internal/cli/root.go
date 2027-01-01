@@ -168,7 +168,7 @@ func runPack(cmd *cobra.Command, args []string) error {
 	// Call the public API
 	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
-		if errors.As(err, new(*filetree.ReservedTagError)) || errors.As(err, new(*filetree.JSONValueError)) {
+		if errors.As(err, new(*filetree.ReservedTagError)) || errors.As(err, new(*filetree.JSONValueError)) || errors.As(err, new(*filetree.JSONKeyError)) {
 			return err
 		}
 		return fmt.Errorf("pack error: %w", err)

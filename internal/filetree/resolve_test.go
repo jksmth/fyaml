@@ -62,7 +62,7 @@ func TestResolveNode_MergedKeysKeepType(t *testing.T) {
 	if want := "x:\n" + wantMap + "xx:\n" + wantMap + "  name: a\n"; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	for _, key := range []string{`"16": "hex"`, `"true": "bool"`, `"\u003cnil\u003e": "none"`} {
+	for _, key := range []string{`"0x10": "hex"`, `"true": "bool"`, `"null": "none"`} {
 		if strings.Count(gotJSON, key) != 2 {
 			t.Errorf("JSON should contain %s in both maps, got:\n%s", key, gotJSON)
 		}
@@ -80,7 +80,7 @@ func TestResolveNode_SameKeyTwoSpellings(t *testing.T) {
 	if want := "0x1: last\na: 0\n"; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if want := "{\n  \"1\": \"last\",\n  \"a\": 0\n}"; gotJSON != want {
+	if want := "{\n  \"0x1\": \"last\",\n  \"a\": 0\n}"; gotJSON != want {
 		t.Errorf("got:\n%s\nwant:\n%s", gotJSON, want)
 	}
 }

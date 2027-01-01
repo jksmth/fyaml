@@ -1,6 +1,7 @@
 package filetree
 
 import (
+	"bytes"
 	"math"
 	"math/rand"
 	"strings"
@@ -9,8 +10,8 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Normalized values use go-yaml's spelling, so compare with what go-yaml writes
-// for the same document held in Go maps.
+// Normalized values use go-yaml's spelling, except floats, which keep a float
+// spelling so YAML 1.1 and 1.2 both read them as floats.
 func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 	scalars := []string{
 		"1", "+1", "0x10", "0755", "0o17", "0b101", "1_000", "-9223372036854775808", "18446744073709551615", "99999999999999999999",
@@ -34,6 +35,12 @@ func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 			assertNoError(t, err)
 			got, err := EncodeYAML(resolved, opts)
 			assertNoError(t, err)
+			if f, ok := mappingFloat(t, resolved, "v"); ok {
+				if spell := formatFloat(f); !strings.Contains(string(got), "v: "+spell+"\n") || !strings.Contains(string(got), "- "+spell+"\n") {
+					t.Errorf("quote %q: %s\ngot:\n%s\nwant float spelling %s", quote, scalar, got, spell)
+				}
+				continue
+			}
 			if string(got) != string(want) {
 				t.Errorf("quote %q: %s\ngot:\n%s\nwant:\n%s", quote, scalar, got, want)
 			}
@@ -41,8 +48,26 @@ func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 	}
 }
 
-// Canonical output uses go-yaml's key order. Normalized keys also use go-yaml's
-// spelling, so the written document can be compared with go-yaml's dump.
+func mappingFloat(t *testing.T, n *yaml.Node, key string) (float64, bool) {
+	t.Helper()
+	if n.Kind == yaml.DocumentNode {
+		n = n.Content[0]
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value != key {
+			continue
+		}
+		v, err := scalarValue(n.Content[i+1])
+		assertNoError(t, err)
+		f, ok := v.(float64)
+		return f, ok
+	}
+	t.Fatalf("missing key %s", key)
+	return 0, false
+}
+
+// Canonical output uses go-yaml's key order. Normalized float keys keep a float
+// spelling, so 2 and 2.0 stay two keys.
 func TestEncodeYAML_KeyOrderMatchesGoYAML(t *testing.T) {
 	keys := []string{
 		"true", "false", "null", "0", "1", "2", "10", "-5", "1.5", "2.0", "-.inf", ".inf", "1e3",
@@ -55,15 +80,50 @@ func TestEncodeYAML_KeyOrderMatchesGoYAML(t *testing.T) {
 	for range 300 {
 		rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
 		src := strings.Join(keys[:12], ": x\n") + ": x\n"
-		var value any
-		assertNoError(t, yaml.Load([]byte(src), &value))
-		want, err := yaml.Dump(value, (*Options)(nil).DumperOptions()...)
+		resolved, err := resolveNode(parseContent(t, src), nil)
 		assertNoError(t, err)
-		got, _ := canonicalOf(t, src, &Options{NormalizeValues: true})
-		if got != string(want) {
-			t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+		got, err := EncodeYAML(resolved, &Options{NormalizeValues: true})
+		assertNoError(t, err)
+		assertNormalizedKeysSorted(t, got)
+	}
+}
+
+func assertNormalizedKeysSorted(t *testing.T, got []byte) {
+	t.Helper()
+	keys := mappingKeyNodes(t, got)
+	if len(keys) != 12 {
+		t.Fatalf("got %d keys, want 12\n%s", len(keys), got)
+	}
+	for i := 1; i < len(keys); i++ {
+		prev, err := scalarValue(keys[i-1])
+		assertNoError(t, err)
+		cur, err := scalarValue(keys[i])
+		assertNoError(t, err)
+		if lessKey(cur, prev) {
+			t.Fatalf("keys out of order: %#v before %#v\n%s", prev, cur, got)
 		}
 	}
+	for _, key := range keys {
+		id, err := scalarValue(key)
+		assertNoError(t, err)
+		if f, ok := id.(float64); ok && key.Value != formatFloat(f) {
+			t.Fatalf("float key %q, want %s\n%s", key.Value, formatFloat(f), got)
+		}
+	}
+}
+
+func mappingKeyNodes(t *testing.T, doc []byte) []*yaml.Node {
+	t.Helper()
+	var n yaml.Node
+	assertNoError(t, yaml.Unmarshal(doc, &n))
+	if n.Kind == yaml.DocumentNode {
+		n = *n.Content[0]
+	}
+	keys := make([]*yaml.Node, 0, len(n.Content)/2)
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		keys = append(keys, n.Content[i])
+	}
+	return keys
 }
 
 // go-yaml does not order date and !!binary keys, so its output changed between runs.
@@ -169,9 +229,9 @@ func TestEncodeJSON(t *testing.T) {
 	}{
 		{"scalars", "[1, 0x10, 1.50, true, null, text, 2020-01-02, \"a<b\"]", `[1,16,1.5,true,null,"text","2020-01-02T00:00:00Z","a\u003cb"]`},
 		{"empty", "a: {}\nb: []\n", `{"a":{},"b":[]}`},
-		{"keys become strings and sort as text", "10: a\n9: b\ntrue: c\n3.14: d\nnull: e\n", `{"10":"a","3.14":"d","9":"b","\u003cnil\u003e":"e","true":"c"}`},
+		{"keys become strings and sort like canonical YAML", "10: a\n9: b\ntrue: c\n3.14: d\nnull: e\n", `{"true":"c","3.14":"d","9":"b","10":"a","null":"e"}`},
 		{"nested", "a:\n  1: [{2: x}]\n", `{"a":{"1":[{"2":"x"}]}}`},
-		{"keys that collide as text keep the last value", "1: a\n\"0x1\": b\n0b1: c\n1.0: d\n", `{"0x1":"b","1":"d"}`},
+		{"int and float keys stay apart", "1: a\n\"0x1\": b\n0b1: c\n1.0: d\n", `{"0b1":"c","1.0":"d","0x1":"b"}`},
 	}
 	for _, tt := range tests {
 		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
@@ -225,7 +285,7 @@ func TestEncodeJSON_NonFiniteValues(t *testing.T) {
 
 	got, err := EncodeJSON(parseContent(t, ".inf: 1\n.nan: 2\n"), nil)
 	assertNoError(t, err)
-	if compact := strings.NewReplacer("\n", "", " ", "").Replace(string(got)); compact != `{"+Inf":1,"NaN":2}` {
+	if compact := strings.NewReplacer("\n", "", " ", "").Replace(string(got)); compact != `{".inf":1,".nan":2}` {
 		t.Errorf("keys got %s", compact)
 	}
 
@@ -238,6 +298,102 @@ func TestEncodeJSON_NonFiniteValues(t *testing.T) {
 	if jsonNonFinite(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "nope"}) {
 		t.Fatal("an unreadable scalar is not treated as infinity or NaN")
 	}
+}
+
+func TestEncodeJSON_KeysAsWritten(t *testing.T) {
+	src := "~: a\n0x10: b\n1e3: c\n.inf: d\n1.0: e\n"
+	wantDefault := `{"1.0":"e","0x10":"b","1e3":"c",".inf":"d","~":"a"}`
+	wantNorm := `{"1.0":"e","16":"b","1000.0":"c",".inf":"d","null":"a"}`
+	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+		t.Run(string(mode), func(t *testing.T) {
+			node := parseContent(t, src)
+			if mode == ModeCanonical {
+				var err error
+				node, err = resolveNode(node, nil)
+				assertNoError(t, err)
+			}
+			got, err := EncodeJSON(node, &Options{Mode: mode})
+			assertNoError(t, err)
+			if compact := compactJSON(got); compact != wantDefault {
+				t.Errorf("default got %s, want %s", compact, wantDefault)
+			}
+			got, err = EncodeJSON(node, &Options{Mode: mode, NormalizeValues: true})
+			assertNoError(t, err)
+			if compact := compactJSON(got); compact != wantNorm {
+				t.Errorf("normalized got %s, want %s", compact, wantNorm)
+			}
+		})
+	}
+
+	got, err := EncodeJSON(parseContent(t, "hello: a\n\"0x10\": b\n'1.0': c\n"), nil)
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"0x10":"b","1.0":"c","hello":"a"}` {
+		t.Errorf("string keys got %s", compact)
+	}
+
+	resolvedBool, err := resolveNode(parseContent(t, "true: t\nfalse: f\nTrue: u\n"), nil)
+	assertNoError(t, err)
+	got, err = EncodeJSON(resolvedBool, nil)
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"false":"f","True":"u"}` {
+		t.Errorf("boolean keys got %s", compact)
+	}
+
+	got, err = EncodeJSON(parseContent(t, "1: a\n1.0: b\n"), nil)
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"1":"a","1.0":"b"}` {
+		t.Errorf("1 then 1.0 got %s", compact)
+	}
+	got, err = EncodeJSON(parseContent(t, "1.0: a\n1: b\n"), nil)
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"1":"b","1.0":"a"}` {
+		t.Errorf("1.0 then 1 got %s", compact)
+	}
+	got, err = EncodeJSON(parseContent(t, "1: a\n1.0: b\n"), &Options{NormalizeValues: true})
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"1":"a","1.0":"b"}` {
+		t.Errorf("normalized 1 and 1.0 got %s", compact)
+	}
+	resolvedHex, err := resolveNode(parseContent(t, "0x10: a\n16: b\n"), nil)
+	assertNoError(t, err)
+	got, err = EncodeJSON(resolvedHex, &Options{NormalizeValues: true})
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"16":"b"}` {
+		t.Errorf("normalized same int key got %s", compact)
+	}
+
+	got, err = EncodeJSON(parseContent(t, ": empty\n"), nil)
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"null":"empty"}` {
+		t.Errorf("empty key got %s", compact)
+	}
+
+	if _, err := jsonKeySpelling(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "nope"}, &Options{NormalizeValues: true}); err == nil {
+		t.Fatal("unreadable normalized key should fail")
+	}
+
+	bad := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+		{Kind: yaml.ScalarNode, Tag: "!!int", Value: "nope"},
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "x"},
+	}}
+	if _, err := EncodeJSON(bad, nil); err == nil {
+		t.Fatal("unreadable key should fail")
+	}
+	if _, err := EncodeJSON(bad, &Options{NormalizeValues: true}); err == nil {
+		t.Fatal("unreadable normalized mapping key should fail")
+	}
+
+	nested := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "a"},
+		{Kind: yaml.ScalarNode, Tag: "!!int", Value: "nope"},
+	}}
+	if err := writeJSONObject(&bytes.Buffer{}, nested, nil); err == nil {
+		t.Fatal("unreadable nested value should fail")
+	}
+}
+
+func compactJSON(b []byte) string {
+	return strings.NewReplacer("\n", "", " ", "").Replace(string(b))
 }
 
 func TestEncode_NilNode(t *testing.T) {
