@@ -71,13 +71,13 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		return nil, err
 	}
 
-	// With anchors enabled, one plugin resolves aliases against earlier anchors
-	// in this document, earlier documents in this file, then the tree registry.
-	// With anchors disabled, the hint policy keeps that document scope and, on
-	// an unknown alias, reports when another file defines the name.
+	// With folder or global anchors, the plugin resolves aliases against earlier
+	// anchors in this document, then the scoped registry. Document scope keeps
+	// YAML's own rule and, on an unknown alias, reports when another file
+	// defines the name.
 	loaderOpts := []yaml.Option{}
-	if opts != nil && opts.EnableAnchors {
-		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPlugin(opts)))
+	if opts != nil && opts.sharedAnchors() {
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
 	} else if plugin := anchorHintPlugin(opts, n); plugin != nil {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
@@ -161,10 +161,22 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		// alias in a file reached only via !include resolves against the tree
 		// anchor table when anchors are enabled (#135).
 		var loadOpts []yaml.Option
-		if opts.EnableAnchors {
-			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
+		if opts.sharedAnchors() {
+			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
 		}
-		included := func(node *yaml.Node, file string) error { return recordTags(node, file, opts) }
+		included := func(node *yaml.Node, file, siteAnchor string) error {
+			if err := recordTags(node, file, opts); err != nil {
+				return err
+			}
+			// An anchor written on the !include belongs to the file that wrote it,
+			// not to the included fragment.
+			if siteAnchor != "" {
+				if origins := opts.origins(); origins != nil {
+					origins.files[node] = n.packRelPath(opts)
+				}
+			}
+			return nil
+		}
 		applyIncluded := func(node *yaml.Node, absPath string, data []byte) error {
 			rel := absPath
 			if opts != nil {

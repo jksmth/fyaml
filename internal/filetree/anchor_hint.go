@@ -10,7 +10,7 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// anchorHintPolicy is the Alias-Data policy used when --enable-anchors is off.
+// anchorHintPolicy is the Alias-Data policy used when anchors stay document-scoped.
 // Aliases resolve against anchors defined earlier in the same document, which
 // is go-yaml's ordinary document scope. An alias that is not in that document
 // consults a name index of the pack and reports another file that defines it.
@@ -105,7 +105,7 @@ func (c *anchorHintCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 		return nil, false, nil
 	}
 	if file := c.h.definingFile(name, c.file); file != "" {
-		return nil, false, fmt.Errorf("unknown anchor %q in %s: it is defined in %s; cross-file anchors need --enable-anchors", name, c.file, file)
+		return nil, false, fmt.Errorf("unknown anchor %q in %s: it is defined in %s; %s", name, c.file, file, c.h.suggestion(name, c.file))
 	}
 	return nil, false, nil
 }
@@ -199,6 +199,25 @@ func walkAnchors(n *yaml.Node, fn func(string)) {
 	for _, child := range n.Content {
 		walkAnchors(child, fn)
 	}
+}
+
+// suggestion names the --anchors value that would make the definition visible.
+// Folder scope is enough when any other file that defines the name is an @ file
+// in the alias file's folder or an ancestor, including a root @ file. Any other
+// cross-file definition needs global scope.
+func (h *anchorHintPolicy) suggestion(name, aliasFile string) string {
+	if h == nil {
+		return "use --anchors global"
+	}
+	for _, file := range h.index()[name] {
+		if file == aliasFile {
+			continue
+		}
+		if isAtFile(file) && folderVisible(anchorDir(file), anchorDir(aliasFile)) {
+			return "use --anchors folder or --anchors global"
+		}
+	}
+	return "use --anchors global"
 }
 
 var (

@@ -16,11 +16,11 @@ func scalarNode(value string) *yaml.Node {
 func TestFyamlAnchors_ResolutionOrder(t *testing.T) {
 	regNode := scalarNode("from-registry")
 	other := scalarNode("from-other")
-	reg := &anchorRegistry{anchors: map[string]*yaml.Node{
-		"name":  regNode,
-		"other": other,
+	reg := &anchorRegistry{scope: anchorsGlobal, defs: []anchorDef{
+		{name: "name", node: regNode},
+		{name: "other", node: other},
 	}}
-	p := newFyamlAnchors(reg)
+	p := newFyamlAnchors(reg, anchorsGlobal)
 	ctx, err := p.NewAliasDataContext(yaml.AliasDataServices{})
 	if err != nil {
 		t.Fatalf("NewAliasDataContext: %v", err)
@@ -86,7 +86,7 @@ func TestFyamlAnchors_ResolutionOrder(t *testing.T) {
 }
 
 func TestFyamlAnchors_NilRegistry(t *testing.T) {
-	p := newFyamlAnchors(nil)
+	p := newFyamlAnchors(nil, anchorsGlobal)
 	ctx, err := p.NewAliasDataContext(yaml.AliasDataServices{})
 	if err != nil {
 		t.Fatalf("NewAliasDataContext: %v", err)
@@ -104,10 +104,10 @@ func TestFyamlAnchors_NilRegistry(t *testing.T) {
 }
 
 func TestAnchorPlugin_ReusedAndTracksRegistry(t *testing.T) {
-	reg1 := &anchorRegistry{anchors: map[string]*yaml.Node{}}
-	opts := &Options{anchorRegistry: reg1}
-	p1 := anchorPlugin(opts).(*fyamlAnchors)
-	p2 := anchorPlugin(opts).(*fyamlAnchors)
+	reg1 := &anchorRegistry{}
+	opts := &Options{anchorRegistry: reg1, Anchors: anchorsGlobal}
+	p1 := anchorPlugin(opts)
+	p2 := anchorPlugin(opts)
 	if p1 != p2 {
 		t.Fatal("anchorPlugin created a second plugin for the same Options")
 	}
@@ -115,9 +115,9 @@ func TestAnchorPlugin_ReusedAndTracksRegistry(t *testing.T) {
 		t.Fatal("plugin registry was not set")
 	}
 
-	reg2 := &anchorRegistry{anchors: map[string]*yaml.Node{"n": scalarNode("v")}}
+	reg2 := &anchorRegistry{scope: anchorsGlobal, defs: []anchorDef{{name: "n", node: scalarNode("v")}}}
 	opts.anchorRegistry = reg2
-	p3 := anchorPlugin(opts).(*fyamlAnchors)
+	p3 := anchorPlugin(opts)
 	if p3 != p1 || p3.registry != reg2 {
 		t.Fatal("anchorPlugin did not refresh the registry pointer")
 	}
@@ -162,7 +162,7 @@ func TestEnableAnchors_DocumentPrelude(t *testing.T) {
 				t.Run(string(mode), func(t *testing.T) {
 					tree, err := NewTree(dir)
 					assertNoError(t, err)
-					opts := &Options{EnableAnchors: true, Mode: mode}
+					opts := &Options{Anchors: "global", Mode: mode}
 					result, err := tree.Marshal(opts)
 					assertNoError(t, err)
 
@@ -208,29 +208,25 @@ func TestEnableAnchors_ExplicitEmptyDocumentStillRejected(t *testing.T) {
 			dir := createTestDir(t, files, nil)
 			tree, err := NewTree(dir)
 			assertNoError(t, err)
-			_, err = tree.Marshal(&Options{EnableAnchors: anchors, Mode: ModeCanonical})
+			_, err = tree.Marshal(&Options{Anchors: anchorScopeFlag(anchors), Mode: ModeCanonical})
 			assertErrorContains(t, err, "expected map for document 1, got 8")
 		})
 	}
 }
 
 func TestEnableAnchors_DottedAnchorNames(t *testing.T) {
-	// b-later.yml is collected after a-local.yml, so the registry's last-wins
-	// value is port 9. The alias in a-local.yml is defined in that file and
-	// must keep port 2. c-cross.yml has no local definition and follows the registry.
+	// A local alias still binds to the anchor in the same document.
+	// A second definition of the same name is an error under global scope.
 	dir := createTestDir(t, map[string]string{
 		"a-local.yml": `service: &base.cfg
   port: 2
 got: *base.cfg
 `,
-		"b-later.yml": `base: &base.cfg
-  port: 9
-`,
 		"c-cross.yml": `from_registry: *base.cfg
 `,
 	}, nil)
 
-	opts := &Options{EnableAnchors: true, Mode: ModeCanonical}
+	opts := &Options{Anchors: "global", Mode: ModeCanonical}
 	got, err := packMap(t, dir, opts)
 	assertNoError(t, err)
 
@@ -239,8 +235,8 @@ got: *base.cfg
 		t.Errorf("local dotted anchor port = %v, want 2", local["port"])
 	}
 	cross := getNestedMap(t, got, "from_registry")
-	if cross["port"] != 9 {
-		t.Errorf("cross-file dotted anchor port = %v, want 9", cross["port"])
+	if cross["port"] != 2 {
+		t.Errorf("cross-file dotted anchor port = %v, want 2", cross["port"])
 	}
 	if opts.anchorPlugin == nil || !reflect.DeepEqual(opts.anchorPlugin.Used(), []string{"base.cfg"}) {
 		used := []string(nil)
@@ -249,11 +245,20 @@ got: *base.cfg
 		}
 		t.Fatalf("Used = %v, want [base.cfg]", used)
 	}
+
+	dup := createTestDir(t, map[string]string{
+		"a-local.yml": "service: &base.cfg\n  port: 2\n",
+		"b-later.yml": "base: &base.cfg\n  port: 9\n",
+	}, nil)
+	_, err = packMap(t, dup, &Options{Anchors: "global", Mode: ModeCanonical})
+	assertErrorContains(t, err, `anchor "base.cfg" is defined more than once`)
+	assertErrorContains(t, err, "a-local.yml:")
+	assertErrorContains(t, err, "b-later.yml:")
 }
 
 func TestEnableAnchors_MultiDocumentRedefinition(t *testing.T) {
-	// Registry last-wins stores doc2 (source: doc2). An alias before that
-	// redefinition must still see doc1, and an alias after it must see doc2.
+	// Global scope treats a second definition of the same name as an error,
+	// including a redefinition in a later document of the same file.
 	dir := createTestDir(t, map[string]string{
 		"a-registry.yml": `item: &item
   source: registry
@@ -269,9 +274,25 @@ after: *item
 `,
 	}, nil)
 
-	got, err := packMap(t, dir, &Options{EnableAnchors: true, Mode: ModeCanonical})
-	assertNoError(t, err)
+	_, err := packMap(t, dir, &Options{Anchors: "global", Mode: ModeCanonical})
+	assertErrorContains(t, err, `anchor "item" is defined more than once`)
+}
 
+func TestDocumentScope_SameDocumentRedefinition(t *testing.T) {
+	// YAML's own rule: a later definition in the same document wins for
+	// aliases that follow it.
+	dir := createTestDir(t, map[string]string{
+		"svc.yml": `first: &item
+  source: doc1
+before: *item
+second: &item
+  source: doc2
+after: *item
+`,
+	}, nil)
+
+	got, err := packMap(t, dir, &Options{Mode: ModeCanonical})
+	assertNoError(t, err)
 	before := getNestedMap(t, got, "before")
 	if before["source"] != "doc1" {
 		t.Errorf("alias before redefinition source = %v, want doc1", before["source"])
@@ -313,7 +334,7 @@ func marshalErr(t *testing.T, dir string, anchors bool, mode Mode) error {
 	t.Helper()
 	tree, err := NewTree(dir)
 	assertNoError(t, err)
-	_, err = tree.Marshal(&Options{EnableAnchors: anchors, Mode: mode})
+	_, err = tree.Marshal(&Options{Anchors: anchorScopeFlag(anchors), Mode: mode})
 	if err == nil {
 		t.Fatal("expected marshal error")
 	}

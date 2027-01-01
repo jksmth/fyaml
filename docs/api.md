@@ -202,6 +202,33 @@ if err != nil {
 // version == fyaml.YAMLVersion11
 ```
 
+### `ParseAnchorScope`
+
+```go
+func ParseAnchorScope(s string) (AnchorScope, error)
+```
+
+Parses an anchors scope string and returns the corresponding AnchorScope type.
+
+**Parameters:**
+
+- `s` - Scope string (`document`, `folder`, or `global`). An empty string is rejected.
+
+**Returns:**
+
+- `AnchorScope` - The parsed scope constant
+- `error` - Returns `ErrInvalidAnchors` if the value is invalid. The error quotes the invalid value and lists the valid ones.
+
+**Example:**
+
+```go
+scope, err := fyaml.ParseAnchorScope("folder")
+if err != nil {
+    log.Fatal(err)
+}
+// scope == fyaml.AnchorsFolder
+```
+
 ### `Check`
 
 ```go
@@ -302,7 +329,7 @@ type PackOptions struct {
     Mode                   Mode          // Output mode (default: ModeCanonical)
     Merge                  MergeStrategy // Merge strategy (default: MergeShallow)
     Includes               Includes      // Process include directives (default: IncludesOn)
-    EnableAnchors          bool          // Enable anchor references across files
+    Anchors                AnchorScope   // document, folder, or global (default: document)
     FollowExternalSymlinks bool          // Pack file symlinks that resolve outside the pack directory
     YAMLVersion            YAMLVersion   // auto, 1.1, or 1.2 (default: auto)
     NormalizeValues        bool          // Rewrite canonical YAML values from their resolved form
@@ -322,7 +349,7 @@ type PackOptions struct {
 - **Mode** - Output mode. Defaults to `ModeCanonical` if empty.
 - **Merge** - Merge strategy. Defaults to `MergeShallow` if empty. The type is `MergeStrategy`.
 - **Includes** - Whether `!include`, `!include-text`, and `<<include()>>` directives are processed. Defaults to `IncludesOn` if empty. Each `<<include(path)>>` in a scalar is replaced in place, including when other text surrounds it and when one value holds several. With `IncludesOff`, those forms stay in the document and a warning is logged for each `!include` tag, `!include-text` tag, and scalar that contains one or more `<<include()>>` directives. A nil `Logger` drops the warning. Matches the `--includes` CLI flag.
-- **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. When false, an alias whose anchor is defined in another file fails with an error that names that file and `--enable-anchors`. An unknown alias that no other file defines keeps the ordinary unknown-anchor error.
+- **Anchors** - How far anchors are shared. Empty means `AnchorsDocument`: an anchor is visible only inside its own `---` document. `AnchorsFolder` shares anchors defined in `@` files with that folder and every folder below it; a regular file's anchors stay document-local. `AnchorsGlobal` shares every anchor across the whole tree. Defining the same name twice in one scope returns an error that names both locations. Unknown values return `ErrInvalidAnchors`. Matches the `--anchors` CLI flag.
 - **FollowExternalSymlinks** - If true, file symlinks whose targets resolve outside the pack directory are packed. The default (`false`) fails the pack for those links. Directory symlinks are never followed. Dangling file symlinks always fail the pack. This applies to files in the tree only; `!include`, `!include-text`, and `<<include()>>` are unchanged. Matches the `--follow-external-symlinks` CLI flag.
 - **YAMLVersion** - How files are read. Empty means `YAMLVersionAuto`. `YAMLVersionAuto` applies YAML 1.1 booleans only to a document that declares `%YAML 1.1`. `YAMLVersion11` reads every document as YAML 1.1, including mapping keys. A mapping key read as a YAML 1.1 boolean logs a warning with the file and line. `YAMLVersion12` ignores headers. Unknown values return `ErrInvalidYAMLVersion`. Canonical YAML writes a boolean that was read as YAML 1.1 as `true`/`false`. JSON writes a real boolean. Matches the `--yaml-version` CLI flag.
 - **NormalizeValues** - If true, canonical YAML rewrites scalars from their resolved value, for example `0755` as `493`. A float keeps a float spelling, so `1.0` stays `1.0`. The default (`false`) keeps values as written. JSON output always converts values to JSON types. JSON keys stay as written unless this field is true, in which case they use the canonical YAML spelling. `NormalizeValues` with `ModePreserve` returns `ErrNormalizeValuesPreserve`. Matches the `--normalize-values` CLI flag.
@@ -341,7 +368,7 @@ opts := fyaml.PackOptions{
     Format:          fyaml.FormatJSON,
     Mode:            fyaml.ModePreserve,
     Merge:           fyaml.MergeDeep,
-    EnableAnchors:   true,
+    Anchors:         fyaml.AnchorsGlobal,
     YAMLVersion:     fyaml.YAMLVersion11,
     Chroot:          ".", // Allow includes from project root
     Indent:          4,
@@ -597,6 +624,7 @@ var (
     ErrInvalidQuote         = errors.New("invalid quote")
     ErrInvalidIndentLists   = errors.New("invalid indent-lists setting")
     ErrInvalidYAMLVersion   = errors.New("invalid YAML version")
+    ErrInvalidAnchors       = errors.New("invalid anchors")
     ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
     ErrInvalidIndent        = errors.New("invalid indent")
     ErrCheckMismatch        = errors.New("output mismatch")
@@ -645,6 +673,7 @@ if err != nil {
 - **ErrInvalidQuote** - Returned when `Quote` is not `QuoteSingle`, `QuoteDouble`, or `QuoteLegacy`
 - **ErrInvalidIndentLists** - Returned when `IndentLists` is not `IndentListsOn` or `IndentListsOff`
 - **ErrInvalidYAMLVersion** - Returned when `YAMLVersion` is not `auto`, `1.1`, or `1.2`
+- **ErrInvalidAnchors** - Returned when `Anchors` is not `document`, `folder`, or `global`
 - **ErrNormalizeValuesPreserve** - Returned when `NormalizeValues` is true and `Mode` is `ModePreserve`
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
@@ -671,7 +700,7 @@ result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
     Format:          fyaml.FormatJSON,
     Mode:            fyaml.ModePreserve,
     Merge:           fyaml.MergeDeep,
-    EnableAnchors:   true,
+    Anchors:         fyaml.AnchorsGlobal,
     YAMLVersion:     fyaml.YAMLVersion11,
     Indent:          4,
     Logger:          fyaml.NewLogger(os.Stderr, true),

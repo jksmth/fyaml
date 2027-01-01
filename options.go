@@ -72,6 +72,22 @@ const (
 	YAMLVersion12 YAMLVersion = "1.2"
 )
 
+// AnchorScope controls how far YAML anchors are shared.
+// The zero value is AnchorsDocument.
+type AnchorScope string
+
+const (
+	// AnchorsDocument keeps YAML's own rule: an anchor is visible only inside
+	// its own --- document (default).
+	AnchorsDocument AnchorScope = "document"
+	// AnchorsFolder shares anchors defined in @ files with that folder and
+	// every folder below it. Anchors in root @ files are visible everywhere.
+	// A regular file's anchors stay visible only inside their own document.
+	AnchorsFolder AnchorScope = "folder"
+	// AnchorsGlobal shares every anchor across the whole tree.
+	AnchorsGlobal AnchorScope = "global"
+)
+
 // Includes controls whether include directives are processed.
 type Includes string
 
@@ -115,12 +131,12 @@ type PackOptions struct {
 	// NormalizeValues with ModePreserve is an error.
 	NormalizeValues bool
 
-	// EnableAnchors enables anchor references across different files.
-	// When enabled, anchors defined in one file can be referenced as aliases in another file.
-	// When disabled, an alias whose anchor is defined in another file fails with an
-	// error that names that file and --enable-anchors. An unknown alias that no
-	// other file defines keeps the ordinary unknown-anchor error.
-	EnableAnchors bool
+	// Anchors controls how far anchors are shared. Empty means AnchorsDocument:
+	// an anchor is visible only inside its own --- document. AnchorsFolder shares
+	// anchors defined in @ files with that folder and every folder below it.
+	// AnchorsGlobal shares every anchor across the whole tree. Unknown values
+	// return ErrInvalidAnchors.
+	Anchors AnchorScope
 
 	// FollowExternalSymlinks packs file symlinks whose targets resolve outside
 	// the pack directory. The default (false) fails the pack for those links.
@@ -215,6 +231,21 @@ func ParseYAMLVersion(s string) (YAMLVersion, error) {
 		return YAMLVersion12, nil
 	default:
 		return "", fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, s)
+	}
+}
+
+// ParseAnchorScope parses an anchors scope string.
+// Accepted values: "document", "folder", "global". An empty string is rejected.
+func ParseAnchorScope(s string) (AnchorScope, error) {
+	switch s {
+	case "document":
+		return AnchorsDocument, nil
+	case "folder":
+		return AnchorsFolder, nil
+	case "global":
+		return AnchorsGlobal, nil
+	default:
+		return "", fmt.Errorf("%w: %q (must be 'document', 'folder', or 'global')", ErrInvalidAnchors, s)
 	}
 }
 

@@ -1,4 +1,4 @@
-defaults: &common_defaults
+defaults:
   timeout: 30
   retries: 3
   enabled: true

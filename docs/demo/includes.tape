@@ -19,7 +19,7 @@ Set Framerate 12
 Set Theme "Catppuccin Mocha"
 
 Hide
-Type@1ms `WORK=$(mktemp -d) && go build -o "$WORK/fyaml" ./cmd/fyaml && DEMO=$(mktemp -d) && cp -a examples/github-actions/. "$DEMO/" && rm -f "$DEMO/README.md" && cd "$DEMO" && export PATH="$WORK:$PATH" && export PS1='> ' && fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml && echo token-$((30+3))`
+Type@1ms `WORK=$(mktemp -d) && go build -o "$WORK/fyaml" ./cmd/fyaml && DEMO=$(mktemp -d) && cp -a examples/github-actions/. "$DEMO/" && rm -f "$DEMO/README.md" && cd "$DEMO" && export PATH="$WORK:$PATH" && export PS1='> ' && fyaml workflow --chroot . -m preserve --enable-includes --anchors global -o ci.yml && echo token-$((30+3))`
 Enter
 Wait+Screen@180s /token-33/
 Sleep 200ms
@@ -80,7 +80,7 @@ Show
 Type "# Includes, cross-file anchors, original key order"
 Sleep 1.5s
 Enter
-Type@12ms "fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml"
+Type@12ms "fyaml workflow --chroot . -m preserve --enable-includes --anchors global -o ci.yml"
 Enter
 Sleep 250ms
 Type@32ms "cat ci.yml"

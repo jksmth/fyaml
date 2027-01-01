@@ -43,6 +43,7 @@
 //   - ErrInvalidQuote
 //   - ErrInvalidIndentLists
 //   - ErrInvalidYAMLVersion
+//   - ErrInvalidAnchors
 //   - ErrInvalidIndent
 //   - ErrCheckMismatch
 //

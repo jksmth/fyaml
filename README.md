@@ -174,7 +174,7 @@ services:
 - **YAML style**: Default output uses compact block sequences and single quotes for quotes fyaml adds. `--indent-lists` indents sequences, and `--quote legacy` or `--quote double` changes added quotes
 - **No logic**: Pure structure compilation. Add templating with external tools if you need it
 - **JSON support**: Read `.json` files, output JSON with `--format json`
-- **Cross-file anchors**: Reference YAML anchors across files with `--enable-anchors`
+- **Cross-file anchors**: Reference YAML anchors across files with `--anchors folder` or `--anchors global`
 - **File includes**: Use `!include` directives to share snippets across configs. Includes are on by default and stay confined by `--chroot`. Pass `--includes=false` to leave them unresolved.
 
 Small files, includes, and cross-file anchors, packed into one workflow. [See it in action](docs/usage/file-includes.md).
@@ -329,7 +329,7 @@ fyaml includes the following extensions beyond the FYAML specification. Most are
 
 - **JSON Support** — Accept `.json` files and output JSON format. See [Usage Guide - Output Format](https://jksmth.github.io/fyaml/usage/#output-format).
 - **File Includes** — `!include`, `!include-text`, and `<<include()>>` are processed by default. Use `--chroot` to share includes across multiple configuration directories. Pass `--includes=false` to leave those forms unresolved. This default is a v2 breaking change from v1, where includes required `--enable-includes`. See [Usage Guide - File Includes](https://jksmth.github.io/fyaml/usage/#file-includes).
-- **Cross-File Anchors** — Reference anchors defined in one file from another file with `--enable-anchors`. See [Usage Guide - YAML Anchors and Aliases](https://jksmth.github.io/fyaml/usage/#yaml-anchors-and-aliases).
+- **Cross-File Anchors** — Reference anchors defined in one file from another file with `--anchors folder` or `--anchors global`. The default, `--anchors document`, keeps YAML's own rule. See [Usage Guide - YAML Anchors and Aliases](https://jksmth.github.io/fyaml/usage/#yaml-anchors-and-aliases).
 - **YAML version** — `--yaml-version auto|1.1|1.2` (default `auto`) honors a `%YAML 1.1` header by reading YAML 1.1 booleans in that document. A mapping key read as a YAML 1.1 boolean still converts, and fyaml warns with the file and line. `--convert-booleans` is an alias for `--yaml-version 1.1`. See [Usage Guide - YAML version](https://jksmth.github.io/fyaml/latest/usage/output-format/#yaml-version).
 - **@ Directory Support** — Directories starting with `@` merge into parent map, similar to `@` files. See [Usage Guide - @ Directories](https://jksmth.github.io/fyaml/usage/#-directories).
 

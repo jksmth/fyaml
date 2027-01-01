@@ -38,12 +38,13 @@ fyaml /path/to/pack
 
 **Solution:** Check the error message for the specific file path, then validate that file's YAML/JSON syntax.
 
-**"unknown anchor \"d\" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors"**
+**"unknown anchor \"d\" in entities/item1.yml: it is defined in @anchors.yml; use --anchors folder or --anchors global"**
 
-- An alias refers to an anchor defined in a different file, and `--enable-anchors` is off
+- An alias refers to an anchor defined in a different file, and `--anchors` is `document` (the default)
 - The message keeps the file, line, and column of the alias
+- The hint names `--anchors folder` when the definition is in an `@` file in that folder or an ancestor, and `--anchors global` otherwise
 
-**Solution:** Re-run with `--enable-anchors`, or define the anchor in the same document. An anchor that no file defines still reports the ordinary `unknown anchor 'd' referenced` error.
+**Solution:** Re-run with `--anchors folder` or `--anchors global`, or define the anchor in the same document. An anchor that no file defines still reports the ordinary `unknown anchor 'd' referenced` error.
 
 **"!include at m.yml:1:4 requires --includes to process it"**
 
@@ -110,7 +111,7 @@ fyaml /path/to/pack
 
 **When it occurs:**
 
-- Using `--mode preserve` with `--enable-anchors` and `--format yaml`
+- Using `--mode preserve` with `--anchors folder` or `--anchors global` and `--format yaml`
 - An alias reference (`*alias_name`) appears in the output before its anchor definition (`&anchor_name`)
 - YAML requires anchors to be defined before they can be referenced
 

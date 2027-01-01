@@ -9,6 +9,13 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
+func anchorScopeFlag(on bool) string {
+	if on {
+		return anchorsGlobal
+	}
+	return ""
+}
+
 // Helper functions for test assertions
 
 // getNestedMap extracts a nested map value, handling both map types
@@ -68,30 +75,32 @@ other: data`,
 				t.Fatalf("Failed to parse YAML: %v", err)
 			}
 
-			registry := &anchorRegistry{
-				anchors: make(map[string]*yaml.Node),
-			}
+			registry := &anchorRegistry{}
 
 			opts := &Options{}
 			ctx := &collectContext{
 				registry: registry,
 				filePath: "test.yml",
+				relPath:  "test.yml",
 				opts:     opts,
 			}
 			collectAnchorsFromNode(&node, ctx)
 
-			// Check that we found the expected anchors
-			if len(registry.anchors) != len(tt.expected) {
-				t.Errorf("Expected %d anchors, got %d", len(tt.expected), len(registry.anchors))
+			found := map[string]bool{}
+			for _, def := range registry.defs {
+				found[def.name] = true
+			}
+			if len(found) != len(tt.expected) {
+				t.Errorf("Expected %d anchors, got %d", len(tt.expected), len(found))
 			}
 
 			for anchorName := range tt.expected {
-				if _, found := registry.anchors[anchorName]; !found {
+				if !found[anchorName] {
 					t.Errorf("Expected anchor %s not found", anchorName)
 				}
 			}
 
-			for anchorName := range registry.anchors {
+			for anchorName := range found {
 				if !tt.expected[anchorName] {
 					t.Errorf("Unexpected anchor %s found", anchorName)
 				}
@@ -151,9 +160,9 @@ func TestCrossFileAnchors_Integration(t *testing.T) {
 
 	// Test with cross-file anchors enabled
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)
@@ -200,9 +209,9 @@ func TestCrossFileAnchors_PreserveMode(t *testing.T) {
 
 	// Test with cross-file anchors enabled in preserve mode
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModePreserve,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModePreserve,
+		Logger:  nil,
 	}
 
 	resultNode, err := tree.Marshal(opts)
@@ -257,9 +266,9 @@ uses:
 
 	// Test with cross-file anchors enabled
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)
@@ -318,9 +327,9 @@ anchor2: &anchor2
 
 	// Test with cross-file anchors enabled
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)
@@ -377,9 +386,9 @@ uses: *anchor1
 
 	// Test with cross-file anchors enabled
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)
@@ -432,9 +441,9 @@ entity:
 
 	// Test with cross-file anchors enabled
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)
@@ -486,9 +495,9 @@ other:
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)
@@ -529,9 +538,9 @@ func TestCrossFileAnchors_AllFilesFailToParse(t *testing.T) {
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	// Should not hang or error - should return empty result or handle gracefully
@@ -569,9 +578,9 @@ func TestCrossFileAnchors_FileFailsThenSucceeds(t *testing.T) {
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)
@@ -618,9 +627,9 @@ func TestCrossFileAnchors_CircularDependencies(t *testing.T) {
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	// Should handle circular dependencies gracefully
@@ -665,9 +674,9 @@ other:
 	assertNoError(t, err)
 
 	opts := &Options{
-		EnableAnchors: true,
-		Mode:          ModeCanonical,
-		Logger:        nil,
+		Anchors: "global",
+		Mode:    ModeCanonical,
+		Logger:  nil,
 	}
 
 	result, err := tree.Marshal(opts)

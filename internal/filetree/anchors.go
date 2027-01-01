@@ -3,40 +3,118 @@ package filetree
 
 import (
 	"errors"
+	"fmt"
+	"path"
+	"path/filepath"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
 
-// anchorRegistry stores collected anchors from all files.
-// Anchors are keyed by anchor name. Implements "last wins" policy for duplicates.
+const (
+	anchorsDocument = "document"
+	anchorsFolder   = "folder"
+	anchorsGlobal   = "global"
+)
+
+// anchorDef is one collected anchor and the place it was written.
+type anchorDef struct {
+	name   string
+	file   string
+	dir    string
+	line   int
+	col    int
+	atFile bool
+	node   *yaml.Node
+}
+
+func (d anchorDef) loc() string {
+	return fmt.Sprintf("%s:%d:%d", d.file, d.line, d.col)
+}
+
+// PackedAnchorLoc describes an anchor node in packed output, using the source
+// file recorded during packing when that is known.
+func PackedAnchorLoc(n *yaml.Node, opts *Options) string {
+	if n == nil {
+		return ""
+	}
+	file := ""
+	if origins := opts.origins(); origins != nil {
+		file = origins.files[n]
+	}
+	if file != "" {
+		return fmt.Sprintf("%s:%d:%d", file, n.Line, n.Column)
+	}
+	return fmt.Sprintf("%d:%d", n.Line, n.Column)
+}
+
+func (r *anchorRegistry) hasSamePlace(def anchorDef) bool {
+	for _, prev := range r.defs {
+		if prev.name == def.name && prev.file == def.file && prev.line == def.line && prev.col == def.col {
+			return true
+		}
+	}
+	return false
+}
+
+// anchorRegistry stores collected anchors from the pack.
+// Global scope keeps one definition per name. Folder scope keeps every @-file
+// definition and picks the nearest one that is in scope.
 type anchorRegistry struct {
-	anchors map[string]*yaml.Node // anchor name -> anchor node (last wins)
+	scope string
+	defs  []anchorDef
 }
 
 // collectContext holds the context for anchor collection from a single file.
 type collectContext struct {
 	registry *anchorRegistry
 	filePath string
-	opts     *Options // For logging warnings
+	relPath  string
+	opts     *Options
 }
 
-// collectAnchorsFromNode recursively walks a yaml.Node tree and collects all anchors.
-// Nodes with the Anchor field set are stored in the registry.
-// Implements "last wins" policy: since files are processed in deterministic order,
-// if an anchor already exists, the current file is later and replaces it.
+func (o *Options) anchorScope() string {
+	if o == nil || o.Anchors == "" {
+		return anchorsDocument
+	}
+	return o.Anchors
+}
+
+func (o *Options) sharedAnchors() bool {
+	scope := o.anchorScope()
+	return scope == anchorsFolder || scope == anchorsGlobal
+}
+
+// collectAnchorsFromNode walks a yaml.Node tree and records every anchor.
 func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 	if node == nil {
 		return
 	}
 
 	if node.Anchor != "" {
-		// Log warning if anchor already exists (last wins)
-		if _, exists := ctx.registry.anchors[node.Anchor]; exists {
-			ctx.opts.log().Warnf("Anchor '%s' in %s replaces existing definition (last wins)",
-				node.Anchor, ctx.filePath)
+		rel := ctx.relPath
+		if rel == "" {
+			rel = ctx.filePath
 		}
-
-		ctx.registry.anchors[node.Anchor] = deepCopyNode(node, ctx.opts.origins())
+		if origins := ctx.opts.origins(); origins != nil {
+			if file, ok := origins.files[node]; ok && file != "" {
+				rel = file
+			}
+		}
+		def := anchorDef{
+			name:   node.Anchor,
+			file:   rel,
+			dir:    anchorDir(rel),
+			line:   node.Line,
+			col:    node.Column,
+			atFile: isAtFile(rel),
+			node:   deepCopyNode(node, ctx.opts.origins()),
+		}
+		// Including the same file twice copies the same anchor node
+		// (same name and source position). Count that as one definition.
+		if !ctx.registry.hasSamePlace(def) {
+			ctx.registry.defs = append(ctx.registry.defs, def)
+		}
 	}
 
 	for _, child := range node.Content {
@@ -44,28 +122,112 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 	}
 }
 
+func isAtFile(rel string) bool {
+	base := path.Base(filepath.ToSlash(rel))
+	return strings.HasPrefix(base, "@")
+}
+
+func anchorDir(rel string) string {
+	dir := path.Dir(filepath.ToSlash(rel))
+	if dir == "" {
+		return "."
+	}
+	return dir
+}
+
+func folderVisible(defDir, aliasDir string) bool {
+	if defDir == "." || defDir == "" {
+		return true
+	}
+	if aliasDir == defDir {
+		return true
+	}
+	return strings.HasPrefix(aliasDir, defDir+"/")
+}
+
+func folderDepth(dir string) int {
+	if dir == "." || dir == "" {
+		return 0
+	}
+	return strings.Count(dir, "/") + 1
+}
+
+// checkDuplicates reports a name defined twice in one scope.
+// Global: any second definition in the tree is an error.
+// Folder: two @-file definitions of the same name in the same folder are an error.
+func (r *anchorRegistry) checkDuplicates() error {
+	if r == nil {
+		return nil
+	}
+	switch r.scope {
+	case anchorsGlobal:
+		seen := map[string]anchorDef{}
+		for _, def := range r.defs {
+			if prev, ok := seen[def.name]; ok {
+				return fmt.Errorf("anchor %q is defined more than once: %s and %s", def.name, prev.loc(), def.loc())
+			}
+			seen[def.name] = def
+		}
+	case anchorsFolder:
+		seen := map[string]anchorDef{}
+		for _, def := range r.defs {
+			if !def.atFile {
+				continue
+			}
+			key := def.name + "\x00" + def.dir
+			if prev, ok := seen[key]; ok {
+				return fmt.Errorf("anchor %q is defined more than once: %s and %s", def.name, prev.loc(), def.loc())
+			}
+			seen[key] = def
+		}
+	}
+	return nil
+}
+
+// lookup returns the shared definition visible from aliasFile, if any.
+func (r *anchorRegistry) lookup(name, aliasFile string) (anchorDef, bool) {
+	if r == nil {
+		return anchorDef{}, false
+	}
+	switch r.scope {
+	case anchorsGlobal:
+		for _, def := range r.defs {
+			if def.name == name {
+				return def, true
+			}
+		}
+	case anchorsFolder:
+		aliasDir := anchorDir(aliasFile)
+		var best anchorDef
+		found := false
+		for _, def := range r.defs {
+			if def.name != name || !def.atFile || !folderVisible(def.dir, aliasDir) {
+				continue
+			}
+			if !found || folderDepth(def.dir) > folderDepth(best.dir) {
+				best = def
+				found = true
+			}
+		}
+		return best, found
+	}
+	return anchorDef{}, false
+}
+
 // collectAnchorsFromTree walks the file tree and collects anchors from all files.
-// Uses an incremental approach: parses files that succeed, collects their anchors,
-// then retries failed files with those anchors available through the alias-data
-// plugin. Continues until no progress is made, supporting any depth of
-// cross-file anchor dependencies.
-// Files are processed in deterministic order (from filetree's sorted structure),
-// so "last wins" policy is automatic - later files replace earlier anchor definitions.
-// Files that fail to parse after all passes are logged as warnings, except that a
-// reserved tag fails at once: a missing anchor would otherwise hide the reason.
+// Files that fail to parse are retried after more anchors are collected, so a
+// cross-file alias can resolve once its definition has been seen.
+// A reserved tag fails at once: a missing anchor would otherwise hide the reason.
 func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) {
 	registry := &anchorRegistry{
-		anchors: make(map[string]*yaml.Node),
+		scope: opts.anchorScope(),
 	}
 
 	allYamlFiles := collectFileNodes(root)
 
-	// Create parse options with cross-file anchors enabled
-	// The registry starts empty and grows as anchors are collected
-	// Also enable includes if they're enabled, so anchors in included files are collected
 	parseOpts := &Options{
 		Logger:                 opts.Logger,
-		EnableAnchors:          true,
+		Anchors:                opts.anchorScope(),
 		EnableIncludes:         opts.EnableIncludes,
 		Chroot:                 opts.Chroot,
 		PackDir:                opts.PackDir,
@@ -80,14 +242,11 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		LineWidth:              opts.LineWidth,
 	}
 
-	// Track which files have been successfully parsed
 	successfullyParsed := make(map[string]bool)
 
-	// Keep trying until no progress - handles any nesting depth
 	for {
 		progressMade := false
 
-		// Iterate in deterministic order (maintains "last wins" policy)
 		for _, fileNode := range allYamlFiles {
 			if successfullyParsed[fileNode.FullPath] {
 				continue
@@ -98,23 +257,23 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 				if errors.As(err, new(*ReservedTagError)) {
 					return nil, err
 				}
-				continue // Will retry in next pass
+				continue
 			}
 
-			// Process includes if enabled, so anchors in included files are collected
 			if parseOpts.EnableIncludes {
 				documents, err = fileNode.processIncludesForDocuments(documents, parseOpts)
 				if err != nil {
 					if errors.As(err, new(*ReservedTagError)) {
 						return nil, err
 					}
-					continue // Will retry in next pass
+					continue
 				}
 			}
 
 			ctx := &collectContext{
 				registry: registry,
 				filePath: fileNode.FullPath,
+				relPath:  fileNode.packRelPath(opts),
 				opts:     opts,
 			}
 			for _, doc := range documents {
@@ -129,7 +288,10 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		}
 	}
 
-	// Log warnings for files that failed to parse (likely have unresolvable aliases)
+	if err := registry.checkDuplicates(); err != nil {
+		return nil, err
+	}
+
 	for _, fileNode := range allYamlFiles {
 		if !successfullyParsed[fileNode.FullPath] {
 			opts.log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)
@@ -145,11 +307,9 @@ func deepCopyNode(node *yaml.Node, origins *tagOrigins) *yaml.Node {
 		return nil
 	}
 
-	// Shallow copy all fields (Alias pointer is copied as-is; will be resolved by yaml.v4)
 	copy := *node
 	origins.copy(&copy, node)
 
-	// Deep copy content, preserving nil vs empty slice distinction
 	if node.Content != nil {
 		copy.Content = make([]*yaml.Node, len(node.Content))
 		for i, child := range node.Content {

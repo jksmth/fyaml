@@ -256,8 +256,9 @@ func HandleCustomTag(n *yaml.Node, tag string, fn TagProcessor, baseDir string, 
 
 // IncludedFunc is called when n has been replaced with the content of an included
 // file, before the includes in that content are processed. file is relative to the
-// pack directory. An error stops the pack.
-type IncludedFunc func(n *yaml.Node, file string) error
+// pack directory. siteAnchor is the anchor written on the !include itself, or
+// empty. An error stops the pack.
+type IncludedFunc func(n *yaml.Node, file, siteAnchor string) error
 
 // includeChain is the set of files currently being expanded by !include,
 // kept in entry order. Paths are cleaned absolute paths, so self.yml,
@@ -385,11 +386,18 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 			}
 		}
 
+		// Keep an anchor written on the !include itself (`lint: &lint !include x.yml`).
+		// Replacing the node with the fragment would otherwise drop it, and a
+		// later alias in another file could not find the name.
+		anchor := n.Anchor
 		*n = *fragment
 		if chain.included != nil {
-			if err := chain.included(n, chain.rel(absInclude)); err != nil {
+			if err := chain.included(n, chain.rel(absInclude), anchor); err != nil {
 				return err
 			}
+		}
+		if anchor != "" {
+			n.Anchor = anchor
 		}
 
 		// Paths inside the fragment are resolved relative to the included file,

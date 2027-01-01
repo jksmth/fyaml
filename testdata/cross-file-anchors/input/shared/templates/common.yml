@@ -1,4 +1,4 @@
-template: &common_template
+template:
   name: Common Template
   timeout: 30
   retries: 3

@@ -25,7 +25,7 @@ func includeAnchorOpts(t *testing.T, root, pack string, anchors bool, mode Mode)
 	assertNoError(t, err)
 	return &Options{
 		EnableIncludes: true,
-		EnableAnchors:  anchors,
+		Anchors:        anchorScopeFlag(anchors),
 		Chroot:         absRoot,
 		PackDir:        absPack,
 		Mode:           mode,

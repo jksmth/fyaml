@@ -18,7 +18,7 @@ func preservePack(t *testing.T, files map[string]string, anchors bool) (string, 
 		PackDir:       dir,
 		Mode:          ModePreserve,
 		MergeStrategy: MergeDeep,
-		EnableAnchors: anchors,
+		Anchors:       anchorScopeFlag(anchors),
 		Logger:        logger.Nop(),
 	}
 	node, err := tree.Marshal(opts)

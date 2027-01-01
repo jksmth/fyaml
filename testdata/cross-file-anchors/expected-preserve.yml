@@ -28,19 +28,19 @@ entities:
         name: sample name
 shared:
   defaults:
-    defaults: &common_defaults
+    defaults:
       timeout: 30
       retries: 3
       enabled: true
   templates:
     common:
-      template: &common_template
+      template:
         name: Common Template
         timeout: 30
         retries: 3
         enabled: true
     item-template:
-      template: &item_template
+      template:
         name: Item Template
         description: Template for items
         metadata:

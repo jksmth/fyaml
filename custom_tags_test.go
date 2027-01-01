@@ -9,6 +9,13 @@ import (
 	"testing"
 )
 
+func anchorsSetting(on bool) AnchorScope {
+	if on {
+		return AnchorsGlobal
+	}
+	return ""
+}
+
 // warnings is a Logger that keeps warnings, as a library caller might.
 type warnings struct{ got []string }
 
@@ -100,7 +107,7 @@ func TestPack_CustomTags_JSONWarnings(t *testing.T) {
 	for _, tt := range tests {
 		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
 			t.Run(tt.name+"/"+string(mode), func(t *testing.T) {
-				opts := PackOptions{Dir: createTestDir(t, tt.files), Format: FormatJSON, Mode: mode, EnableAnchors: tt.anchors}
+				opts := PackOptions{Dir: createTestDir(t, tt.files), Format: FormatJSON, Mode: mode, Anchors: anchorsSetting(tt.anchors)}
 				if tt.off {
 					opts.Includes = IncludesOff
 				}
@@ -147,7 +154,7 @@ func TestPack_CustomTags_MergeSourceWarnings(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/%s", tt.name, mode, format), func(t *testing.T) {
 					const reason = " was dropped because << copies only the entries of a map"
 					_, all := packWarnings(t, PackOptions{
-						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, EnableAnchors: true,
+						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, Anchors: AnchorsGlobal,
 					})
 					var warned, want []string
 					for _, w := range all {
@@ -202,7 +209,7 @@ func TestPack_HideTagIsReserved(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/%s", tt.name, mode, format), func(t *testing.T) {
 					w := &warnings{}
 					_, err := Pack(context.Background(), PackOptions{
-						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, EnableAnchors: tt.anchors, Logger: w,
+						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, Anchors: anchorsSetting(tt.anchors), Logger: w,
 					})
 					want := tt.want + ": this tag is reserved for a future version of fyaml"
 					if err == nil || err.Error() != want {

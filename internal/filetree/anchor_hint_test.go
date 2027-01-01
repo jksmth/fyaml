@@ -21,7 +21,7 @@ func TestAnchorHint_Issue129(t *testing.T) {
 		t.Run(string(mode), func(t *testing.T) {
 			opts := &Options{PackDir: dir, Mode: mode}
 			_, err := packMap(t, dir, opts)
-			const want = `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors`
+			const want = `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; use --anchors folder or --anchors global`
 			assertErrorContains(t, err, want)
 			assertErrorContains(t, err, "entities/item1.yml:2:8:")
 			if opts.anchorHint == nil || !opts.anchorHint.built {
@@ -41,7 +41,7 @@ func TestAnchorHint_UnknownAnchorUnchanged(t *testing.T) {
 	_, err := packMap(t, dir, opts)
 	assertErrorContains(t, err, "unknown anchor 'missing' referenced")
 	assertErrorContains(t, err, "entities/item1.yml:2:8:")
-	if strings.Contains(err.Error(), "--enable-anchors") {
+	if strings.Contains(err.Error(), "--anchors global") {
 		t.Fatalf("error names the flag for an anchor defined nowhere: %v", err)
 	}
 	if opts.anchorHint == nil || !opts.anchorHint.built {
@@ -75,7 +75,7 @@ func TestAnchorHint_SameFileKeepsOrdinaryError(t *testing.T) {
 			_, err := packMap(t, dir, opts)
 			assertErrorContains(t, err, "unknown anchor 'd' referenced")
 			assertErrorContains(t, err, tt.line)
-			if strings.Contains(err.Error(), "--enable-anchors") {
+			if strings.Contains(err.Error(), "--anchors global") {
 				t.Fatalf("error names the flag for a same-file anchor: %v", err)
 			}
 		})
@@ -122,7 +122,7 @@ func TestAnchorHint_AnchorsOnUnchanged(t *testing.T) {
 		"entities/item1.yml": "item:\n  cfg: *d\n",
 	}, nil)
 
-	canon := &Options{PackDir: dir, EnableAnchors: true, Mode: ModeCanonical}
+	canon := &Options{PackDir: dir, Anchors: "global", Mode: ModeCanonical}
 	got, err := packMap(t, dir, canon)
 	assertNoError(t, err)
 	assertTimeout(t, got, "defaults")
@@ -132,7 +132,7 @@ func TestAnchorHint_AnchorsOnUnchanged(t *testing.T) {
 		t.Fatal("anchors-on pack installed the hint policy")
 	}
 
-	pres := &Options{PackDir: dir, EnableAnchors: true, Mode: ModePreserve}
+	pres := &Options{PackDir: dir, Anchors: "global", Mode: ModePreserve}
 	tree, err := NewTree(dir)
 	assertNoError(t, err)
 	result, err := tree.Marshal(pres)
@@ -155,7 +155,7 @@ func TestAnchorHint_LastOtherFile(t *testing.T) {
 	}, nil)
 	opts := &Options{PackDir: dir}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, `unknown anchor "d" in use.yml: it is defined in z.yml; cross-file anchors need --enable-anchors`)
+	assertErrorContains(t, err, `unknown anchor "d" in use.yml: it is defined in z.yml; use --anchors folder or --anchors global`)
 	if strings.Contains(err.Error(), "@a.yml") {
 		t.Fatalf("error names an earlier definition: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestAnchorHint_AnchorAfterUnknownAlias(t *testing.T) {
 	}, nil)
 	opts := &Options{PackDir: dir}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, `unknown anchor "d" in a-use.yml: it is defined in z-late.yml; cross-file anchors need --enable-anchors`)
+	assertErrorContains(t, err, `unknown anchor "d" in a-use.yml: it is defined in z-late.yml; use --anchors global`)
 }
 
 func TestAnchorHint_MergeKey(t *testing.T) {
@@ -181,7 +181,7 @@ func TestAnchorHint_MergeKey(t *testing.T) {
 	}, nil)
 	opts := &Options{PackDir: dir}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors`)
+	assertErrorContains(t, err, `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; use --anchors folder or --anchors global`)
 }
 
 func TestAnchorHint_Context(t *testing.T) {

@@ -109,7 +109,7 @@ func TestPack_FolderClashAliasAndNull(t *testing.T) {
 		"@a.yml":    "v: &v 1\nfoo: *v\n",
 		"foo/x.yml": "y: 2\n",
 	})
-	_, err := Pack(context.Background(), PackOptions{Dir: alias, Mode: ModePreserve, EnableAnchors: true})
+	_, err := Pack(context.Background(), PackOptions{Dir: alias, Mode: ModePreserve, Anchors: AnchorsGlobal})
 	want := `key "foo" at @a.yml:2:1 is a value, but folder foo/ makes it a map`
 	if err == nil || err.Error() != want {
 		t.Fatalf("alias error = %v, want %s", err, want)

@@ -20,7 +20,7 @@ Set Framerate 12
 Set Theme "Catppuccin Mocha"
 
 Hide
-Type@1ms `WORK=$(mktemp -d) && go build -o "$WORK/fyaml" ./cmd/fyaml && DEMO=$(mktemp -d) && cp -a examples/github-actions/. "$DEMO/" && rm -f "$DEMO/README.md" && cd "$DEMO" && export PATH="$WORK:$PATH" && export PS1='> ' && export GIT_PAGER=cat && export PAGER=cat && fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml && git init -q -b main && git config user.email demo@example.com && git config user.name demo && git config commit.gpgsign false && git add -A && git commit -q -m init && sed -i 's/contents: read/contents: write/' workflow/@workflow.yml && echo token-$((50+4))`
+Type@1ms `WORK=$(mktemp -d) && go build -o "$WORK/fyaml" ./cmd/fyaml && DEMO=$(mktemp -d) && cp -a examples/github-actions/. "$DEMO/" && rm -f "$DEMO/README.md" && cd "$DEMO" && export PATH="$WORK:$PATH" && export PS1='> ' && export GIT_PAGER=cat && export PAGER=cat && fyaml workflow --chroot . -m preserve --enable-includes --anchors global -o ci.yml && git init -q -b main && git config user.email demo@example.com && git config user.name demo && git config commit.gpgsign false && git add -A && git commit -q -m init && sed -i 's/contents: read/contents: write/' workflow/@workflow.yml && echo token-$((50+4))`
 Enter
 Wait+Screen@180s /token-54/
 Sleep 200ms
@@ -45,7 +45,7 @@ Show
 Type "# Pack"
 Sleep 1.4s
 Enter
-Type@18ms "fyaml workflow --chroot . -m preserve --enable-includes --enable-anchors -o ci.yml"
+Type@18ms "fyaml workflow --chroot . -m preserve --enable-includes --anchors global -o ci.yml"
 Enter
 Sleep 500ms
 

@@ -1,6 +1,7 @@
 package fyaml
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ import (
 //   - Merge defaults to MergeShallow
 //   - Includes defaults to IncludesOn
 //   - YAMLVersion defaults to YAMLVersionAuto
+//   - Anchors defaults to AnchorsDocument
 //   - NormalizeValues defaults to false
 //   - Indent defaults to 2
 //   - IndentLists defaults to IndentListsOff (compact block sequences)
@@ -64,6 +66,9 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 	if opts.YAMLVersion == "" {
 		opts.YAMLVersion = YAMLVersionAuto
+	}
+	if opts.Anchors == "" {
+		opts.Anchors = AnchorsDocument
 	}
 	if opts.Quote == "" {
 		opts.Quote = QuoteSingle
@@ -103,6 +108,10 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 
 	if opts.YAMLVersion != YAMLVersionAuto && opts.YAMLVersion != YAMLVersion11 && opts.YAMLVersion != YAMLVersion12 {
 		return nil, fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, opts.YAMLVersion)
+	}
+
+	if opts.Anchors != AnchorsDocument && opts.Anchors != AnchorsFolder && opts.Anchors != AnchorsGlobal {
+		return nil, fmt.Errorf("%w: %q (must be 'document', 'folder', or 'global')", ErrInvalidAnchors, opts.Anchors)
 	}
 
 	if opts.NormalizeValues && opts.Mode == ModePreserve {
@@ -175,7 +184,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		NormalizeValues:        opts.NormalizeValues,
 		Mode:                   mode,
 		MergeStrategy:          mergeStrategy,
-		EnableAnchors:          opts.EnableAnchors,
+		Anchors:                string(opts.Anchors),
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
 		Indent:                 opts.Indent,
 		IndentLists:            string(opts.IndentLists),
@@ -225,16 +234,106 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		if err := validateYAML(result, log); err != nil {
 			baseErr := fmt.Errorf("output YAML is invalid: %w\n"+
 				"Enable --verbose flag to see the invalid YAML content", err)
-			if opts.EnableAnchors {
+			if opts.Anchors == AnchorsFolder || opts.Anchors == AnchorsGlobal {
 				return nil, fmt.Errorf("%w\n"+
-					"In preserve mode with --enable-anchors, anchor definitions must appear before their aliases.\n"+
+					"In preserve mode with --anchors folder or --anchors global, anchor definitions must appear before their aliases.\n"+
 					"Consider reorganizing files or using --mode canonical", baseErr)
 			}
 			return nil, baseErr
 		}
+		if dup := duplicateAnchorLocs(node, procOpts); dup != "" {
+			if err := checkPreserveReadsBack(ctx, opts, result, dup); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return result, nil
+}
+
+// checkPreserveReadsBack re-parses preserve YAML and compares the resolved
+// values with a canonical pack of the same tree. Folder-scoped reuse of an
+// anchor name can write two &name definitions into one document; a YAML
+// reader would then bind aliases to the later definition. Fail instead of
+// writing output that reads back differently.
+func checkPreserveReadsBack(ctx context.Context, opts PackOptions, preserve []byte, dup string) error {
+	if len(bytes.TrimSpace(preserve)) == 0 {
+		return nil
+	}
+	var preserved any
+	if err := yaml.Unmarshal(preserve, &preserved); err != nil {
+		return nil
+	}
+	canonOpts := opts
+	canonOpts.Mode = ModeCanonical
+	canonOpts.Format = FormatYAML
+	canonOpts.Logger = logger.Nop()
+	canonical, err := Pack(ctx, canonOpts)
+	if err != nil {
+		return err
+	}
+	var canon any
+	if err := yaml.Unmarshal(canonical, &canon); err != nil {
+		return err
+	}
+	if !yamlValuesEqual(preserved, canon) {
+		return fmt.Errorf("preserve output defines anchor %s more than once and would read back differently; use --mode canonical or unique anchor names", dup)
+	}
+	return nil
+}
+
+// duplicateAnchorLocs returns a description of the first anchor name written
+// twice in n, with both line:col positions, or "" if every name is unique.
+func duplicateAnchorLocs(n *yaml.Node, opts *filetree.Options) string {
+	seen := map[string]*yaml.Node{}
+	var found string
+	var walk func(*yaml.Node)
+	walk = func(n *yaml.Node) {
+		if n == nil || found != "" {
+			return
+		}
+		if n.Anchor != "" {
+			if prev, ok := seen[n.Anchor]; ok {
+				found = fmt.Sprintf("%q at %s and %s", n.Anchor, filetree.PackedAnchorLoc(prev, opts), filetree.PackedAnchorLoc(n, opts))
+				return
+			}
+			seen[n.Anchor] = n
+		}
+		for _, child := range n.Content {
+			walk(child)
+		}
+	}
+	walk(n)
+	return found
+}
+
+func yamlValuesEqual(a, b any) bool {
+	return fmt.Sprintf("%#v", normalizeYAMLValue(a)) == fmt.Sprintf("%#v", normalizeYAMLValue(b))
+}
+
+func normalizeYAMLValue(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			out[k] = normalizeYAMLValue(val)
+		}
+		return out
+	case map[any]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			out[fmt.Sprint(k)] = normalizeYAMLValue(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, val := range x {
+			out[i] = normalizeYAMLValue(val)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 func validateIndent(format Format, indent int) error {

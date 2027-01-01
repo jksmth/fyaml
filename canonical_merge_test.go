@@ -85,6 +85,6 @@ func TestPack_CanonicalDocumentMergeWarningsAndAliases(t *testing.T) {
 	dir := createTestDir(t, aliases)
 	_, err := Pack(context.Background(), PackOptions{Dir: dir})
 	if err == nil || !strings.Contains(err.Error(), "unknown anchor 'x' referenced") {
-		t.Fatalf("alias scope changed without --enable-anchors: %v", err)
+		t.Fatalf("alias scope changed without shared anchors: %v", err)
 	}
 }
