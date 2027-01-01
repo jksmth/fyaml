@@ -86,7 +86,7 @@ When a document is read as YAML 1.1, unquoted values convert as follows:
 | `y`, `Y`            | `true`  |
 | `n`, `N`            | `false` |
 
-Quoted strings (e.g. `"on"`, `'yes'`) stay strings. Mapping keys use the same rule.
+Quoted strings (e.g. `"on"`, `'yes'`) stay strings. Mapping keys use the same rule. A mapping key read as a YAML 1.1 boolean still converts, and fyaml warns with the file and line. Values do not produce that warning.
 
 ## Notes
 

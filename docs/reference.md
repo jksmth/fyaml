@@ -254,7 +254,7 @@ fyaml --yaml-version auto
 **Behavior:**
 
 - `auto` applies YAML 1.1 booleans only to a document that declares `%YAML 1.1`. Every other document is YAML 1.2.
-- `1.1` reads every document as YAML 1.1, including mapping keys.
+- `1.1` reads every document as YAML 1.1, including mapping keys. A mapping key read as a YAML 1.1 boolean, such as `on` in a GitHub Actions workflow, logs a warning with the file and line.
 - `1.2` ignores `%YAML` headers and reads every document as YAML 1.2.
 - Quoted values stay strings.
 - Packed YAML writes a boolean that was read as YAML 1.1 as `true` or `false`, because the output has no `%YAML` header.

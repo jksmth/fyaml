@@ -155,6 +155,96 @@ func TestPack_YAMLVersion_PreserveWritesBooleans(t *testing.T) {
 	}
 }
 
+func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"ci.yml": "%YAML 1.1\n---\non:\n  push: {}\nenabled: yes\n\"off\": kept\n",
+	})
+
+	cases := []struct {
+		name string
+		opts PackOptions
+	}{
+		{name: "canonical", opts: PackOptions{Dir: dir}},
+		{name: "normalize", opts: PackOptions{Dir: dir, NormalizeValues: true}},
+		{name: "preserve", opts: PackOptions{Dir: dir, Mode: ModePreserve}},
+		{name: "json", opts: PackOptions{Dir: dir, Format: FormatJSON}},
+		{name: "explicit 1.1", opts: PackOptions{Dir: dir, YAMLVersion: YAMLVersion11}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var warns warnBuf
+			opts := tc.opts
+			opts.Logger = &warns
+			got, err := Pack(context.Background(), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(got), "true") {
+				t.Fatalf("key on should convert:\n%s", got)
+			}
+			text := warns.String()
+			want := `key "on" at ci.yml:3:1 is read as boolean true under YAML 1.1`
+			if strings.Count(text, want) != 1 {
+				t.Fatalf("warnings = %q, want one %q", text, want)
+			}
+			if strings.Contains(text, `key "yes"`) || strings.Contains(text, `key "off"`) {
+				t.Fatalf("values and quoted keys should not warn: %q", text)
+			}
+		})
+	}
+
+	plain := createTestDir(t, map[string]string{"ci.yml": "on:\n  push: {}\n"})
+	var warns warnBuf
+	if _, err := Pack(context.Background(), PackOptions{Dir: plain, Logger: &warns}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(warns.String(), "boolean") {
+		t.Fatalf("auto without a 1.1 header should not warn: %q", warns.String())
+	}
+
+	var forced warnBuf
+	if _, err := Pack(context.Background(), PackOptions{Dir: plain, YAMLVersion: YAMLVersion11, Logger: &forced}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(forced.String(), `key "on" at ci.yml:1:1 is read as boolean true under YAML 1.1`) {
+		t.Fatalf("yaml-version 1.1 should warn: %q", forced.String())
+	}
+
+	ignored := createTestDir(t, map[string]string{"ci.yml": "%YAML 1.1\n---\non:\n  push: {}\n"})
+	var twelve warnBuf
+	if _, err := Pack(context.Background(), PackOptions{Dir: ignored, YAMLVersion: YAMLVersion12, Logger: &twelve}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(twelve.String(), "boolean") {
+		t.Fatalf("yaml-version 1.2 should not warn: %q", twelve.String())
+	}
+}
+
+func TestPack_YAMLVersion_BooleanKeyWarningOnce(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"app.yml":   "piece: !include piece.yml\nagain: !include piece.yml\nbase: &b\n  off: 1\ncopy: *b\n",
+		"piece.yml": "%YAML 1.1\n---\non: true\n",
+	})
+	var warns warnBuf
+	_, err := Pack(context.Background(), PackOptions{
+		Dir:           dir,
+		Chroot:        dir,
+		EnableAnchors: true,
+		YAMLVersion:   YAMLVersion11,
+		Logger:        &warns,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := warns.String()
+	if strings.Count(text, `key "on" at piece.yml:3:1 is read as boolean true under YAML 1.1`) != 1 {
+		t.Fatalf("included key should warn once: %q", text)
+	}
+	if strings.Count(text, `key "off" at app.yml:4:3 is read as boolean false under YAML 1.1`) != 1 {
+		t.Fatalf("alias should not repeat the key warning: %q", text)
+	}
+}
+
 func TestPack_InvalidYAMLVersion(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"a.yml": "a: 1\n"})
 	_, err := Pack(context.Background(), PackOptions{Dir: dir, YAMLVersion: "2.0"})

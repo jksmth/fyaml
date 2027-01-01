@@ -95,28 +95,58 @@ func applyYAMLVersion(n *yaml.Node, file, fileVersion string, opts *Options, war
 	if n == nil || !opts.honorYAML11(fileVersion) {
 		return
 	}
-	convertYAML11Booleans(n)
+	convertYAML11Booleans(n, file, opts, warn)
 	if warn {
 		warnYAML11Forms(n, file, opts)
 	}
 }
 
-func convertYAML11Booleans(n *yaml.Node) {
-	if n == nil {
+func convertYAML11Booleans(n *yaml.Node, file string, opts *Options, warn bool) {
+	if n == nil || n.Kind == yaml.AliasNode {
 		return
 	}
 	if n.Kind == yaml.ScalarNode {
-		if yaml11BoolScalar(n) {
-			value, _ := yaml11Bool(n.Value)
-			n.Value = strconv.FormatBool(value)
-			n.Tag = "!!bool"
-			n.Style = 0
+		convertYAML11BoolScalar(n)
+		return
+	}
+	if n.Kind == yaml.MappingNode {
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key := n.Content[i]
+			if warn {
+				warnYAML11BoolKey(key, file, opts)
+			}
+			convertYAML11Booleans(key, file, opts, warn)
+			convertYAML11Booleans(n.Content[i+1], file, opts, warn)
 		}
 		return
 	}
 	for _, child := range n.Content {
-		convertYAML11Booleans(child)
+		convertYAML11Booleans(child, file, opts, warn)
 	}
+}
+
+func convertYAML11BoolScalar(n *yaml.Node) {
+	if !yaml11BoolScalar(n) {
+		return
+	}
+	value, _ := yaml11Bool(n.Value)
+	n.Value = strconv.FormatBool(value)
+	n.Tag = "!!bool"
+	n.Style = 0
+}
+
+// warnYAML11BoolKey warns once for a mapping key written as a YAML 1.1 boolean.
+// Aliases are not followed, and a later read of the same file and position is skipped.
+func warnYAML11BoolKey(key *yaml.Node, file string, opts *Options) {
+	if key == nil || key.Kind == yaml.AliasNode || !yaml11BoolScalar(key) {
+		return
+	}
+	value, _ := yaml11Bool(key.Value)
+	at := nodeAt(file, key)
+	if opts != nil && !opts.noteYAML11KeyWarn(at+"\x00"+key.Value) {
+		return
+	}
+	opts.log().Warnf("key %q at %s is read as boolean %s under YAML 1.1", key.Value, at, strconv.FormatBool(value))
 }
 
 // yaml11BoolScalar reports whether n is an unquoted YAML 1.1 boolean spelling,

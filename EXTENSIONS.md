@@ -63,7 +63,7 @@ See [docs/usage.md#yaml-anchors-and-aliases](docs/usage.md#yaml-anchors-and-alia
 
 `--yaml-version auto` reads YAML 1.1 booleans in a document that declares `%YAML 1.1`, and reads every other document as YAML 1.2. `--yaml-version 1.1` reads every document as YAML 1.1. `--yaml-version 1.2` ignores headers. `--convert-booleans` is a command-line alias: true is `1.1`, false is `1.2`.
 
-Quoted values like `"on"` remain strings. Packed YAML writes a boolean that was read as YAML 1.1 as `true` or `false`, because the output has no `%YAML` header.
+Quoted values like `"on"` remain strings. Packed YAML writes a boolean that was read as YAML 1.1 as `true` or `false`, because the output has no `%YAML` header. A mapping key read as a YAML 1.1 boolean still converts, and fyaml warns with the file and line. A GitHub Actions `on:` key is the usual case under `--yaml-version 1.1`.
 
 **Note:** This is not part of the FYAML specification. fyaml outputs YAML 1.2, where only `true` and `false` are booleans.
 

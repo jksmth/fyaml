@@ -187,6 +187,23 @@ Both modes are deterministic, making output suitable for version control and com
 
 YAML 1.1 booleans are the unquoted spellings `y`, `Y`, `yes`, `Yes`, `YES`, `on`, `On`, `ON`, and the matching false forms. Quoted values stay strings. Mapping keys use the same rule, so `yes:` and `on:` in a YAML 1.1 document are the same boolean key.
 
+A mapping key read as a YAML 1.1 boolean still converts, and fyaml warns with the file and line. Values do not produce this warning. The warning is written once for each key where it is written, including in preserve mode and JSON. An alias or a repeated `!include` does not warn again. A GitHub Actions workflow uses `on` as a key:
+
+```yaml
+name: CI
+on:
+  push:
+    branches: [main]
+```
+
+With `--yaml-version 1.1`, that key is read as boolean `true` and the pack logs:
+
+```
+[WARN] key "on" at ci.yml:2:1 is read as boolean true under YAML 1.1
+```
+
+The default `auto` leaves that key as the string `on` unless the file declares `%YAML 1.1`. Quote the key (`"on":`) to keep it a string when the document is read as YAML 1.1.
+
 `--convert-booleans` is an alias: true means `--yaml-version 1.1`, and false means `--yaml-version 1.2`. Setting the alias and `--yaml-version` to different values is an error. The alias is not deprecated.
 
 Each `!include` file uses its own `%YAML` header under `auto`. The including file's header does not apply to the included file.

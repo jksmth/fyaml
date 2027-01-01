@@ -66,7 +66,7 @@ func TestNormalizeYAML11Booleans(t *testing.T) {
 				t.Fatalf("Failed to parse YAML: %v", err)
 			}
 
-			convertYAML11Booleans(&node)
+			convertYAML11Booleans(&node, "", nil, false)
 
 			var result map[string]interface{}
 			if err := node.Load(&result); err != nil {
@@ -115,7 +115,7 @@ config:
 		t.Fatalf("Failed to parse YAML: %v", err)
 	}
 
-	convertYAML11Booleans(&node)
+	convertYAML11Booleans(&node, "", nil, false)
 
 	var result map[string]interface{}
 	if err := node.Load(&result); err != nil {
