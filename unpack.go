@@ -79,7 +79,6 @@ type unpackPlan struct {
 	split      []splitNote
 	reorders   []string
 	packFlags  []string
-	topKind    string
 	hasInclude bool
 }
 
@@ -125,6 +124,9 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkUnpackTopLevel(root, opts.File); err != nil {
+		return nil, err
+	}
 
 	specs, err := parseSplitList(opts.Split)
 	if err != nil {
@@ -146,7 +148,7 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 		}
 	}
 
-	if err := selfCheckUnpack(ctx, ext, data, root, plan, log); err != nil {
+	if err := selfCheckUnpack(ctx, ext, data, plan, log); err != nil {
 		return nil, err
 	}
 
@@ -225,6 +227,17 @@ func loadUnpackDocument(data []byte, filename string) (*yaml.Node, error) {
 	return docs[0], nil
 }
 
+func checkUnpackTopLevel(root *yaml.Node, filename string) error {
+	if root.Kind == yaml.MappingNode {
+		return nil
+	}
+	kind := "a scalar"
+	if root.Kind == yaml.SequenceNode {
+		kind = "a list"
+	}
+	return fmt.Errorf("cannot unpack %s: the top level is %s, and fyaml folders need a map at the top", filename, kind)
+}
+
 func checkDest(dir string, force bool) error {
 	info, err := os.Stat(dir)
 	if err != nil {
@@ -249,26 +262,6 @@ func checkDest(dir string, force bool) error {
 func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg) (*unpackPlan, error) {
 	plan := &unpackPlan{files: map[string][]byte{}}
 	plan.hasInclude = nodeHasInclude(root)
-
-	if root.Kind != yaml.MappingNode {
-		body, err := dumpPreserve(root)
-		if err != nil {
-			return nil, err
-		}
-		name := "@" + ext
-		plan.files[name] = body
-		switch root.Kind {
-		case yaml.SequenceNode:
-			plan.topKind = "list"
-		default:
-			plan.topKind = "scalar"
-		}
-		plan.packFlags = []string{"-m", "preserve"}
-		if plan.hasInclude {
-			plan.packFlags = append(plan.packFlags, "--includes=false")
-		}
-		return plan, nil
-	}
 
 	matched := make([]bool, len(specs))
 	stayed := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
@@ -521,8 +514,8 @@ func extractBlockReason(key, val *yaml.Node, lowerNames map[string]string) strin
 	if nodeHasComment(key) || nodeHasComment(val) {
 		return "has a comment that a folder can't hold"
 	}
-	if derivedKeyChanges(key) {
-		return "pack would rewrite this key from the file name"
+	if reason := derivedKeyReason(key); reason != "" {
+		return reason
 	}
 	if val.Kind == yaml.AliasNode {
 		return "alias"
@@ -585,11 +578,33 @@ func caseCollisions(m *yaml.Node) map[string]bool {
 	return out
 }
 
+func derivedKeyReason(key *yaml.Node) string {
+	if !derivedKeyChanges(key) {
+		return ""
+	}
+	if key.Tag == "!!str" {
+		return "its tag can't be kept in a file name"
+	}
+	switch key.Style {
+	case yaml.DoubleQuotedStyle, yaml.SingleQuotedStyle, yaml.LiteralStyle, yaml.FoldedStyle, yaml.TaggedStyle:
+		return "its quoting can't be kept in a file name"
+	}
+	return "a file name would quote this key"
+}
+
 func derivedKeyChanges(key *yaml.Node) bool {
 	authored, err := dumpKey(key)
 	if err != nil {
 		return true
 	}
+	packed, err := dumpKey(derivedKeyNode(key))
+	if err != nil {
+		return true
+	}
+	return authored != packed
+}
+
+func derivedKeyNode(key *yaml.Node) *yaml.Node {
 	derived := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key.Value}
 	if yaml11BoolKey(key.Value) || yaml11Base60Key.MatchString(key.Value) || strings.Contains(key.Value, "\n") {
 		derived.Style = yaml.SingleQuotedStyle
@@ -597,11 +612,7 @@ func derivedKeyChanges(key *yaml.Node) bool {
 			derived.Style = yaml.DoubleQuotedStyle
 		}
 	}
-	packed, err := dumpKey(derived)
-	if err != nil {
-		return true
-	}
-	return authored != packed
+	return derived
 }
 
 func dumpKey(key *yaml.Node) (string, error) {
@@ -790,7 +801,7 @@ func nodeHasInclude(n *yaml.Node) bool {
 	return false
 }
 
-func selfCheckUnpack(ctx context.Context, ext string, data []byte, root *yaml.Node, plan *unpackPlan, log Logger) error {
+func selfCheckUnpack(ctx context.Context, ext string, data []byte, plan *unpackPlan, log Logger) error {
 	tmp, err := os.MkdirTemp("", "fyaml-unpack-*")
 	if err != nil {
 		return fmt.Errorf("failed to create temp directory: %w", err)
@@ -807,32 +818,6 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, root *yaml.No
 	includes := IncludesOn
 	if plan.hasInclude {
 		includes = IncludesOff
-	}
-
-	if root.Kind != yaml.MappingNode {
-		expected, err := dumpPreserve(root)
-		if err != nil {
-			return err
-		}
-		gotName := ""
-		for name := range plan.files {
-			gotName = name
-			break
-		}
-		got := plan.files[gotName]
-		if unpackAfterTempWrite != nil {
-			// #nosec G304 -- path is inside the unpack temp directory
-			b, readErr := os.ReadFile(filepath.Join(tmp, gotName))
-			if readErr == nil {
-				got = b
-			}
-		}
-		if !bytes.Equal(bytes.TrimSpace(got), bytes.TrimSpace(expected)) && !bytes.Equal(got, expected) {
-			return selfCheckDiff(got, expected)
-		}
-		_ = data
-		_ = log
-		return nil
 	}
 
 	expectedDir, err := os.MkdirTemp("", "fyaml-unpack-expected-*")
@@ -1053,16 +1038,12 @@ func formatUnpackTree(dir string, files map[string][]byte) string {
 
 func formatUnpackSummary(plan *unpackPlan, dir string) string {
 	var b strings.Builder
-	if plan.topKind != "" {
-		fmt.Fprintf(&b, "top-level %s: wrote a single @ file without splitting\n", plan.topKind)
-		fmt.Fprintf(&b, "pack requires a map in each file, so this tree cannot be packed back yet\n")
-	}
 	for _, s := range plan.split {
 		fmt.Fprintf(&b, "split %s into %s\n", s.path, strings.Join(s.files, ", "))
 	}
 	for _, s := range plan.stayed {
-		if s.reason == "has a comment that a folder can't hold" {
-			fmt.Fprintf(&b, "kept %s: has a comment that a folder can't hold\n", s.path)
+		if stayReasonUsesColon(s.reason) {
+			fmt.Fprintf(&b, "kept %s: %s\n", s.path, s.reason)
 			continue
 		}
 		fmt.Fprintf(&b, "kept %s (%s)\n", s.path, s.reason)
@@ -1072,4 +1053,15 @@ func formatUnpackSummary(plan *unpackPlan, dir string) string {
 	}
 	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", dir, strings.Join(plan.packFlags, " "))
 	return b.String()
+}
+
+func stayReasonUsesColon(reason string) bool {
+	switch reason {
+	case "has a comment that a folder can't hold",
+		"its quoting can't be kept in a file name",
+		"its tag can't be kept in a file name",
+		"a file name would quote this key":
+		return true
+	}
+	return false
 }

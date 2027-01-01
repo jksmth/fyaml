@@ -41,11 +41,19 @@ Unpack splits only map values. These stay in the parent `@` file and are reporte
 - a key that is unsafe as a file name (`/`, `\`, empty, leading `@` or `.`, `.` or `..`, NUL)
 - a non-string key
 - keys that collide case-insensitively with a sibling
+- a key whose quoting or style can't be kept in a file name (`kept jobs.quoted: its quoting can't be kept in a file name`)
+- a key whose `!!str` tag can't be kept in a file name (`kept jobs.on: its tag can't be kept in a file name`)
+- a plain key that a file name would quote (`kept jobs.on: a file name would quote this key`)
 - a map with no map children to split
 
 List splitting (`groups[name]`, `rules[labels.severity]`, `items[]`) is not supported yet. Those paths are rejected.
 
-A top-level list or scalar is written as a single `@.yml` without splitting.
+A top-level list or scalar is an error, and unpack writes nothing:
+
+```
+cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top
+cannot unpack FILE: the top level is a scalar, and fyaml folders need a map at the top
+```
 
 ## Reordering
 

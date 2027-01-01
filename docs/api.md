@@ -50,7 +50,7 @@ Splits a YAML file into a folder tree that `Pack` can render back.
 - `*UnpackResult` - Planned files, tree, summary, and pack-back flags
 - `error` - Error if unpacking fails
 
-Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails.
+Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
 
 ### `Pack`
 

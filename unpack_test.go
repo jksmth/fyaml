@@ -3,6 +3,7 @@ package fyaml
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -313,19 +314,68 @@ func TestUnpack_Errors(t *testing.T) {
 	}
 }
 
-func TestUnpack_TopLevelList(t *testing.T) {
-	file := writeUnpackInput(t, "list.yml", "- a\n- b\n")
-	dest := filepath.Join(t.TempDir(), "out")
-	result := unpackTo(t, file, dest, UnpackOptions{})
-	if !strings.Contains(result.Summary, "top-level list: wrote a single @ file without splitting") {
-		t.Errorf("summary:\n%s", result.Summary)
+func TestUnpack_TopLevelListOrScalar(t *testing.T) {
+	tests := []struct {
+		name string
+		file string
+		body string
+		want string
+	}{
+		{name: "list", file: "list.yml", body: "- a\n- b\n", want: "the top level is a list, and fyaml folders need a map at the top"},
+		{name: "scalar", file: "scalar.yml", body: "hello\n", want: "the top level is a scalar, and fyaml folders need a map at the top"},
 	}
-	body, err := os.ReadFile(filepath.Join(dest, "@.yml"))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file := writeUnpackInput(t, tt.file, tt.body)
+			dest := filepath.Join(t.TempDir(), "out")
+			_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest})
+			if err == nil {
+				t.Fatal("top-level list or scalar should fail")
+			}
+			want := fmt.Sprintf("cannot unpack %s: %s", file, tt.want)
+			if err.Error() != want {
+				t.Errorf("error = %q, want %q", err, want)
+			}
+			if _, statErr := os.Stat(dest); statErr == nil {
+				t.Fatal("top-level list or scalar wrote the destination")
+			}
+		})
+	}
+}
+
+func TestUnpack_DerivedKeyStayReasons(t *testing.T) {
+	file := writeUnpackInput(t, "keys.yml", `jobs:
+  "quoted":
+    x: 1
+  on:
+    y: 2
+  !!str tagged:
+    z: 3
+  ok:
+    w: 4
+`)
+	dest := filepath.Join(t.TempDir(), "out")
+	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	for _, want := range []string{
+		"kept jobs.quoted: its quoting can't be kept in a file name",
+		"kept jobs.on: a file name would quote this key",
+		"kept jobs.tagged: its tag can't be kept in a file name",
+	} {
+		if !strings.Contains(result.Summary, want) {
+			t.Errorf("summary missing %q:\n%s", want, result.Summary)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dest, "jobs", "ok.yml")); err != nil {
+		t.Errorf("plain key should split: %v\n%s", err, result.Summary)
+	}
+	body, err := os.ReadFile(filepath.Join(dest, "jobs", "@.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(body), "- a") {
-		t.Errorf("@.yml = %s", body)
+	for _, want := range []string{`"quoted"`, "on:", "!!str tagged"} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("jobs/@.yml missing %q:\n%s", want, body)
+		}
 	}
 }
 

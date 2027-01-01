@@ -179,7 +179,8 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 - Before writing, unpack packs the planned tree as `fyaml pack DIR -m preserve` and compares it with fyaml's preserve-mode rendering of the input. A mismatch writes nothing.
 - List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are rejected. List splitting is not supported yet.
 - JSON input and multi-document input are errors.
-- A top-level list or scalar writes a single `@.yml` without splitting.
+- A top-level list or scalar is an error, and unpack writes nothing: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
+- A key kept because its quoting, tag, or a file-name quote would change it is reported as `kept PATH: its quoting can't be kept in a file name`, `kept PATH: its tag can't be kept in a file name`, or `kept PATH: a file name would quote this key`.
 - `!include` is never reconstructed.
 
 See [Unpack a YAML File](usage/unpack.md).

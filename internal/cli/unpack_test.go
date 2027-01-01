@@ -71,6 +71,26 @@ func TestCLI_UnpackRejectsPackFlags(t *testing.T) {
 	}
 }
 
+func TestCLI_UnpackTopLevelListRejected(t *testing.T) {
+	restorePackFlags(t)
+	src := filepath.Join(t.TempDir(), "list.yml")
+	if err := os.WriteFile(src, []byte("- a\n- b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "out")
+	_, _, err := execRoot(t, []string{"unpack", src, dest})
+	if err == nil {
+		t.Fatal("top-level list should fail")
+	}
+	want := "cannot unpack " + src + ": the top level is a list, and fyaml folders need a map at the top"
+	if err.Error() != want {
+		t.Errorf("error = %q, want %q", err, want)
+	}
+	if _, statErr := os.Stat(dest); statErr == nil {
+		t.Fatal("top-level list wrote the destination")
+	}
+}
+
 func TestCLI_UnpackListSplitRejected(t *testing.T) {
 	restorePackFlags(t)
 	src := filepath.Join("..", "..", "testdata", "unpack", "prometheus.yml")
