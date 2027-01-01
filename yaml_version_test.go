@@ -256,11 +256,11 @@ func TestPack_YAMLVersion_BooleanKeyWarningOnce(t *testing.T) {
 	})
 	var warns warnBuf
 	_, err := Pack(context.Background(), PackOptions{
-		Dir:           dir,
-		Chroot:        dir,
-		EnableAnchors: true,
-		YAMLVersion:   YAMLVersion11,
-		Logger:        &warns,
+		Dir:         dir,
+		Chroot:      dir,
+		Anchors:     AnchorsGlobal,
+		YAMLVersion: YAMLVersion11,
+		Logger:      &warns,
 	})
 	if err != nil {
 		t.Fatal(err)

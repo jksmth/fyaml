@@ -67,7 +67,7 @@ fyaml [global flags] [DIR] [flags]
 - `--chroot string` - Security/confinement boundary for includes (default: same as DIR)
 - `--yaml-version string` - YAML version used to read files: `auto`, `1.1`, or `1.2` (default: `auto`). `--convert-booleans` is an alias: true is `1.1`, false is `1.2`.
 - `--dir string` - Explicitly specify directory to pack (avoids subcommand conflicts)
-- `--enable-anchors` - Enable anchor references across different files (extension)
+- `--anchors string` - How far anchors are shared: `document`, `file`, `folder` or `global` (default: `global`). `--enable-anchors` is an alias: true is `global`, false is `document`.
 - `--includes` - Process file includes (`!include`, `!include-text`, `<<include()>>`) (default: true; `--includes=false` leaves them unresolved). `--enable-includes` is an alias.
 - `--follow-external-symlinks` - Pack file symlinks that resolve outside the pack directory (default: false)
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
@@ -294,32 +294,44 @@ fyaml --dir config/ other/
 
 **See also:** [Usage Guide - Subcommand and Directory Name Conflicts](usage/troubleshooting.md#subcommand-and-directory-name-conflicts) for more details.
 
-### `--enable-anchors`
+### `--anchors`
 
-Enable cross-file YAML anchor resolution. Allows anchors defined in one file to be referenced as aliases in another file.
+How far YAML anchors are shared: `document`, `file`, `folder`, or `global`.
 
 **Usage:**
 
 ```bash
-fyaml config/ --enable-anchors
-fyaml config/ --enable-anchors --mode preserve
-fyaml config/ --enable-anchors -o output.yml
+fyaml config/ --anchors global
+fyaml config/ --anchors folder --mode preserve
+fyaml config/ --anchors global -o output.yml
 ```
 
-**Default:** `false` (disabled)
+**Default:** `global`
+
+**Values:**
+
+- `document` — YAML's own rule. An anchor is visible only inside its own `---` document.
+- `file` — Documents of the same file share anchors.
+- `folder` — After the file, lookup searches that folder and each parent folder, nearest first. Any file directly in the folder can define the anchor.
+- `global` — After the folder chain, lookup searches the rest of the tree. This is the default.
+
+Lookup uses the first level that has the name. One definition at that level is used. Two or more are an error that names the alias and every candidate. Reusing a name in several places is not an error unless an alias can see more than one definition at the nearest level.
+
+`--enable-anchors` is a CLI-only alias, visible in help and not deprecated: true is `global`, false is `document`. It accepts `--enable-anchors`, `--enable-anchors=false`, and `--no-enable-anchors`. Setting it together with a conflicting `--anchors` is an error.
+
+The config key is `anchors`. The environment variable is `FYAML_ANCHORS`. Precedence is flag, environment, config file, then the default. An unknown value is rejected and the error quotes it.
 
 **Behavior:**
 
-- Collects anchors from all files and makes them available for cross-file references
-- Resolves cross-file alias references during parsing
-- Aliases inside `!include` files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files. Includes are on by default.
+- File, folder, and global scope collect anchors from the tree and resolve aliases during parsing
+- Aliases inside `!include` files use the same scoped table, including nested includes and files outside the pack directory that are loaded only because of the include. An anchor written on an `!include` value is collected. Includes are on by default.
 - Supplies collected anchors to the parser through a go-yaml alias-data plugin. A comment, blank line, or `%YAML` directive before `---` keeps its place in the file, so document numbering and error line numbers stay aligned with the source
 - Works with both alias references (`*alias`) and merge keys (`<<: *alias`)
 - Files that fail to parse won't contribute anchors to other files
 
-**When the flag is off:**
+**When the scope is `document`:**
 
-An alias resolves only against anchors earlier in the same document. If the name is missing there and another file in the pack defines it, packing fails. The error names the alias, the file that uses it, the file that defines it (relative to the pack directory), and `--enable-anchors`. The alias's line and column stay in the message. When no other file defines the name, the error stays the ordinary unknown-anchor message. fyaml looks up anchor names across the pack only after an unknown alias is seen.
+An alias resolves only against anchors earlier in the same document. If the name is missing there and another document or file defines it, packing fails. The error names the alias, the file that uses it, the definition (relative to the pack directory), and `--anchors file`, `--anchors folder`, or `--anchors global` as appropriate. The alias's line and column stay in the message. When no other file defines the name, the error stays the ordinary unknown-anchor message.
 
 **Mode Differences:**
 
@@ -382,7 +394,7 @@ entities:
 
 **Preserve Mode Validation:**
 
-When using `--mode preserve` with `--enable-anchors` and `--format yaml`, fyaml validates that the output YAML is valid. If the output contains aliases that appear before their anchor definitions, fyaml will return an error. Use the `--verbose` flag to see the invalid YAML content in the error output.
+When using `--mode preserve` with `--anchors file`, `folder`, or `global` and `--format yaml`, fyaml validates that the output YAML is valid. If the output contains aliases that appear before their anchor definitions, fyaml will return an error. Use the `--verbose` flag to see the invalid YAML content in the error output. If folder-scoped reuse of a name would write YAML that reads back differently, packing fails and asks for canonical mode or unique anchor names.
 
 **To ensure valid YAML in preserve mode:**
 
@@ -395,7 +407,7 @@ When using `--mode preserve` with `--enable-anchors` and `--format yaml`, fyaml 
 - Files that fail to parse (due to invalid YAML or unresolvable aliases) won't have their anchors available to other files
 - Circular anchor dependencies are supported but may require multiple processing passes
 - The common pattern (anchors in shared/definition files, aliases in entity/config files) works well, but in preserve mode you may need to reorganize files or use `@` files to ensure valid YAML
-- Requires `--enable-anchors` flag
+- Sharing across documents of one file requires `--anchors file`, `folder`, or `global`. Sharing across files requires `folder` or `global`. The default is `global`.
 - In preserve mode with YAML output, invalid YAML (aliases before anchors) will cause an error
 
 **See also:** [YAML Anchors and Aliases](usage/anchors-aliases.md) in the Usage Guide for detailed information.

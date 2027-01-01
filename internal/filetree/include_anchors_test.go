@@ -25,7 +25,7 @@ func includeAnchorOpts(t *testing.T, root, pack string, anchors bool, mode Mode)
 	assertNoError(t, err)
 	return &Options{
 		EnableIncludes: true,
-		EnableAnchors:  anchors,
+		Anchors:        anchorScopeFlag(anchors),
 		Chroot:         absRoot,
 		PackDir:        absPack,
 		Mode:           mode,
@@ -97,9 +97,11 @@ func TestIncludeFragment_CrossFileAnchor(t *testing.T) {
 	t.Run("anchors off", func(t *testing.T) {
 		opts := includeAnchorOpts(t, root, pack, false, ModeCanonical)
 		_, err := packMap(t, pack, opts)
-		assertErrorContains(t, err, "unknown anchor 'shared'")
+		assertErrorContains(t, err, `unknown anchor "shared"`)
 		assertErrorContains(t, err, "piece.yml")
-		assertErrorContains(t, err, "failed to parse YAML/JSON")
+		if strings.Contains(err.Error(), "YAML/JSON syntax error") || strings.Contains(err.Error(), "failed to parse YAML/JSON") {
+			t.Fatalf("unknown anchor kept a parse prefix: %v", err)
+		}
 	})
 }
 
@@ -233,7 +235,7 @@ func TestIncludeFragment_UnknownAnchorAndBadInclude(t *testing.T) {
 		})
 		opts := includeAnchorOpts(t, root, pack, true, ModeCanonical)
 		_, err := packMap(t, pack, opts)
-		assertErrorContains(t, err, "unknown anchor 'missing'")
+		assertErrorContains(t, err, `unknown anchor "missing"`)
 		assertErrorContains(t, err, "piece.yml")
 	})
 

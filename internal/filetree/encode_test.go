@@ -242,7 +242,7 @@ func TestEncode_BinaryKeyIsNotStringKey(t *testing.T) {
 	if err := CheckPackedYAML([]byte("a: 1\na: 2\n")); err == nil {
 		t.Error("duplicate text keys should still fail")
 	}
-	if err := CheckPackedYAML([]byte("a: *x\nx: &x 1\n")); err == nil {
+	if err := CheckPackedYAML([]byte("a: *x\nx: &x 1\n")); err == nil || !strings.Contains(err.Error(), `unknown anchor "x"`) {
 		t.Error("an alias before its anchor should fail")
 	}
 	if err := CheckPackedYAML([]byte("blob: !!binary >\n  aGVs\n  bG8=\n")); err == nil {

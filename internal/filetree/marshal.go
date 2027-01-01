@@ -42,11 +42,12 @@ type Options struct {
 	yaml11KeyWarns    map[string]struct{} // Internal: YAML 1.1 boolean keys already warned
 	Mode              Mode                // Marshaling mode: canonical (default) or preserve
 	MergeStrategy     MergeStrategy       // Merge strategy: shallow (default) or deep
-	EnableAnchors     bool                // Enable cross-file anchor resolution
-	anchorRegistry    *anchorRegistry     // Internal: populated during processing when cross-file anchors enabled
+	Anchors           string              // document, file, folder, or global. Empty means global.
+	anchorRegistry    *anchorRegistry     // Internal: populated during processing when anchors are shared
 	anchorPlugin      *fyamlAnchors       // Internal: Alias-Data plugin, created once per Options
 	anchorHint        *anchorHintPolicy   // Internal: names the file that defines an unknown alias when anchors are off
 	tagOrigins        *tagOrigins         // Internal: where custom tags were written, for warnings
+	anchorDocs        map[*yaml.Node]int  // Internal: loader document index of each collected document
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.
@@ -161,19 +162,19 @@ func (n *Node) Marshal(opts *Options) (*yaml.Node, error) {
 		opts.tagOrigins = newTagOrigins()
 	}
 
-	// Phase 1: Collect anchors from all files if cross-file anchors are enabled
-	if opts != nil && opts.EnableAnchors && opts.anchorRegistry == nil {
+	// Phase 1: Collect anchors from all files if folder or global scope is on
+	if opts != nil && opts.sharedAnchors() && opts.anchorRegistry == nil {
 		registry, err := collectAnchorsFromTree(n.root(), opts)
 		if err != nil {
 			return nil, fmt.Errorf("failed to collect anchors: %w", err)
 		}
 		opts.anchorRegistry = registry
 	}
-	// With anchors disabled, install a document-scoped alias policy that can
-	// name the other file when an alias is unknown. The name index itself is
-	// built only on the first unknown alias, so a pack that already succeeds
-	// does not parse the tree a second time.
-	if opts != nil && !opts.EnableAnchors && opts.anchorHint == nil {
+	// Document scope keeps YAML's own rule and, on an unknown alias, names
+	// another file that defines it. The name index itself is built only on
+	// the first unknown alias, so a pack that already succeeds does not parse
+	// the tree a second time.
+	if opts != nil && !opts.sharedAnchors() && opts.anchorHint == nil {
 		opts.anchorHint = newAnchorHint(n.root(), opts)
 	}
 

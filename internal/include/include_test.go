@@ -2025,8 +2025,8 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = ProcessIncludesInFile(&node, filepath.Join(tmpDir, "main.yml"), tmpDir, absDir, absDir)
-		if err == nil || !strings.Contains(err.Error(), "unknown anchor 'shared'") {
-			t.Fatalf("error = %v, want unknown anchor 'shared'", err)
+		if err == nil || !strings.Contains(err.Error(), `unknown anchor "shared"`) {
+			t.Fatalf("error = %v, want unknown anchor \"shared\"", err)
 		}
 		if !strings.Contains(err.Error(), "alone.yml") {
 			t.Fatalf("error = %v, want the included path", err)
@@ -2074,4 +2074,77 @@ func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
 			t.Fatalf("nil node error = %v", err)
 		}
 	})
+}
+
+func TestProcessIncludeTag_KeepsSiteAnchor(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeIncludeFile(t, tmpDir, "piece.yml", "name: Lint\n")
+	writeIncludeFile(t, tmpDir, "app.yml", "lint: &lint !include piece.yml\n")
+
+	raw, err := os.ReadFile(filepath.Join(tmpDir, "app.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var node yaml.Node
+	if err := yaml.Load(raw, &node); err != nil {
+		t.Fatal(err)
+	}
+
+	var gotAnchor string
+	err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, absDir, func(_ *yaml.Node, _ string, siteAnchor string) error {
+		gotAnchor = siteAnchor
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotAnchor != "lint" {
+		t.Fatalf("siteAnchor = %q, want lint", gotAnchor)
+	}
+	if node.Content[0].Content[1].Anchor != "lint" {
+		t.Fatalf("include-site anchor = %q, want lint", node.Content[0].Content[1].Anchor)
+	}
+
+	if err := yaml.Load(raw, &node); err != nil {
+		t.Fatal(err)
+	}
+	err = ProcessIncludesInFileWithOptions(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, absDir, func(_ *yaml.Node, _ string, _ string) error {
+		return fmt.Errorf("included callback failed")
+	})
+	if err == nil || !strings.Contains(err.Error(), "included callback failed") {
+		t.Fatalf("callback error = %v", err)
+	}
+}
+
+func TestIncludeUnknownAnchor(t *testing.T) {
+	if _, ok := includeUnknownAnchor(fmt.Errorf("plain"), "a.yml"); ok {
+		t.Fatal("plain error treated as unknown anchor")
+	}
+	var node yaml.Node
+	err := yaml.Load([]byte("b: *x\n"), &node)
+	msg, ok := includeUnknownAnchor(err, "piece.yml")
+	if !ok || msg != `unknown anchor "x" in piece.yml:1:4: referenced` {
+		t.Fatalf("include unknown anchor = %q, %v", msg, ok)
+	}
+	hint := &yaml.LoadError{Message: `unknown anchor "d" in use.yml: it is defined in z.yml; use --anchors global`}
+	hint.Mark.Line, hint.Mark.Column = 2, 8
+	msg, ok = includeUnknownAnchor(hint, "ignored.yml")
+	if !ok || msg != `unknown anchor "d" in use.yml:2:8: it is defined in z.yml; use --anchors global` {
+		t.Fatalf("hint rewrite = %q, %v", msg, ok)
+	}
+	if _, ok := includeUnknownAnchor(&yaml.LoadError{Message: "unknown anchor "}, "a.yml"); ok {
+		t.Fatal("short message treated as unknown anchor")
+	}
+	if _, ok := includeUnknownAnchor(&yaml.LoadError{Message: "unknown anchor x"}, "a.yml"); ok {
+		t.Fatal("unquoted name treated as unknown anchor")
+	}
+	bare := &yaml.LoadError{Message: `unknown anchor "x"`}
+	msg, ok = includeUnknownAnchor(bare, "a.yml")
+	if !ok || msg != `unknown anchor "x" in a.yml` {
+		t.Fatalf("bare include message = %q, %v", msg, ok)
+	}
 }

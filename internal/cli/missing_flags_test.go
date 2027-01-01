@@ -259,11 +259,19 @@ func TestMissingEnableAnchors_Repro(t *testing.T) {
 
 	for _, mode := range []string{"preserve", "canonical"} {
 		t.Run(mode, func(t *testing.T) {
-			_, _, err := execRoot(t, []string{dir, "--mode", mode})
+			stdout, _, err := execRoot(t, []string{dir, "--mode", mode})
+			if err != nil {
+				t.Fatalf("default global scope should share the anchor: %v", err)
+			}
+			if !strings.Contains(stdout, "timeout: 30") {
+				t.Fatalf("stdout = %s", stdout)
+			}
+
+			_, _, err = execRoot(t, []string{dir, "--mode", mode, "--anchors", "document"})
 			if err == nil {
 				t.Fatal("expected a non-zero exit")
 			}
-			const want = `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors`
+			const want = `unknown anchor "d" in entities/item1.yml:2:8: it is defined in @anchors.yml; use --anchors folder or --anchors global`
 			if !strings.Contains(err.Error(), want) {
 				t.Fatalf("error = %v, want it to contain %s", err, want)
 			}
@@ -281,11 +289,11 @@ func TestMissingEnableAnchors_Repro(t *testing.T) {
 		if !strings.Contains(stdout, "&d") || !strings.Contains(stdout, "*d") || !strings.Contains(stdout, "timeout: 30") {
 			t.Fatalf("stdout = %s", stdout)
 		}
-		if strings.Contains(stderr, "--enable-anchors") {
+		if strings.Contains(stderr, "--anchors") {
 			t.Fatalf("stderr = %s", stderr)
 		}
 
-		stdout, _, err = execRoot(t, []string{dir, "--mode", "canonical", "--enable-anchors"})
+		stdout, _, err = execRoot(t, []string{dir, "--mode", "canonical", "--anchors", "global"})
 		if err != nil {
 			t.Fatalf("anchors on canonical: %v", err)
 		}
@@ -343,6 +351,7 @@ func resetPackFlags(t *testing.T) {
 	set("format", "yaml")
 	set("includes", "true")
 	set("enable-includes", "true")
+	set("anchors", "document")
 	set("enable-anchors", "false")
 	set("yaml-version", "auto")
 	set("convert-booleans", "false")
@@ -372,6 +381,10 @@ func resetPackFlags(t *testing.T) {
 	if flagErr := rootCmd.Flags().Set("version", "false"); flagErr != nil {
 		t.Fatalf("set version: %v", flagErr)
 	}
+	if flag := rootCmd.Flags().Lookup("help"); flag != nil {
+		flag.Changed = false
+		_ = flag.Value.Set("false")
+	}
 	if flag := rootCmd.Flags().Lookup("no-version"); flag != nil {
 		if flagErr := rootCmd.Flags().Set("no-version", "false"); flagErr != nil {
 			t.Fatalf("set no-version: %v", flagErr)
@@ -391,11 +404,11 @@ func setCLIFlag(t *testing.T, name, value string) {
 func clearIncludesFlagChanged() {
 	for _, name := range []string{
 		"includes", "enable-includes", "no-includes", "no-enable-includes",
-		"check", "convert-booleans", "yaml-version", "normalize-values", "enable-anchors", "follow-external-symlinks",
+		"check", "convert-booleans", "yaml-version", "normalize-values", "anchors", "enable-anchors", "follow-external-symlinks",
 		"compact-sequences", "indent-lists", "verbose", "no-check", "no-convert-booleans", "no-normalize-values",
 		"no-enable-anchors", "no-follow-external-symlinks", "no-compact-sequences", "no-indent-lists",
 		"no-verbose", "dir", "output", "format", "mode", "merge", "chroot",
-		"indent", "line-width", "quote", "version", "no-version",
+		"indent", "line-width", "quote", "version", "no-version", "help",
 	} {
 		clearFlagChanged(name)
 	}
@@ -428,6 +441,7 @@ func restorePackFlags(t *testing.T) {
 	origIncludes := includes
 	origEnableIncludes := enableIncludes
 	origAnchors := enableAnchors
+	origAnchorScope := anchors
 	origBooleans := convertBooleans
 	origYAMLVersion := yamlVersion
 	origNormalize := normalizeValues
@@ -451,6 +465,7 @@ func restorePackFlags(t *testing.T) {
 		includes = origIncludes
 		enableIncludes = origEnableIncludes
 		enableAnchors = origAnchors
+		anchors = origAnchorScope
 		convertBooleans = origBooleans
 		yamlVersion = origYAMLVersion
 		normalizeValues = origNormalize
@@ -483,6 +498,7 @@ func restorePackFlags(t *testing.T) {
 		set("includes", onOff(origIncludes))
 		set("enable-includes", onOff(origEnableIncludes))
 		clearIncludesFlagChanged()
+		set("anchors", origAnchorScope)
 		set("enable-anchors", onOff(origAnchors))
 		set("convert-booleans", onOff(origBooleans))
 		set("yaml-version", origYAMLVersion)

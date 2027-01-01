@@ -31,6 +31,7 @@ var (
 	convertBooleans        bool
 	yamlVersion            string
 	enableAnchors          bool
+	anchors                string
 	followExternalSymlinks bool
 	indent                 int
 	lineWidth              int
@@ -141,6 +142,11 @@ func runPack(cmd *cobra.Command, args []string) error {
 		return markUsage(cmd, err)
 	}
 
+	parsedAnchors, err := resolveAnchors(cmd)
+	if err != nil {
+		return markUsage(cmd, err)
+	}
+
 	// Build PackOptions from flags
 	opts := fyaml.PackOptions{
 		Dir:                    targetDir,
@@ -150,7 +156,7 @@ func runPack(cmd *cobra.Command, args []string) error {
 		Includes:               parsedIncludes,
 		YAMLVersion:            parsedYAMLVersion,
 		NormalizeValues:        normalizeValues,
-		EnableAnchors:          enableAnchors,
+		Anchors:                parsedAnchors,
 		FollowExternalSymlinks: followExternalSymlinks,
 		Indent:                 indent,
 		LineWidth:              lineWidth,
@@ -296,6 +302,59 @@ func resolveIndentLists(cmd *cobra.Command) (fyaml.IndentLists, error) {
 	default:
 		return "", nil
 	}
+}
+
+// resolveAnchors maps --anchors, FYAML_ANCHORS, a config file key, and the
+// --enable-anchors alias onto the library Anchors option. Precedence is
+// flag, environment, config file, then the library default. --enable-anchors
+// true is global and false is document. Setting the alias and --anchors to
+// values that disagree is an error.
+func resolveAnchors(cmd *cobra.Command) (fyaml.AnchorScope, error) {
+	flags := cmd.Flags()
+	flagSet := flags.Changed("anchors")
+	aliasSet := flags.Changed("enable-anchors") || flags.Changed("no-enable-anchors")
+
+	aliasScope := fyaml.AnchorsDocument
+	if enableAnchors {
+		aliasScope = fyaml.AnchorsGlobal
+	}
+	if flagSet && aliasSet {
+		parsed, err := fyaml.ParseAnchorScope(anchors)
+		if err != nil {
+			return "", err
+		}
+		if parsed != aliasScope {
+			return "", usageErrorf("--anchors and --enable-anchors are set to different values")
+		}
+		return parsed, nil
+	}
+	if flagSet {
+		return fyaml.ParseAnchorScope(anchors)
+	}
+	if aliasSet {
+		return aliasScope, nil
+	}
+
+	if env, ok := os.LookupEnv("FYAML_ANCHORS"); ok && env != "" {
+		parsed, err := fyaml.ParseAnchorScope(env)
+		if err != nil {
+			return "", fmt.Errorf("FYAML_ANCHORS: %w", err)
+		}
+		return parsed, nil
+	}
+
+	cfg, err := configAnchors()
+	if err != nil {
+		return "", err
+	}
+	if cfg != "" {
+		parsed, err := fyaml.ParseAnchorScope(cfg)
+		if err != nil {
+			return "", err
+		}
+		return parsed, nil
+	}
+	return "", nil
 }
 
 // resolveIncludes maps --includes and its --enable-includes alias onto the

@@ -74,7 +74,7 @@ func TestPack_KeepAsWritten_RoundTrip(t *testing.T) {
 		t.Run(entry.Name(), func(t *testing.T) {
 			opts := PackOptions{Dir: input, Mode: ModeCanonical, Format: FormatYAML}
 			if entry.Name() == "cross-file-anchors" || entry.Name() == "composed-anchors" {
-				opts.EnableAnchors = true
+				opts.Anchors = AnchorsGlobal
 			}
 			first, err := Pack(context.Background(), opts)
 			if err != nil {
@@ -93,7 +93,7 @@ func TestPack_KeepAsWritten_RoundTrip(t *testing.T) {
 				t.Fatalf("kept-as-written output changed when packed again\n--- first ---\n%s--- again ---\n%s", first, again)
 			}
 
-			normOpts := PackOptions{Dir: input, Mode: ModeCanonical, Format: FormatYAML, NormalizeValues: true, EnableAnchors: opts.EnableAnchors}
+			normOpts := PackOptions{Dir: input, Mode: ModeCanonical, Format: FormatYAML, NormalizeValues: true, Anchors: opts.Anchors}
 			wantNorm, err := Pack(context.Background(), normOpts)
 			if err != nil {
 				t.Fatalf("normalize original: %v", err)

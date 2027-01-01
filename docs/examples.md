@@ -157,7 +157,7 @@ The following examples demonstrate individual concepts. Each has a corresponding
 
 - **[GitHub Actions Example](https://github.com/jksmth/fyaml/tree/main/examples/github-actions)** - Jobs, `!include` / `!include-text`, and a cross-file permissions anchor packed into one workflow
   ```bash
-  fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-anchors --mode preserve
+  fyaml examples/github-actions/workflow --chroot examples/github-actions --anchors global --mode preserve
   ```
 
 - **[Alert Rules Example](https://github.com/jksmth/fyaml/tree/main/examples/alert-rules)** - Per-team Prometheus rules `!include`d into one `groups:` list
@@ -204,7 +204,7 @@ The following examples demonstrate individual concepts. Each has a corresponding
 
 - **[Cross-File Anchors Example](https://github.com/jksmth/fyaml/tree/main/examples/with-anchors)** - Using YAML anchors across files
   ```bash
-  fyaml examples/with-anchors --enable-anchors
+  fyaml examples/with-anchors --anchors global
   ```
   See [YAML Anchors and Aliases](usage/anchors-aliases.md) for details.
 

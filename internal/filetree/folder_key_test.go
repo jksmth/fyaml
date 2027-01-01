@@ -107,11 +107,11 @@ func TestFolderKey_AliasMapMerges(t *testing.T) {
 	tree, err := NewTree(dir)
 	assertNoError(t, err)
 	opts := &Options{
-		Chroot:        dir,
-		PackDir:       dir,
-		Mode:          ModePreserve,
-		EnableAnchors: true,
-		Logger:        logger.Nop(),
+		Chroot:  dir,
+		PackDir: dir,
+		Mode:    ModePreserve,
+		Anchors: "global",
+		Logger:  logger.Nop(),
 	}
 	node, err := tree.Marshal(opts)
 	assertNoError(t, err)

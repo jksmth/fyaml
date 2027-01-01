@@ -1,4 +1,4 @@
-template: &item_template
+template:
   name: Item Template
   description: Template for items
   metadata:

@@ -38,9 +38,9 @@ Error: pack error: failed to marshal tree: expected map for document 1, got 2 in
 
 ## YAML Anchors and Aliases
 
-YAML anchors (`&anchor`) and aliases (`*alias`) are resolved **within each individual file** during parsing by default. For cross-file anchor support, see the [YAML Anchors and Aliases](anchors-aliases.md) section.
+YAML anchors (`&anchor`) and aliases (`*alias`) use local-first lookup by default (`--anchors global`). `--anchors document` keeps YAML's rule and resolves them **within each individual document**. See [YAML Anchors and Aliases](anchors-aliases.md).
 
-**Preserve Mode Constraint:** When using `--mode preserve` with `--enable-anchors`, anchor definitions must appear before their aliases in the output. If aliases appear first, fyaml will return an error. See [Preserve Mode Validation](anchors-aliases.md#preserve-mode-validation) for details on how to organize files to avoid this issue.
+**Preserve Mode Constraint:** When using `--mode preserve` with `--anchors file`, `folder`, or `global`, anchor definitions must appear before their aliases in the output. If aliases appear first, fyaml will return an error. Folder-scoped reuse of a name can also fail when the packed YAML would read back differently. See [Preserve Mode Validation](anchors-aliases.md#preserve-mode-validation) for details on how to organize files to avoid this issue.
 
 ## Large Files
 

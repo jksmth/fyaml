@@ -246,10 +246,12 @@ func TestPack_Golden_Canonical(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Includes are on by default. Cross-file anchors still need --enable-anchors.
+			// Includes are on by default. Cross-file anchors still need --anchors global.
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", true, false, "canonical")
-			opts.EnableAnchors = enableAnchors
+			if enableAnchors {
+				opts.Anchors = fyaml.AnchorsGlobal
+			}
 			// Default style is compact sequences and single quotes.
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
@@ -329,10 +331,12 @@ func TestPack_Golden_Preserve(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Includes are on by default. Cross-file anchors still need --enable-anchors.
+			// Includes are on by default. Cross-file anchors still need --anchors global.
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", true, false, "preserve")
-			opts.EnableAnchors = enableAnchors
+			if enableAnchors {
+				opts.Anchors = fyaml.AnchorsGlobal
+			}
 			// Default style is compact sequences and single quotes.
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
@@ -891,7 +895,7 @@ func TestPack_IncludeCycle_AnchorsEnabled(t *testing.T) {
 		"self.yml": "a: !include self.yml\n",
 	}, nil)
 	opts := testOpts(tmpDir, "yaml", true, false)
-	opts.EnableAnchors = true
+	opts.Anchors = fyaml.AnchorsGlobal
 
 	err := callWithin(t, 2*time.Second, func() error {
 		_, packErr := fyaml.Pack(context.Background(), opts)
@@ -1758,7 +1762,7 @@ func TestPack_CrossFileAnchors(t *testing.T) {
 	}, nil)
 
 	opts := testOpts(tmpDir, "yaml", false, false, "canonical")
-	opts.EnableAnchors = true
+	opts.Anchors = fyaml.AnchorsGlobal
 
 	result, err := fyaml.Pack(context.Background(), opts)
 	assertNoError(t, err)

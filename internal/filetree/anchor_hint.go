@@ -10,7 +10,7 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// anchorHintPolicy is the Alias-Data policy used when --enable-anchors is off.
+// anchorHintPolicy is the Alias-Data policy used when anchors stay document-scoped.
 // Aliases resolve against anchors defined earlier in the same document, which
 // is go-yaml's ordinary document scope. An alias that is not in that document
 // consults a name index of the pack and reports another file that defines it.
@@ -42,13 +42,27 @@ func (h *anchorHintPolicy) index() map[string][]string {
 	return h.idx
 }
 
-// definingFile returns the last file other than current that defines name.
-// Last among the other files matches the last-wins rule used when anchors
-// are enabled. An empty result means no other file defines it.
+// definingFile returns the file the suggested scope would resolve to.
+// Search uses the same nearest-first order as lookup: the alias folder, then
+// each parent folder, then anywhere else. At one level the last file is named.
+// An empty result means no other file defines it.
 func (h *anchorHintPolicy) definingFile(name, current string) string {
+	files := h.index()[name]
+	aliasDir := anchorDir(current)
+	for _, dir := range ancestorDirs(aliasDir) {
+		var other string
+		for _, file := range files {
+			if file != current && anchorDir(file) == dir {
+				other = file
+			}
+		}
+		if other != "" {
+			return other
+		}
+	}
 	var other string
-	for _, file := range h.index()[name] {
-		if file != current {
+	for _, file := range files {
+		if file != current && !onAncestorChain(aliasDir, anchorDir(file)) {
 			other = file
 		}
 	}
@@ -76,13 +90,13 @@ type anchorHintFile struct {
 }
 
 func (f anchorHintFile) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
-	return &anchorHintCtx{h: f.h, file: f.file, cur: map[string]*yaml.Node{}}, nil
+	return &anchorHintCtx{h: f.h, file: f.file, cur: map[string]*yaml.Node{}, prior: map[string]*yaml.Node{}}, nil
 }
 
 type anchorHintCtx struct {
-	h    *anchorHintPolicy
-	file string
-	cur  map[string]*yaml.Node
+	h          *anchorHintPolicy
+	file       string
+	cur, prior map[string]*yaml.Node
 }
 
 func (c *anchorHintCtx) BeginDocument() error {
@@ -95,19 +109,41 @@ func (c *anchorHintCtx) DefineAnchor(name string, n *yaml.Node) error {
 	return nil
 }
 
-func (c *anchorHintCtx) EndDocument() error { return nil }
+func (c *anchorHintCtx) EndDocument() error {
+	if c.prior == nil {
+		c.prior = map[string]*yaml.Node{}
+	}
+	for name, n := range c.cur {
+		c.prior[name] = n
+	}
+	return nil
+}
 
 func (c *anchorHintCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 	if n, ok := c.cur[name]; ok {
 		return n, true, nil
 	}
+	if n, ok := c.prior[name]; ok {
+		return nil, false, earlierDocumentAnchorError(name, c.file, n)
+	}
 	if c.h == nil {
 		return nil, false, nil
 	}
 	if file := c.h.definingFile(name, c.file); file != "" {
-		return nil, false, fmt.Errorf("unknown anchor %q in %s: it is defined in %s; cross-file anchors need --enable-anchors", name, c.file, file)
+		return nil, false, fmt.Errorf("unknown anchor %q in %s: it is defined in %s; %s", name, c.file, file, c.h.suggestion(name, c.file))
 	}
 	return nil, false, nil
+}
+
+// earlierDocumentAnchorError reports an alias whose anchor is in a previous
+// document of the same file. Folder scope shares those documents only in an @ file.
+func earlierDocumentAnchorError(name, file string, n *yaml.Node) error {
+	suggestion := "use --anchors file"
+	line, col := 0, 0
+	if n != nil {
+		line, col = n.Line, n.Column
+	}
+	return fmt.Errorf("unknown anchor %q in %s: it is defined in an earlier document of the same file (%s:%d:%d); %s", name, file, file, line, col, suggestion)
 }
 
 // permissiveAnchors never fails: unknown aliases become null. It is used only
@@ -199,6 +235,20 @@ func walkAnchors(n *yaml.Node, fn func(string)) {
 	for _, child := range n.Content {
 		walkAnchors(child, fn)
 	}
+}
+
+// suggestion names the --anchors value that would make the definition visible.
+// Folder scope is enough when another file in the alias folder or a parent
+// folder defines the name. A definition outside that chain needs global scope.
+func (h *anchorHintPolicy) suggestion(name, aliasFile string) string {
+	if h == nil {
+		return "use --anchors global"
+	}
+	file := h.definingFile(name, aliasFile)
+	if file != "" && onAncestorChain(anchorDir(aliasFile), anchorDir(file)) {
+		return "use --anchors folder or --anchors global"
+	}
+	return "use --anchors global"
 }
 
 var (

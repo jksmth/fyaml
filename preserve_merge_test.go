@@ -128,7 +128,7 @@ func packResolvedPreserve(t *testing.T, preserve string) string {
 	if err := os.WriteFile(path, []byte(preserve), 0600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModeCanonical, EnableAnchors: true})
+	got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModeCanonical, Anchors: AnchorsGlobal})
 	if err != nil {
 		t.Fatalf("canonical pack of preserve output: %v", err)
 	}

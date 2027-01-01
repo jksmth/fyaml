@@ -71,13 +71,17 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		return nil, err
 	}
 
-	// With anchors enabled, one plugin resolves aliases against earlier anchors
-	// in this document, earlier documents in this file, then the tree registry.
-	// With anchors disabled, the hint policy keeps that document scope and, on
-	// an unknown alias, reports when another file defines the name.
+	// With folder or global anchors, the plugin resolves aliases against earlier
+	// anchors in this document, then the scoped registry. Document scope keeps
+	// YAML's own rule and, on an unknown alias, reports when another file
+	// defines the name.
 	loaderOpts := []yaml.Option{}
-	if opts != nil && opts.EnableAnchors {
-		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPlugin(opts)))
+	if opts != nil && opts.collectingAnchors && opts.sharedAnchors() {
+		// Collection only needs anchor definitions. Unresolved aliases must not
+		// stop a file from contributing its anchors, including a later document.
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(permissiveAnchors{}))
+	} else if opts != nil && opts.sharedAnchors() {
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
 	} else if plugin := anchorHintPlugin(opts, n); plugin != nil {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
@@ -85,7 +89,11 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
 	versions := documentVersions(buf)
 	var documents []*yaml.Node
-	err = yamldirective.Accept(buf, n.FullPath, opts.log(), func(data []byte) error {
+	dirLog := opts.log()
+	if opts != nil && opts.collectingAnchors {
+		dirLog = nil
+	}
+	err = yamldirective.Accept(buf, n.FullPath, dirLog, func(data []byte) error {
 		documents = documents[:0]
 		loader, err := yaml.NewLoader(bytes.NewReader(data), loaderOpts...)
 		if err != nil {
@@ -108,6 +116,9 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 				continue
 			}
 			content := doc.Content[0]
+			if opts != nil && opts.anchorDocs != nil {
+				opts.anchorDocs[content] = docIndex - 1
+			}
 			warn := opts == nil || !opts.collectingAnchors
 			applyYAMLVersion(content, n.packRelPath(opts), ver, opts, warn)
 			if opts != nil && opts.honorYAML11(ver) {
@@ -119,7 +130,7 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		}
 	})
 	if err != nil {
-		return nil, formatYAMLError(err, n.FullPath)
+		return nil, formatYAMLError(err, n.FullPath, n.packRelPath(opts))
 	}
 	for _, doc := range documents {
 		if err := recordTags(doc, n.packRelPath(opts), opts); err != nil {
@@ -161,10 +172,24 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		// alias in a file reached only via !include resolves against the tree
 		// anchor table when anchors are enabled (#135).
 		var loadOpts []yaml.Option
-		if opts.EnableAnchors {
-			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPlugin(opts)))
+		if opts.collectingAnchors && opts.sharedAnchors() {
+			loadOpts = append(loadOpts, yaml.WithPlugin(permissiveAnchors{}))
+		} else if opts.sharedAnchors() {
+			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
 		}
-		included := func(node *yaml.Node, file string) error { return recordTags(node, file, opts) }
+		included := func(node *yaml.Node, file, siteAnchor string) error {
+			if err := recordTags(node, file, opts); err != nil {
+				return err
+			}
+			// An anchor written on the !include belongs to the file that wrote it,
+			// not to the included fragment.
+			if siteAnchor != "" {
+				if origins := opts.origins(); origins != nil {
+					origins.files[node] = n.packRelPath(opts)
+				}
+			}
+			return nil
+		}
 		applyIncluded := func(node *yaml.Node, absPath string, data []byte) error {
 			rel := absPath
 			if opts != nil {
@@ -183,6 +208,11 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		if len(doc.Content) == 0 {
 			// Document became empty after includes, skip it
 			continue
+		}
+		if opts.anchorDocs != nil && doc.Content[0] != docNode {
+			if idx, ok := opts.anchorDocs[docNode]; ok {
+				opts.anchorDocs[doc.Content[0]] = idx
+			}
 		}
 		validDocuments = append(validDocuments, doc.Content[0])
 	}
@@ -215,7 +245,7 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 		if canonical {
 			resolved, err := resolveNode(doc, opts.origins())
 			if err != nil {
-				return nil, formatYAMLError(err, n.FullPath)
+				return nil, formatYAMLError(err, n.FullPath, n.packRelPath(opts))
 			}
 			doc = resolved
 			if i == 0 {
@@ -242,7 +272,9 @@ func yaml11Bool(s string) (value, ok bool) {
 }
 
 // formatYAMLError formats a yaml error with position information if available.
-func formatYAMLError(err error, filePath string) error {
+// Unknown-anchor errors are not syntax errors: they keep a located
+// `unknown anchor "name"` message and drop the YAML/JSON syntax prefix.
+func formatYAMLError(err error, filePath, anchorPath string) error {
 	if err == nil {
 		return nil
 	}
@@ -267,10 +299,114 @@ func formatYAMLError(err error, filePath string) error {
 	// LoadError: single syntax/construct error with position
 	var loadErr *yaml.LoadError
 	if errors.As(err, &loadErr) {
+		loc := anchorPath
+		if loc == "" {
+			loc = filePath
+		}
+		if msg, ok := formatAmbiguousAnchor(loadErr.Message, loc, loadErr.Mark.Line, loadErr.Mark.Column); ok {
+			return errors.New(msg)
+		}
+		if msg, ok := formatUnknownAnchor(loadErr.Message, loc, loadErr.Mark.Line, loadErr.Mark.Column); ok {
+			return errors.New(msg)
+		}
 		return fmt.Errorf("YAML/JSON syntax error in %s:%d:%d: %s",
 			filePath, loadErr.Mark.Line, loadErr.Mark.Column, loadErr.Message)
 	}
 
 	// Fallback to generic error with file path
 	return fmt.Errorf("failed to parse YAML/JSON in %s: %w", filePath, err)
+}
+
+// formatUnknownAnchor rewrites an unknown-anchor message to double quotes and
+// a file:line:col location. ok is false when msg is not an unknown-anchor error.
+func formatUnknownAnchor(msg, file string, line, col int) (string, bool) {
+	name, tail, ok := splitUnknownAnchor(msg)
+	if !ok {
+		return "", false
+	}
+	if strings.HasPrefix(tail, " in ") {
+		body := strings.TrimPrefix(tail, " in ")
+		named, reason, found := strings.Cut(body, ": ")
+		if !found {
+			named, reason = body, ""
+		}
+		return unknownAnchorText(name, named, line, col, reason), true
+	}
+	return unknownAnchorText(name, file, line, col, strings.TrimSpace(tail)), true
+}
+
+func splitUnknownAnchor(msg string) (name, tail string, ok bool) {
+	const prefix = "unknown anchor "
+	if !strings.HasPrefix(msg, prefix) {
+		return "", "", false
+	}
+	rest := msg[len(prefix):]
+	if len(rest) < 2 {
+		return "", "", false
+	}
+	quote := rest[0]
+	if quote != '\'' && quote != '"' {
+		return "", "", false
+	}
+	end := strings.IndexByte(rest[1:], quote)
+	if end < 0 {
+		return "", "", false
+	}
+	return rest[1 : 1+end], rest[2+end:], true
+}
+
+func unknownAnchorText(name, file string, line, col int, reason string) string {
+	loc := file
+	if file != "" && line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", file, line, col)
+	}
+	if loc == "" {
+		if reason == "" {
+			return fmt.Sprintf("unknown anchor %q", name)
+		}
+		return fmt.Sprintf("unknown anchor %q: %s", name, reason)
+	}
+	if reason == "" {
+		return fmt.Sprintf("unknown anchor %q in %s", name, loc)
+	}
+	return fmt.Sprintf("unknown anchor %q in %s: %s", name, loc, reason)
+}
+
+func isUnknownAnchorError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "unknown anchor ")
+}
+
+func isAnchorLookupError(err error) bool {
+	return isUnknownAnchorError(err) || (err != nil && strings.Contains(err.Error(), " is ambiguous:"))
+}
+
+// formatAmbiguousAnchor inserts the alias location into an ambiguity error.
+// ok is false when msg is not an ambiguity error.
+func formatAmbiguousAnchor(msg, file string, line, col int) (string, bool) {
+	const prefix = "anchor "
+	if !strings.HasPrefix(msg, prefix) || !strings.Contains(msg, " is ambiguous:") {
+		return "", false
+	}
+	rest := msg[len(prefix):]
+	if len(rest) < 2 || rest[0] != '"' {
+		return "", false
+	}
+	end := strings.IndexByte(rest[1:], '"')
+	if end < 0 {
+		return "", false
+	}
+	name := rest[1 : 1+end]
+	tail := rest[2+end:]
+	if strings.HasPrefix(tail, " used at ") {
+		_, tail, _ = strings.Cut(tail, " is ambiguous:")
+		tail = " is ambiguous:" + tail
+	}
+	loc := file
+	if file != "" && line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", file, line, col)
+	}
+	if loc == "" {
+		return fmt.Sprintf("anchor %q%s", name, tail), true
+	}
+	return fmt.Sprintf("anchor %q used at %s%s", name, loc, tail), true
 }

@@ -174,6 +174,12 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 		return nil
 	})
 	if err != nil {
+		if msg, ok := includeAmbiguousAnchor(err, path); ok {
+			return nil, nil, errors.New(msg)
+		}
+		if msg, ok := includeUnknownAnchor(err, path); ok {
+			return nil, nil, errors.New(msg)
+		}
 		return nil, nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
 	return fragmentNode(node), data, nil
@@ -256,8 +262,9 @@ func HandleCustomTag(n *yaml.Node, tag string, fn TagProcessor, baseDir string, 
 
 // IncludedFunc is called when n has been replaced with the content of an included
 // file, before the includes in that content are processed. file is relative to the
-// pack directory. An error stops the pack.
-type IncludedFunc func(n *yaml.Node, file string) error
+// pack directory. siteAnchor is the anchor written on the !include itself, or
+// empty. An error stops the pack.
+type IncludedFunc func(n *yaml.Node, file, siteAnchor string) error
 
 // includeChain is the set of files currently being expanded by !include,
 // kept in entry order. Paths are cleaned absolute paths, so self.yml,
@@ -385,11 +392,18 @@ func processIncludeTag(n *yaml.Node, baseDir string, chroot string, chain *inclu
 			}
 		}
 
+		// Keep an anchor written on the !include itself (`lint: &lint !include x.yml`).
+		// Replacing the node with the fragment would otherwise drop it, and a
+		// later alias in another file could not find the name.
+		anchor := n.Anchor
 		*n = *fragment
 		if chain.included != nil {
-			if err := chain.included(n, chain.rel(absInclude)); err != nil {
+			if err := chain.included(n, chain.rel(absInclude), anchor); err != nil {
 				return err
 			}
+		}
+		if anchor != "" {
+			n.Anchor = anchor
 		}
 
 		// Paths inside the fragment are resolved relative to the included file,
@@ -588,4 +602,75 @@ func processIncludes(node *yaml.Node, baseDir, chroot string, chain *includeChai
 	}
 
 	return nil
+}
+
+// includeAmbiguousAnchor inserts the alias location into an ambiguity error.
+func includeAmbiguousAnchor(err error, path string) (string, bool) {
+	var loadErr *yaml.LoadError
+	if !errors.As(err, &loadErr) {
+		return "", false
+	}
+	msg := loadErr.Message
+	if !strings.HasPrefix(msg, "anchor ") || !strings.Contains(msg, " is ambiguous:") {
+		return "", false
+	}
+	rest := msg[len("anchor "):]
+	if len(rest) < 2 || rest[0] != '"' {
+		return "", false
+	}
+	end := strings.IndexByte(rest[1:], '"')
+	if end < 0 {
+		return "", false
+	}
+	name := rest[1 : 1+end]
+	tail := rest[2+end:]
+	loc := path
+	if loadErr.Mark.Line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", path, loadErr.Mark.Line, loadErr.Mark.Column)
+	}
+	return fmt.Sprintf("anchor %q used at %s%s", name, loc, tail), true
+}
+
+// includeUnknownAnchor rewrites an unknown-anchor parse error to double quotes
+// and a located message, without the YAML/JSON parse prefix.
+func includeUnknownAnchor(err error, path string) (string, bool) {
+	var loadErr *yaml.LoadError
+	if !errors.As(err, &loadErr) {
+		return "", false
+	}
+	msg := loadErr.Message
+	const prefix = "unknown anchor "
+	if !strings.HasPrefix(msg, prefix) {
+		return "", false
+	}
+	rest := msg[len(prefix):]
+	if len(rest) < 2 || (rest[0] != '\'' && rest[0] != '"') {
+		return "", false
+	}
+	quote := rest[0]
+	end := strings.IndexByte(rest[1:], quote)
+	if end < 0 {
+		return "", false
+	}
+	name := rest[1 : 1+end]
+	tail := strings.TrimSpace(rest[2+end:])
+	loc := path
+	if loadErr.Mark.Line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", path, loadErr.Mark.Line, loadErr.Mark.Column)
+	}
+	if strings.HasPrefix(tail, "in ") {
+		body := strings.TrimPrefix(tail, "in ")
+		named, reason, found := strings.Cut(body, ": ")
+		if found {
+			namedLoc := named
+			if loadErr.Mark.Line > 0 {
+				namedLoc = fmt.Sprintf("%s:%d:%d", named, loadErr.Mark.Line, loadErr.Mark.Column)
+			}
+			return fmt.Sprintf("unknown anchor %q in %s: %s", name, namedLoc, reason), true
+		}
+	}
+	if tail == "" {
+		return fmt.Sprintf("unknown anchor %q in %s", name, loc), true
+	}
+	return fmt.Sprintf("unknown anchor %q in %s: %s", name, loc, tail), true
 }

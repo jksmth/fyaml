@@ -184,7 +184,7 @@ func TestPack_PreserveKeepsFileAndMergeTags(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := createTestDir(t, tt.files)
 			preserve, warnedPreserve := packWarnings(t, PackOptions{
-				Dir: dir, Mode: ModePreserve, EnableAnchors: tt.anchors,
+				Dir: dir, Mode: ModePreserve, Anchors: anchorsSetting(tt.anchors),
 			})
 			assertPack(t, preserve, tt.wantPreserve)
 			wantWarn := tagClashWarning(tt.name)
@@ -193,7 +193,7 @@ func TestPack_PreserveKeepsFileAndMergeTags(t *testing.T) {
 			}
 
 			canonical, warnedCanonical := packWarnings(t, PackOptions{
-				Dir: dir, Mode: ModeCanonical, EnableAnchors: tt.anchors,
+				Dir: dir, Mode: ModeCanonical, Anchors: anchorsSetting(tt.anchors),
 			})
 			assertPack(t, canonical, tt.wantCanonical)
 			if got, want := strings.Join(warnedCanonical, "\n"), wantWarn; got != want {

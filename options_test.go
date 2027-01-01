@@ -80,6 +80,41 @@ func TestParseQuote(t *testing.T) {
 	}
 }
 
+func TestParseAnchorScope(t *testing.T) {
+	tests := []struct {
+		input   string
+		want    AnchorScope
+		wantErr bool
+	}{
+		{input: "", wantErr: true},
+		{input: "document", want: AnchorsDocument},
+		{input: "file", want: AnchorsFile},
+		{input: "folder", want: AnchorsFolder},
+		{input: "global", want: AnchorsGlobal},
+		{input: "nope", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := ParseAnchorScope(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ParseAnchorScope(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if err != nil {
+				if !errors.Is(err, ErrInvalidAnchors) {
+					t.Errorf("error should wrap ErrInvalidAnchors, got %v", err)
+				}
+				if !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+					t.Errorf("error should quote the value, got %v", err)
+				}
+				return
+			}
+			if got != tt.want {
+				t.Errorf("ParseAnchorScope(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseYAMLVersion(t *testing.T) {
 	tests := []struct {
 		input   string

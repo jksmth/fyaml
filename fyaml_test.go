@@ -743,7 +743,7 @@ func TestPack_ValidateYAML_PreserveMode_InvalidAnchors(t *testing.T) {
 	})
 
 	opts := testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow)
-	opts.EnableAnchors = true
+	opts.Anchors = AnchorsGlobal
 
 	_, err := Pack(context.Background(), opts)
 	if err == nil {
@@ -779,7 +779,7 @@ common_template: &common_template
 	})
 
 	opts := testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow)
-	opts.EnableAnchors = true
+	opts.Anchors = AnchorsGlobal
 
 	result, err := Pack(context.Background(), opts)
 	if err != nil {
@@ -808,7 +808,7 @@ func TestPack_ValidateYAML_CanonicalMode_NoValidation(t *testing.T) {
 	})
 
 	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.EnableAnchors = true
+	opts.Anchors = AnchorsGlobal
 
 	// Should succeed - canonical mode expands aliases, so no ordering issues
 	result, err := Pack(context.Background(), opts)
@@ -837,7 +837,7 @@ func TestPack_ValidateYAML_JSONFormat_NoValidation(t *testing.T) {
 	})
 
 	opts := testOpts(dir, FormatJSON, false, false, ModePreserve, MergeShallow)
-	opts.EnableAnchors = true
+	opts.Anchors = AnchorsGlobal
 
 	// Should succeed - JSON format expands aliases, so no ordering issues
 	result, err := Pack(context.Background(), opts)
@@ -877,7 +877,7 @@ func TestPack_YAML12Directive_Anchors(t *testing.T) {
 		t.Run(string(mode), func(t *testing.T) {
 			dir := createTestDir(t, files)
 			opts := testOpts(dir, FormatYAML, false, false, mode, MergeShallow)
-			opts.EnableAnchors = true
+			opts.Anchors = AnchorsGlobal
 			got, err := Pack(context.Background(), opts)
 			if err != nil {
 				t.Fatalf("Pack() error = %v", err)
@@ -916,7 +916,7 @@ func TestPack_YAML12Directive_Includes(t *testing.T) {
 		})
 		opts := testOpts(filepath.Join(root, "pack"), FormatYAML, true, false, ModeCanonical, MergeShallow)
 		opts.Chroot = root
-		opts.EnableAnchors = true
+		opts.Anchors = AnchorsGlobal
 		got, err := Pack(context.Background(), opts)
 		if err != nil {
 			t.Fatalf("Pack() error = %v", err)
@@ -1095,7 +1095,9 @@ func TestPack_YAML12AnchorIndex(t *testing.T) {
 		"defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
 		"app.yml":  "got: *shared\n",
 	})
-	_, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
+	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts.Anchors = AnchorsDocument
+	_, err := Pack(context.Background(), opts)
 	if err == nil || !strings.Contains(err.Error(), "defined in defs.yml") {
 		t.Fatalf("error = %v", err)
 	}

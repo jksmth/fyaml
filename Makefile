@@ -48,7 +48,7 @@ install: ## install fyaml via go install
 verify-examples: build ## verify example directories
 	@echo "Verifying examples..."
 	@./fyaml examples/basic > /dev/null && echo "✓ examples/basic" || (echo "✗ examples/basic failed" && exit 1)
-	@out=$$(./fyaml examples/github-actions/workflow --chroot examples/github-actions --enable-anchors --mode preserve) && \
+	@out=$$(./fyaml examples/github-actions/workflow --chroot examples/github-actions --anchors global --mode preserve) && \
 		printf '%s\n' "$$out" | head -n 1 | grep -qx 'name: CI' && \
 		printf '%s\n' "$$out" | grep -q 'permissions: \*default_permissions' && \
 		printf '%s\n' "$$out" | grep -q 'uses: actions/checkout@v4' && \

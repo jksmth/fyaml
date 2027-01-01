@@ -19,14 +19,14 @@ with-anchors/
 Pack this directory with anchors enabled:
 
 ```bash
-fyaml examples/with-anchors --enable-anchors
+fyaml examples/with-anchors --anchors global
 ```
 
 Or from this directory:
 
 ```bash
 cd examples/with-anchors
-fyaml . --enable-anchors
+fyaml . --anchors global
 ```
 
 **Note:** `fyaml pack` is an alias and works identically for backward compatibility.
@@ -66,7 +66,7 @@ entity:
 
 ## Expected Output (Canonical Mode)
 
-When packed with `--enable-anchors --mode canonical` (default), aliases are expanded:
+When packed with `--anchors global --mode canonical` (default), aliases are expanded:
 
 ```yaml
 entities:
@@ -100,7 +100,7 @@ shared:
 
 ## Expected Output (Preserve Mode)
 
-When packed with `--enable-anchors --mode preserve`, alias references are preserved:
+When packed with `--anchors global --mode preserve`, alias references are preserved:
 
 ```yaml
 entities:
@@ -133,4 +133,4 @@ shared:
 - Merge keys (`<<:`) work with cross-file anchors
 - In canonical mode, aliases are expanded into their full content
 - In preserve mode, alias references are preserved as `*alias_name`
-- Requires `--enable-anchors` flag
+- Requires `--anchors global` because the definitions live in regular files, not `@` files
