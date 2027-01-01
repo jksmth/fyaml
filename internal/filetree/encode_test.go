@@ -195,9 +195,49 @@ func TestEncodeJSON(t *testing.T) {
 
 func TestEncodeJSON_Errors(t *testing.T) {
 	_, err := EncodeJSON(parseContent(t, ".inf"), nil)
-	assertErrorContains(t, err, "unsupported value")
+	assertErrorContains(t, err, ".inf at :1:1 cannot be written as JSON (JSON has no infinity or NaN)")
 	_, err = EncodeJSON(parseContent(t, "a: 1\na: 2\n"), &Options{Mode: ModePreserve})
 	assertErrorContains(t, err, "failed to decode node for JSON")
+}
+
+func TestEncodeJSON_NonFiniteValues(t *testing.T) {
+	const reason = " cannot be written as JSON (JSON has no infinity or NaN)"
+	resolved, err := resolveNode(parseContent(t, "a: .inf\n"), nil)
+	assertNoError(t, err)
+	origins := newTagOrigins()
+	origins.files[resolved.Content[1]] = "a.yml"
+	_, err = EncodeJSON(resolved, &Options{tagOrigins: origins})
+	if err == nil || err.Error() != ".inf at a.yml:1:4"+reason {
+		t.Fatalf("mapping error = %v", err)
+	}
+
+	_, err = EncodeJSON(parseContent(t, "[1, .nan]\n"), nil)
+	if err == nil || err.Error() != ".nan at :1:5"+reason {
+		t.Fatalf("sequence error = %v", err)
+	}
+
+	nested, err := resolveNode(parseContent(t, "a:\n  b: [.INF]\n"), nil)
+	assertNoError(t, err)
+	_, err = EncodeJSON(nested, &Options{Mode: ModePreserve})
+	if err == nil || err.Error() != ".INF at :2:7"+reason {
+		t.Fatalf("nested error = %v", err)
+	}
+
+	got, err := EncodeJSON(parseContent(t, ".inf: 1\n.nan: 2\n"), nil)
+	assertNoError(t, err)
+	if compact := strings.NewReplacer("\n", "", " ", "").Replace(string(got)); compact != `{"+Inf":1,"NaN":2}` {
+		t.Errorf("keys got %s", compact)
+	}
+
+	if err := checkJSONValues(nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if jsonNonFinite(&yaml.Node{Kind: yaml.MappingNode}) {
+		t.Fatal("a mapping is not infinity or NaN")
+	}
+	if jsonNonFinite(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "nope"}) {
+		t.Fatal("an unreadable scalar is not treated as infinity or NaN")
+	}
 }
 
 func TestEncode_NilNode(t *testing.T) {

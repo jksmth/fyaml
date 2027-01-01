@@ -82,6 +82,8 @@ fyaml --format json --indent 4
 
 `--line-width` does not affect JSON. `encoding/json` writes each string on one line. Passing the flag with `--format json` is accepted and ignored, the same way `--quote` and `--indent-lists` apply only to YAML.
 
+JSON has no infinity or NaN, so a value that resolves to either is an error that names the value as written and its file, line, and column; mapping keys still become strings, the same as other non-string keys.
+
 ## Binary Data
 
 `!!binary` values stay tagged binary in both canonical and preserve YAML. The tag and the original base64 text are kept, including when the decoded bytes are valid UTF-8. The tag may also be written as `tag:yaml.org,2002:binary`.
