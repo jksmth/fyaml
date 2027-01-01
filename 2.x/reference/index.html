@@ -1014,10 +1014,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#-convert-booleans" class="md-nav__link">
+  <a href="#-yaml-version" class="md-nav__link">
     <span class="md-ellipsis">
       
-        --convert-booleans
+        --yaml-version
       
     </span>
   </a>
@@ -1485,10 +1485,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#-convert-booleans" class="md-nav__link">
+  <a href="#-yaml-version" class="md-nav__link">
     <span class="md-ellipsis">
       
-        --convert-booleans
+        --yaml-version
       
     </span>
   </a>
@@ -1850,7 +1850,7 @@
 <ul>
 <li><code>-c, --check</code> - Compare generated output to <code>--output</code> file or stdin (if <code>--output</code> omitted or set to <code>-</code>), exit non-zero if different</li>
 <li><code>--chroot string</code> - Security/confinement boundary for includes (default: same as DIR)</li>
-<li><code>--convert-booleans</code> - Convert unquoted YAML 1.1 booleans to <code>true</code>/<code>false</code></li>
+<li><code>--yaml-version string</code> - YAML version used to read files: <code>auto</code>, <code>1.1</code>, or <code>1.2</code> (default: <code>auto</code>). <code>--convert-booleans</code> is an alias: true is <code>1.1</code>, false is <code>1.2</code>.</li>
 <li><code>--dir string</code> - Explicitly specify directory to pack (avoids subcommand conflicts)</li>
 <li><code>--enable-anchors</code> - Enable anchor references across different files (extension)</li>
 <li><code>--includes</code> - Process file includes (<code>!include</code>, <code>!include-text</code>, <code>&lt;&lt;include()&gt;&gt;</code>) (default: true; <code>--includes=false</code> leaves them unresolved). <code>--enable-includes</code> is an alias.</li>
@@ -1983,90 +1983,27 @@
 <a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="w">    </span><span class="nb">exit</span><span class="w"> </span><span class="nv">$exit_code</span>
 <a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="k">fi</span>
 </code></pre></div>
-<h3 id="-convert-booleans"><code>--convert-booleans</code></h3>
-<p>Convert <code>on</code>/<code>off</code> and <code>yes</code>/<code>no</code> values to <code>true</code>/<code>false</code> booleans.</p>
+<h3 id="-yaml-version"><code>--yaml-version</code></h3>
+<p>Choose how files are read: <code>auto</code>, <code>1.1</code>, or <code>1.2</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>fyaml<span class="w"> </span>--convert-booleans
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span>auto
 </code></pre></div>
-<p><strong>Default:</strong> <code>false</code> (disabled)</p>
-<p><strong>When to use:</strong></p>
-<p>If your YAML files use <code>on</code>/<code>off</code> or <code>yes</code>/<code>no</code> for boolean values, they'll be treated as strings by default. Use this flag to convert them to actual boolean values.</p>
+<p><strong>Default:</strong> <code>auto</code></p>
 <p><strong>Behavior:</strong></p>
 <ul>
-<li>Unquoted values (<code>on</code>, <code>off</code>, <code>yes</code>, <code>no</code>, <code>y</code>, <code>n</code>, etc.) are converted to <code>true</code>/<code>false</code></li>
-<li>Quoted strings (<code>"on"</code>, <code>'yes'</code>) are preserved as strings</li>
-<li>Non-boolean strings are unchanged</li>
+<li><code>auto</code> applies YAML 1.1 booleans only to a document that declares <code>%YAML 1.1</code>. Every other document is YAML 1.2.</li>
+<li><code>1.1</code> reads every document as YAML 1.1, including mapping keys. A mapping key read as a YAML 1.1 boolean, such as <code>on</code> in a GitHub Actions workflow, logs a warning with the file and line.</li>
+<li><code>1.2</code> ignores <code>%YAML</code> headers and reads every document as YAML 1.2.</li>
+<li>Quoted values stay strings.</li>
+<li>Packed YAML writes a boolean that was read as YAML 1.1 as <code>true</code> or <code>false</code>, because the output has no <code>%YAML</code> header.</li>
+<li><code>--convert-booleans</code> is an alias: true is <code>1.1</code>, false is <code>1.2</code>. Setting both flags to different values is an error.</li>
 </ul>
-<p><strong>Conversions:</strong></p>
-<table>
-<thead>
-<tr>
-<th>Input</th>
-<th>Output</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>on</code>, <code>On</code>, <code>ON</code></td>
-<td><code>true</code></td>
-</tr>
-<tr>
-<td><code>off</code>, <code>Off</code>, <code>OFF</code></td>
-<td><code>false</code></td>
-</tr>
-<tr>
-<td><code>yes</code>, <code>Yes</code>, <code>YES</code></td>
-<td><code>true</code></td>
-</tr>
-<tr>
-<td><code>no</code>, <code>No</code>, <code>NO</code></td>
-<td><code>false</code></td>
-</tr>
-<tr>
-<td><code>y</code>, <code>Y</code></td>
-<td><code>true</code></td>
-</tr>
-<tr>
-<td><code>n</code>, <code>N</code></td>
-<td><code>false</code></td>
-</tr>
-</tbody>
-</table>
-<p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Convert on/off to true/false</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>fyaml<span class="w"> </span>--convert-booleans
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># Combine with other flags</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>fyaml<span class="w"> </span>--convert-booleans<span class="w"> </span>--enable-anchors
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>fyaml<span class="w"> </span>--convert-booleans<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>
-<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="c1"># Pack specific directory with conversion</span>
-<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--convert-booleans
-</code></pre></div>
-<p><strong>Example transformation:</strong></p>
-<p>Input (<code>config/settings.yml</code>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">on</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nt">debug</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">off</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"sample_item"</span>
-</code></pre></div>
-<p>Output with <code>--convert-booleans</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">debug</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample_item</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-</code></pre></div>
-<p><strong>Note:</strong> fyaml always outputs YAML 1.2 format where only <code>true</code> and <code>false</code> are booleans.</p>
-<p><strong>See also:</strong> <a href="../usage/output-format/#converting-yaml-11-booleans">Usage Guide - Converting YAML 1.1 Booleans</a> for more details and examples.</p>
+<p><strong>See also:</strong> <a href="../usage/output-format/#yaml-version">Usage Guide - YAML version</a>.</p>
 <h3 id="-dir"><code>--dir</code></h3>
 <p>Explicitly specify the directory to pack. This is useful when a directory has the same name as a subcommand (e.g., <code>pack</code> or <code>version</code>). A positional directory together with <code>--dir</code> is an error.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
 </code></pre></div>
 <p><strong>Behavior:</strong></p>
 <ul>
@@ -2075,22 +2012,22 @@
 <li>Useful for packing directories named <code>pack</code> or <code>version</code> without ambiguity</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="c1"># Pack directory named "pack" (avoids subcommand conflict)</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="c1"># Pack directory named "version"</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="c1"># --dir with a positional argument is an error</span>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/<span class="w"> </span>other/
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># Pack directory named "pack" (avoids subcommand conflict)</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="c1"># Pack directory named "version"</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="c1"># --dir with a positional argument is an error</span>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/<span class="w"> </span>other/
 </code></pre></div>
 <p><strong>See also:</strong> <a href="../usage/troubleshooting/#subcommand-and-directory-name-conflicts">Usage Guide - Subcommand and Directory Name Conflicts</a> for more details.</p>
 <h3 id="-enable-anchors"><code>--enable-anchors</code></h3>
 <p>Enable cross-file YAML anchor resolution. Allows anchors defined in one file to be referenced as aliases in another file.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors<span class="w"> </span>--mode<span class="w"> </span>preserve
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors<span class="w"> </span>-o<span class="w"> </span>output.yml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors<span class="w"> </span>--mode<span class="w"> </span>preserve
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors<span class="w"> </span>-o<span class="w"> </span>output.yml
 </code></pre></div>
 <p><strong>Default:</strong> <code>false</code> (disabled)</p>
 <p><strong>Behavior:</strong></p>
@@ -2111,47 +2048,47 @@
 </ul>
 <p><strong>Example:</strong></p>
 <p>Using <code>@</code> files to ensure anchors appear before aliases:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1"># @anchors.yml (processed first alphabetically)</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="nt">common_template</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_template</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>
-<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="c1"># entities/item1.yml</span>
-<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_template</span>
-<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># @anchors.yml (processed first alphabetically)</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nt">common_template</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_template</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="c1"># entities/item1.yml</span>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_template</span>
+<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
 </code></pre></div>
 <p><strong>Output (canonical mode):</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">common_template</span><span class="p">:</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="nt">entities</span><span class="p">:</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
-<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
-<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">        </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">        </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">common_template</span><span class="p">:</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="nt">entities</span><span class="p">:</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
+<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
+<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">        </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="w">        </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
 </code></pre></div>
 <p><strong>Output (preserve mode):</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">common_template</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_template</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="nt">entities</span><span class="p">:</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_template</span>
-<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">common_template</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_template</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="nt">entities</span><span class="p">:</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_template</span>
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
 </code></pre></div>
 <p><strong>Preserve Mode Validation:</strong></p>
 <p>When using <code>--mode preserve</code> with <code>--enable-anchors</code> and <code>--format yaml</code>, fyaml validates that the output YAML is valid. If the output contains aliases that appear before their anchor definitions, fyaml will return an error. Use the <code>--verbose</code> flag to see the invalid YAML content in the error output.</p>
@@ -2173,8 +2110,8 @@
 <h3 id="-includes"><code>--includes</code></h3>
 <p>Control processing of file includes. This is an extension to the FYAML specification. Includes are on by default. This default is a v2 breaking change from v1, where includes required <code>--enable-includes</code>. <code>--enable-includes</code> remains a CLI-only alias for <code>--includes</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>fyaml<span class="w"> </span>config/
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--includes<span class="o">=</span><span class="nb">false</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>fyaml<span class="w"> </span>config/
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--includes<span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
 <p><strong>Default:</strong> <code>true</code> (enabled). Pass <code>--includes=false</code> to leave <code>!include</code>, <code>!include-text</code>, and <code>&lt;&lt;include()&gt;&gt;</code> unresolved.</p>
 <p><strong>Include Mechanisms:</strong></p>
@@ -2227,41 +2164,41 @@
 <li><strong><code>&lt;&lt;include()&gt;&gt;</code> replacement</strong>: Each <code>&lt;&lt;include(path)&gt;&gt;</code> in a scalar is replaced with that file's contents. Surrounding text stays, and one value may hold several directives. Replacement uses the matches in the original scalar, so included text is copied through unchanged. A missing file is an error. The same replacement applies to a JSON string.</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1"># Process includes (default)</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>fyaml<span class="w"> </span>config/
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># Leave includes unresolved</span>
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--includes<span class="o">=</span><span class="nb">false</span>
-<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>
-<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="c1"># Combine with other flags</span>
-<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1"># Process includes (default)</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>fyaml<span class="w"> </span>config/
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="c1"># Leave includes unresolved</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--includes<span class="o">=</span><span class="nb">false</span>
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>
+<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="c1"># Combine with other flags</span>
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p><strong>Example: Including YAML Structures</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># entities/item1.yml</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="kt">!include</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../shared/defaults.yml</span>
-<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># entities/item1.yml</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="kt">!include</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../shared/defaults.yml</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
 </code></pre></div>
 <p><strong>Example: Including Text Content</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># entities/item1.yml</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
-<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="w">  </span><span class="nt">steps</span><span class="p">:</span>
-<a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span>
-<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="w">        </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="kt">!include-text</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scripts/hello.sh</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># entities/item1.yml</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="w">  </span><span class="nt">steps</span><span class="p">:</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">        </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="kt">!include-text</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scripts/hello.sh</span>
 </code></pre></div>
 <p><strong>Example: CircleCI Style</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># When the scalar is only the directive, this matches !include-text.</span>
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;&lt;include(scripts/hello.sh)&gt;&gt;</span>
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>
-<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="c1"># Each directive in a larger value is replaced in place.</span>
-<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="c1"># One value may hold several.</span>
-<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">echo &lt;&lt;include(scripts/hello.sh)&gt;&gt; &amp;&amp; echo &lt;&lt;include(scripts/bye.sh)&gt;&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1"># When the scalar is only the directive, this matches !include-text.</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;&lt;include(scripts/hello.sh)&gt;&gt;</span>
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
+<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># Each directive in a larger value is replaced in place.</span>
+<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="c1"># One value may hold several.</span>
+<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">echo &lt;&lt;include(scripts/hello.sh)&gt;&gt; &amp;&amp; echo &lt;&lt;include(scripts/bye.sh)&gt;&gt;</span>
 </code></pre></div>
 <p><strong>Error Cases:</strong></p>
 <ul>
@@ -2276,7 +2213,7 @@
 <h3 id="-follow-external-symlinks"><code>--follow-external-symlinks</code></h3>
 <p>Pack file symlinks whose targets resolve outside the pack directory.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--follow-external-symlinks
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--follow-external-symlinks
 </code></pre></div>
 <p><strong>Default:</strong> <code>false</code></p>
 <p>Without the flag, a file symlink is packed only when its fully resolved target stays inside the pack directory. An outside target fails the pack and names the link, the target, and this flag. A dangling link always fails and names the link. Directory symlinks are never followed. Sockets, FIFOs, and device files are skipped.</p>
@@ -2285,8 +2222,8 @@
 <h3 id="-chroot"><code>--chroot</code></h3>
 <p>Set the security/confinement boundary for includes. This allows includes from outside the pack directory but within the specified chroot boundary.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project-root
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project-root
 </code></pre></div>
 <p><strong>Default:</strong> Same as DIR (pack directory)</p>
 <p><strong>Behavior:</strong></p>
@@ -2298,17 +2235,17 @@
 </ul>
 <p><strong>Use Case: Shared Includes</strong></p>
 <p>The primary use case for <code>--chroot</code> is sharing include files across multiple configuration directories:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>project-root/
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>  shared-includes/
-<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a>    common.yaml
-<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a>  config1/
-<a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>    app.yaml  # !include ../shared-includes/common.yaml
-<a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>  config2/
-<a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a>    app.yaml  # !include ../shared-includes/common.yaml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>project-root/
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>  shared-includes/
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>    common.yaml
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>  config1/
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>    app.yaml  # !include ../shared-includes/common.yaml
+<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a>  config2/
+<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a>    app.yaml  # !include ../shared-includes/common.yaml
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1"># From project-root/</span>
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.
-<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>fyaml<span class="w"> </span>config2<span class="w"> </span>--chroot<span class="w"> </span>.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="c1"># From project-root/</span>
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>fyaml<span class="w"> </span>config1<span class="w"> </span>--chroot<span class="w"> </span>.
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>fyaml<span class="w"> </span>config2<span class="w"> </span>--chroot<span class="w"> </span>.
 </code></pre></div>
 <p>Both configs can reference the same <code>shared-includes/</code> directory.</p>
 <p><strong>Security:</strong></p>
@@ -2318,20 +2255,20 @@
 <li>Only affects where includes can come from, not what gets packed</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="c1"># Default behavior (chroot = DIR)</span>
-<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>fyaml<span class="w"> </span>config/
-<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>
-<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="c1"># Allow includes from project root</span>
-<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>.
-<a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>
-<a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a><span class="c1"># Allow includes from specific directory</span>
-<a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="c1"># Default behavior (chroot = DIR)</span>
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>fyaml<span class="w"> </span>config/
+<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>
+<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="c1"># Allow includes from project root</span>
+<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>.
+<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>
+<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="c1"># Allow includes from specific directory</span>
+<a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--chroot<span class="w"> </span>/path/to/project
 </code></pre></div>
 <h3 id="-f-format"><code>-f, --format</code></h3>
 <p>Specify the output format. Valid values: <code>yaml</code> or <code>json</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-f<span class="w"> </span>yaml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-f<span class="w"> </span>yaml
 </code></pre></div>
 <p><strong>Default:</strong> <code>yaml</code></p>
 <p><strong>Behavior:</strong></p>
@@ -2343,17 +2280,17 @@
 <li>Empty output behavior differs by format (see below)</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="c1"># YAML output (default)</span>
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>fyaml
-<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>
-<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="c1"># JSON output</span>
-<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
-<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>
-<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a><span class="c1"># JSON to file</span>
-<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>fyaml<span class="w"> </span>-f<span class="w"> </span>json<span class="w"> </span>-o<span class="w"> </span>config.json
-<a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a>
-<a id="__codelineno-33-10" name="__codelineno-33-10" href="#__codelineno-33-10"></a><span class="c1"># Pack specific directory as JSON</span>
-<a id="__codelineno-33-11" name="__codelineno-33-11" href="#__codelineno-33-11"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1"># YAML output (default)</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>fyaml
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>
+<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="c1"># JSON output</span>
+<a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
+<a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>
+<a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a><span class="c1"># JSON to file</span>
+<a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a>fyaml<span class="w"> </span>-f<span class="w"> </span>json<span class="w"> </span>-o<span class="w"> </span>config.json
+<a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a>
+<a id="__codelineno-30-10" name="__codelineno-30-10" href="#__codelineno-30-10"></a><span class="c1"># Pack specific directory as JSON</span>
+<a id="__codelineno-30-11" name="__codelineno-30-11" href="#__codelineno-30-11"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p><strong>Empty Output:</strong></p>
 <ul>
@@ -2364,8 +2301,8 @@
 <h3 id="-indent"><code>--indent</code></h3>
 <p>Specify the number of spaces used for indentation in both YAML and JSON output.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--indent<span class="w"> </span><span class="m">2</span>
-<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--indent<span class="w"> </span><span class="m">2</span>
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
 </code></pre></div>
 <p><strong>Default:</strong> <code>2</code></p>
 <p><strong>Behavior:</strong></p>
@@ -2378,25 +2315,25 @@
 <li>JSON output uses the specified indent spacing</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="c1"># Default 2-space indent (YAML)</span>
-<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>fyaml
-<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>
-<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="c1"># 4-space indent (YAML)</span>
-<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>fyaml<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
-<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>
-<a id="__codelineno-35-7" name="__codelineno-35-7" href="#__codelineno-35-7"></a><span class="c1"># 2-space indent (JSON)</span>
-<a id="__codelineno-35-8" name="__codelineno-35-8" href="#__codelineno-35-8"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--indent<span class="w"> </span><span class="m">2</span>
-<a id="__codelineno-35-9" name="__codelineno-35-9" href="#__codelineno-35-9"></a>
-<a id="__codelineno-35-10" name="__codelineno-35-10" href="#__codelineno-35-10"></a><span class="c1"># 4-space indent (JSON)</span>
-<a id="__codelineno-35-11" name="__codelineno-35-11" href="#__codelineno-35-11"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="c1"># Default 2-space indent (YAML)</span>
+<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>fyaml
+<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>
+<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="c1"># 4-space indent (YAML)</span>
+<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a>fyaml<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
+<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>
+<a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="c1"># 2-space indent (JSON)</span>
+<a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--indent<span class="w"> </span><span class="m">2</span>
+<a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a>
+<a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a><span class="c1"># 4-space indent (JSON)</span>
+<a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--indent<span class="w"> </span><span class="m">4</span>
 </code></pre></div>
 <p><strong>Note:</strong> The default indent of 2 spaces is the widely accepted convention for YAML and JSON. You can override this if your project uses a different indentation style.</p>
 <p><strong>See also:</strong> <a href="../usage/output-format/">Usage Guide - Output Format</a> for more details on YAML and JSON formatting.</p>
 <h3 id="-line-width"><code>--line-width</code></h3>
 <p>Wrap long plain scalars in YAML output.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">80</span>
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">0</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">80</span>
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">0</span>
 </code></pre></div>
 <p><strong>Default:</strong> <code>0</code> (no wrapping)</p>
 <p>The same default is <code>PackOptions.LineWidth</code> in the Go API. <code>0</code> is the zero value, so existing callers keep unwrapped output.</p>
@@ -2408,25 +2345,25 @@
 <li>JSON output is unchanged when this flag is set. JSON is produced by <code>encoding/json</code>, which does not wrap strings. The flag is accepted and ignored, the same way <code>--quote</code> and <code>--compact-sequences</code> apply only to YAML. <code>--indent</code> still applies to both formats</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="c1"># Default: long plain scalars stay on one line</span>
-<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>fyaml
-<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>
-<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="c1"># Wrap at 80 columns</span>
-<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">80</span>
-<a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a>
-<a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a><span class="c1"># Explicitly disable wrapping (same as the default)</span>
-<a id="__codelineno-37-8" name="__codelineno-37-8" href="#__codelineno-37-8"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">0</span>
-<a id="__codelineno-37-9" name="__codelineno-37-9" href="#__codelineno-37-9"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span>-1
-<a id="__codelineno-37-10" name="__codelineno-37-10" href="#__codelineno-37-10"></a>
-<a id="__codelineno-37-11" name="__codelineno-37-11" href="#__codelineno-37-11"></a><span class="c1"># JSON ignores line width</span>
-<a id="__codelineno-37-12" name="__codelineno-37-12" href="#__codelineno-37-12"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--line-width<span class="w"> </span><span class="m">40</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="c1"># Default: long plain scalars stay on one line</span>
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>fyaml
+<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>
+<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="c1"># Wrap at 80 columns</span>
+<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">80</span>
+<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a>
+<a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a><span class="c1"># Explicitly disable wrapping (same as the default)</span>
+<a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span><span class="m">0</span>
+<a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a>fyaml<span class="w"> </span>--line-width<span class="w"> </span>-1
+<a id="__codelineno-34-10" name="__codelineno-34-10" href="#__codelineno-34-10"></a>
+<a id="__codelineno-34-11" name="__codelineno-34-11" href="#__codelineno-34-11"></a><span class="c1"># JSON ignores line width</span>
+<a id="__codelineno-34-12" name="__codelineno-34-12" href="#__codelineno-34-12"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--line-width<span class="w"> </span><span class="m">40</span>
 </code></pre></div>
 <p><strong>See also:</strong> <a href="../usage/output-format/">Usage Guide - Output Format</a> and <a href="../api/">API Reference</a>.</p>
 <h3 id="-merge"><code>--merge</code></h3>
 <p>Control how maps are merged when multiple files contribute to the same key.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>fyaml<span class="w"> </span>--merge<span class="w"> </span>shallow<span class="w">    </span><span class="c1"># Default: later files completely replace earlier ones</span>
-<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a>fyaml<span class="w"> </span>--merge<span class="w"> </span>deep<span class="w">       </span><span class="c1"># Recursively merge nested maps</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>fyaml<span class="w"> </span>--merge<span class="w"> </span>shallow<span class="w">    </span><span class="c1"># Default: later files completely replace earlier ones</span>
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>fyaml<span class="w"> </span>--merge<span class="w"> </span>deep<span class="w">       </span><span class="c1"># Recursively merge nested maps</span>
 </code></pre></div>
 <p><strong>Default:</strong> <code>shallow</code></p>
 <p><strong>Valid Values:</strong></p>
@@ -2451,52 +2388,52 @@
 <li>Applies to all merging scenarios: root-level files, <code>@</code> files, and <code>@</code> directories</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="c1"># Use shallow merge (default)</span>
-<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>fyaml<span class="w"> </span>config/
-<a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a>
-<a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a><span class="c1"># Use deep merge to combine nested configurations</span>
-<a id="__codelineno-39-5" name="__codelineno-39-5" href="#__codelineno-39-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--merge<span class="w"> </span>deep
-<a id="__codelineno-39-6" name="__codelineno-39-6" href="#__codelineno-39-6"></a>
-<a id="__codelineno-39-7" name="__codelineno-39-7" href="#__codelineno-39-7"></a><span class="c1"># Combine with other flags</span>
-<a id="__codelineno-39-8" name="__codelineno-39-8" href="#__codelineno-39-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--merge<span class="w"> </span>deep<span class="w"> </span>--mode<span class="w"> </span>preserve
-<a id="__codelineno-39-9" name="__codelineno-39-9" href="#__codelineno-39-9"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--merge<span class="w"> </span>deep<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1"># Use shallow merge (default)</span>
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>fyaml<span class="w"> </span>config/
+<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>
+<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a><span class="c1"># Use deep merge to combine nested configurations</span>
+<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--merge<span class="w"> </span>deep
+<a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>
+<a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a><span class="c1"># Combine with other flags</span>
+<a id="__codelineno-36-8" name="__codelineno-36-8" href="#__codelineno-36-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--merge<span class="w"> </span>deep<span class="w"> </span>--mode<span class="w"> </span>preserve
+<a id="__codelineno-36-9" name="__codelineno-36-9" href="#__codelineno-36-9"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--merge<span class="w"> </span>deep<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p><strong>Example transformation:</strong></p>
 <p>Input files:</p>
 <p><strong><code>@base.yml</code>:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="nt">config</span><span class="p">:</span>
-<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a><span class="w">  </span><span class="nt">setting1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value1</span>
-<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
-<a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a><span class="w">    </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<a id="__codelineno-40-5" name="__codelineno-40-5" href="#__codelineno-40-5"></a><span class="w">    </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="nt">config</span><span class="p">:</span>
+<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w">  </span><span class="nt">setting1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value1</span>
+<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
+<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="w">    </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="w">    </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
 </code></pre></div>
 <p><strong><code>@override.yml</code>:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="nt">config</span><span class="p">:</span>
-<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="w">  </span><span class="nt">setting2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value2</span>
-<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
-<a id="__codelineno-41-4" name="__codelineno-41-4" href="#__codelineno-41-4"></a><span class="w">    </span><span class="nt">c</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="nt">config</span><span class="p">:</span>
+<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="w">  </span><span class="nt">setting2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value2</span>
+<a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
+<a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="w">    </span><span class="nt">c</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 </code></pre></div>
 <p>Output with <code>--merge shallow</code> (default):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a><span class="nt">config</span><span class="p">:</span>
-<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a><span class="w">  </span><span class="nt">setting2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value2</span>
-<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
-<a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a><span class="w">    </span><span class="nt">c</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="nt">config</span><span class="p">:</span>
+<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="w">  </span><span class="nt">setting2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value2</span>
+<a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
+<a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a><span class="w">    </span><span class="nt">c</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 </code></pre></div>
 <p>Output with <code>--merge deep</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a><span class="nt">config</span><span class="p">:</span>
-<a id="__codelineno-43-2" name="__codelineno-43-2" href="#__codelineno-43-2"></a><span class="w">  </span><span class="nt">setting1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value1</span>
-<a id="__codelineno-43-3" name="__codelineno-43-3" href="#__codelineno-43-3"></a><span class="w">  </span><span class="nt">setting2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value2</span>
-<a id="__codelineno-43-4" name="__codelineno-43-4" href="#__codelineno-43-4"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
-<a id="__codelineno-43-5" name="__codelineno-43-5" href="#__codelineno-43-5"></a><span class="w">    </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<a id="__codelineno-43-6" name="__codelineno-43-6" href="#__codelineno-43-6"></a><span class="w">    </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-<a id="__codelineno-43-7" name="__codelineno-43-7" href="#__codelineno-43-7"></a><span class="w">    </span><span class="nt">c</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="nt">config</span><span class="p">:</span>
+<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a><span class="w">  </span><span class="nt">setting1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value1</span>
+<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="w">  </span><span class="nt">setting2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value2</span>
+<a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a><span class="w">  </span><span class="nt">nested</span><span class="p">:</span>
+<a id="__codelineno-40-5" name="__codelineno-40-5" href="#__codelineno-40-5"></a><span class="w">    </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-40-6" name="__codelineno-40-6" href="#__codelineno-40-6"></a><span class="w">    </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="__codelineno-40-7" name="__codelineno-40-7" href="#__codelineno-40-7"></a><span class="w">    </span><span class="nt">c</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 </code></pre></div>
 <p><strong>See also:</strong> <a href="../usage/directory-structure/#merge-behavior">Usage Guide - Merge Behavior</a> for more details and examples.</p>
 <h3 id="-m-mode"><code>-m, --mode</code></h3>
 <p>Select the output mode that controls key ordering and comment preservation.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>canonical<span class="w">    </span><span class="c1"># Default: sorted keys, no comments</span>
-<a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a>fyaml<span class="w"> </span>-m<span class="w"> </span>preserve<span class="w">         </span><span class="c1"># Preserve order and comments</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>canonical<span class="w">    </span><span class="c1"># Default: sorted keys, no comments</span>
+<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a>fyaml<span class="w"> </span>-m<span class="w"> </span>preserve<span class="w">         </span><span class="c1"># Preserve order and comments</span>
 </code></pre></div>
 <p><strong>Default:</strong> <code>canonical</code></p>
 <p><strong>Valid Values:</strong></p>
@@ -2530,20 +2467,20 @@
 <li>Both modes produce deterministic JSON output</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a><span class="c1"># Canonical mode (default)</span>
-<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a>fyaml
-<a id="__codelineno-45-3" name="__codelineno-45-3" href="#__codelineno-45-3"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>canonical
-<a id="__codelineno-45-4" name="__codelineno-45-4" href="#__codelineno-45-4"></a>
-<a id="__codelineno-45-5" name="__codelineno-45-5" href="#__codelineno-45-5"></a><span class="c1"># Preserve mode</span>
-<a id="__codelineno-45-6" name="__codelineno-45-6" href="#__codelineno-45-6"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>preserve
-<a id="__codelineno-45-7" name="__codelineno-45-7" href="#__codelineno-45-7"></a>fyaml<span class="w"> </span>-m<span class="w"> </span>preserve
-<a id="__codelineno-45-8" name="__codelineno-45-8" href="#__codelineno-45-8"></a>
-<a id="__codelineno-45-9" name="__codelineno-45-9" href="#__codelineno-45-9"></a><span class="c1"># Preserve mode with JSON output (keys sorted alphabetically, comments lost)</span>
-<a id="__codelineno-45-10" name="__codelineno-45-10" href="#__codelineno-45-10"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>-o<span class="w"> </span>output.json
-<a id="__codelineno-45-11" name="__codelineno-45-11" href="#__codelineno-45-11"></a>
-<a id="__codelineno-45-12" name="__codelineno-45-12" href="#__codelineno-45-12"></a><span class="c1"># Combine with other flags</span>
-<a id="__codelineno-45-13" name="__codelineno-45-13" href="#__codelineno-45-13"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-45-14" name="__codelineno-45-14" href="#__codelineno-45-14"></a>fyaml<span class="w"> </span>-m<span class="w"> </span>preserve<span class="w"> </span>--convert-booleans
+<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a><span class="c1"># Canonical mode (default)</span>
+<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>fyaml
+<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>canonical
+<a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a>
+<a id="__codelineno-42-5" name="__codelineno-42-5" href="#__codelineno-42-5"></a><span class="c1"># Preserve mode</span>
+<a id="__codelineno-42-6" name="__codelineno-42-6" href="#__codelineno-42-6"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>preserve
+<a id="__codelineno-42-7" name="__codelineno-42-7" href="#__codelineno-42-7"></a>fyaml<span class="w"> </span>-m<span class="w"> </span>preserve
+<a id="__codelineno-42-8" name="__codelineno-42-8" href="#__codelineno-42-8"></a>
+<a id="__codelineno-42-9" name="__codelineno-42-9" href="#__codelineno-42-9"></a><span class="c1"># Preserve mode with JSON output (keys sorted alphabetically, comments lost)</span>
+<a id="__codelineno-42-10" name="__codelineno-42-10" href="#__codelineno-42-10"></a>fyaml<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>-o<span class="w"> </span>output.json
+<a id="__codelineno-42-11" name="__codelineno-42-11" href="#__codelineno-42-11"></a>
+<a id="__codelineno-42-12" name="__codelineno-42-12" href="#__codelineno-42-12"></a><span class="c1"># Combine with other flags</span>
+<a id="__codelineno-42-13" name="__codelineno-42-13" href="#__codelineno-42-13"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-42-14" name="__codelineno-42-14" href="#__codelineno-42-14"></a>fyaml<span class="w"> </span>-m<span class="w"> </span>preserve<span class="w"> </span>--yaml-version<span class="w"> </span><span class="m">1</span>.1
 </code></pre></div>
 <p><strong>When to Use Each Mode:</strong></p>
 <ul>
@@ -2565,7 +2502,7 @@
 <h3 id="-normalize-values"><code>--normalize-values</code></h3>
 <p>Rewrite canonical YAML scalars from their resolved value, for example <code>0755</code> as <code>493</code> and <code>1.10</code> as <code>1.1</code>. The default keeps values as written.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a>fyaml<span class="w"> </span>--normalize-values
+<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>fyaml<span class="w"> </span>--normalize-values
 </code></pre></div>
 <p><strong>Default:</strong> <code>false</code></p>
 <p><strong>Behavior:</strong></p>
@@ -2580,8 +2517,8 @@
 <h3 id="-o-output"><code>-o, --output</code></h3>
 <p>Specify the output file path. If not provided, output is written to stdout.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a>fyaml<span class="w"> </span>--output<span class="w"> </span>/path/to/output.yml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a>fyaml<span class="w"> </span>--output<span class="w"> </span>/path/to/output.yml
 </code></pre></div>
 <p><strong>Behavior:</strong></p>
 <ul>
@@ -2592,17 +2529,17 @@
 <li><code>-</code> writes to stdout when <code>--check</code> is not set. With <code>--check</code>, <code>-</code> reads the expected content from stdin</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="c1"># Write to current directory</span>
-<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml
-<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a>
-<a id="__codelineno-48-4" name="__codelineno-48-4" href="#__codelineno-48-4"></a><span class="c1"># Write to specific path</span>
-<a id="__codelineno-48-5" name="__codelineno-48-5" href="#__codelineno-48-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>/tmp/output.yml
-<a id="__codelineno-48-6" name="__codelineno-48-6" href="#__codelineno-48-6"></a>
-<a id="__codelineno-48-7" name="__codelineno-48-7" href="#__codelineno-48-7"></a><span class="c1"># Write to subdirectory (must exist)</span>
-<a id="__codelineno-48-8" name="__codelineno-48-8" href="#__codelineno-48-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>build/config.yml
-<a id="__codelineno-48-9" name="__codelineno-48-9" href="#__codelineno-48-9"></a>
-<a id="__codelineno-48-10" name="__codelineno-48-10" href="#__codelineno-48-10"></a><span class="c1"># Pack specific directory to file</span>
-<a id="__codelineno-48-11" name="__codelineno-48-11" href="#__codelineno-48-11"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-o<span class="w"> </span>output.yml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a><span class="c1"># Write to current directory</span>
+<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml
+<a id="__codelineno-45-3" name="__codelineno-45-3" href="#__codelineno-45-3"></a>
+<a id="__codelineno-45-4" name="__codelineno-45-4" href="#__codelineno-45-4"></a><span class="c1"># Write to specific path</span>
+<a id="__codelineno-45-5" name="__codelineno-45-5" href="#__codelineno-45-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>/tmp/output.yml
+<a id="__codelineno-45-6" name="__codelineno-45-6" href="#__codelineno-45-6"></a>
+<a id="__codelineno-45-7" name="__codelineno-45-7" href="#__codelineno-45-7"></a><span class="c1"># Write to subdirectory (must exist)</span>
+<a id="__codelineno-45-8" name="__codelineno-45-8" href="#__codelineno-45-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>build/config.yml
+<a id="__codelineno-45-9" name="__codelineno-45-9" href="#__codelineno-45-9"></a>
+<a id="__codelineno-45-10" name="__codelineno-45-10" href="#__codelineno-45-10"></a><span class="c1"># Pack specific directory to file</span>
+<a id="__codelineno-45-11" name="__codelineno-45-11" href="#__codelineno-45-11"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>-o<span class="w"> </span>output.yml
 </code></pre></div>
 <h2 id="exit-codes">Exit Codes</h2>
 <p>fyaml uses the following exit codes:</p>
@@ -2633,46 +2570,46 @@
 </tbody>
 </table>
 <p><strong>Examples:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="c1"># Success</span>
-<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>fyaml<span class="w">  </span><span class="c1"># exits 0</span>
-<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a>
-<a id="__codelineno-49-4" name="__codelineno-49-4" href="#__codelineno-49-4"></a><span class="c1"># Error - invalid directory</span>
-<a id="__codelineno-49-5" name="__codelineno-49-5" href="#__codelineno-49-5"></a>fyaml<span class="w"> </span>/nonexistent<span class="w">  </span><span class="c1"># exits 1</span>
-<a id="__codelineno-49-6" name="__codelineno-49-6" href="#__codelineno-49-6"></a>
-<a id="__codelineno-49-7" name="__codelineno-49-7" href="#__codelineno-49-7"></a><span class="c1"># Mismatch - config out of date</span>
-<a id="__codelineno-49-8" name="__codelineno-49-8" href="#__codelineno-49-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml<span class="w"> </span>--check<span class="w">  </span><span class="c1"># exits 2 if different</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="c1"># Success</span>
+<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a>fyaml<span class="w">  </span><span class="c1"># exits 0</span>
+<a id="__codelineno-46-3" name="__codelineno-46-3" href="#__codelineno-46-3"></a>
+<a id="__codelineno-46-4" name="__codelineno-46-4" href="#__codelineno-46-4"></a><span class="c1"># Error - invalid directory</span>
+<a id="__codelineno-46-5" name="__codelineno-46-5" href="#__codelineno-46-5"></a>fyaml<span class="w"> </span>/nonexistent<span class="w">  </span><span class="c1"># exits 1</span>
+<a id="__codelineno-46-6" name="__codelineno-46-6" href="#__codelineno-46-6"></a>
+<a id="__codelineno-46-7" name="__codelineno-46-7" href="#__codelineno-46-7"></a><span class="c1"># Mismatch - config out of date</span>
+<a id="__codelineno-46-8" name="__codelineno-46-8" href="#__codelineno-46-8"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>config.yml<span class="w"> </span>--check<span class="w">  </span><span class="c1"># exits 2 if different</span>
 </code></pre></div>
 <h2 id="default-behavior">Default Behavior</h2>
 <h3 id="default-directory">Default Directory</h3>
 <p>If no directory is specified, fyaml packs the current working directory:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="c1"># These are equivalent</span>
-<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>fyaml
-<a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a>fyaml<span class="w"> </span>.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="c1"># These are equivalent</span>
+<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a>fyaml
+<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a>fyaml<span class="w"> </span>.
 </code></pre></div>
 <h3 id="default-output">Default Output</h3>
 <p>If no output file is specified, output goes to stdout:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a><span class="c1"># Output to stdout</span>
-<a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a>fyaml
-<a id="__codelineno-51-3" name="__codelineno-51-3" href="#__codelineno-51-3"></a>
-<a id="__codelineno-51-4" name="__codelineno-51-4" href="#__codelineno-51-4"></a><span class="c1"># Output to file</span>
-<a id="__codelineno-51-5" name="__codelineno-51-5" href="#__codelineno-51-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
-<a id="__codelineno-51-6" name="__codelineno-51-6" href="#__codelineno-51-6"></a>
-<a id="__codelineno-51-7" name="__codelineno-51-7" href="#__codelineno-51-7"></a><span class="c1"># Pack specific directory to stdout</span>
-<a id="__codelineno-51-8" name="__codelineno-51-8" href="#__codelineno-51-8"></a>fyaml<span class="w"> </span>config/
+<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="c1"># Output to stdout</span>
+<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>fyaml
+<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a>
+<a id="__codelineno-48-4" name="__codelineno-48-4" href="#__codelineno-48-4"></a><span class="c1"># Output to file</span>
+<a id="__codelineno-48-5" name="__codelineno-48-5" href="#__codelineno-48-5"></a>fyaml<span class="w"> </span>-o<span class="w"> </span>output.yml
+<a id="__codelineno-48-6" name="__codelineno-48-6" href="#__codelineno-48-6"></a>
+<a id="__codelineno-48-7" name="__codelineno-48-7" href="#__codelineno-48-7"></a><span class="c1"># Pack specific directory to stdout</span>
+<a id="__codelineno-48-8" name="__codelineno-48-8" href="#__codelineno-48-8"></a>fyaml<span class="w"> </span>config/
 </code></pre></div>
 <h3 id="default-format">Default Format</h3>
 <p>Default output format is YAML:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a><span class="c1"># YAML output (default)</span>
-<a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a>fyaml
-<a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a>
-<a id="__codelineno-52-4" name="__codelineno-52-4" href="#__codelineno-52-4"></a><span class="c1"># JSON output</span>
-<a id="__codelineno-52-5" name="__codelineno-52-5" href="#__codelineno-52-5"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
-<a id="__codelineno-52-6" name="__codelineno-52-6" href="#__codelineno-52-6"></a>
-<a id="__codelineno-52-7" name="__codelineno-52-7" href="#__codelineno-52-7"></a><span class="c1"># Pack specific directory as JSON</span>
-<a id="__codelineno-52-8" name="__codelineno-52-8" href="#__codelineno-52-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="c1"># YAML output (default)</span>
+<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>fyaml
+<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a>
+<a id="__codelineno-49-4" name="__codelineno-49-4" href="#__codelineno-49-4"></a><span class="c1"># JSON output</span>
+<a id="__codelineno-49-5" name="__codelineno-49-5" href="#__codelineno-49-5"></a>fyaml<span class="w"> </span>--format<span class="w"> </span>json
+<a id="__codelineno-49-6" name="__codelineno-49-6" href="#__codelineno-49-6"></a>
+<a id="__codelineno-49-7" name="__codelineno-49-7" href="#__codelineno-49-7"></a><span class="c1"># Pack specific directory as JSON</span>
+<a id="__codelineno-49-8" name="__codelineno-49-8" href="#__codelineno-49-8"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <h2 id="yaml-version-directives">YAML version directives</h2>
-<p>A <code>%YAML 1.x</code> directive is accepted and does not appear in the packed output. With <code>-v</code>, a debug line names the file and the version.</p>
+<p>A <code>%YAML 1.x</code> directive is accepted and does not appear in the packed output. With <code>-v</code>, a debug line names the file and the version. <code>--yaml-version auto</code> applies YAML 1.1 booleans to a document that declares <code>%YAML 1.1</code>. See <a href="#--yaml-version"><code>--yaml-version</code></a>.</p>
 <h2 id="error-messages">Error Messages</h2>
 <h3 id="common-errors">Common Errors</h3>
 <p><strong>"pack error: failed to build filetree: ..."</strong></p>
@@ -2735,11 +2672,11 @@
 <h2 id="troubleshooting">Troubleshooting</h2>
 <h3 id="subcommand-and-directory-name-conflicts">Subcommand and Directory Name Conflicts</h3>
 <p>If you have a directory named <code>pack</code> or <code>version</code>, use the <code>--dir</code> flag to explicitly specify the directory:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a><span class="c1"># Pack directory named "pack"</span>
-<a id="__codelineno-53-2" name="__codelineno-53-2" href="#__codelineno-53-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
-<a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a>
-<a id="__codelineno-53-4" name="__codelineno-53-4" href="#__codelineno-53-4"></a><span class="c1"># Pack directory named "version"</span>
-<a id="__codelineno-53-5" name="__codelineno-53-5" href="#__codelineno-53-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
+<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="c1"># Pack directory named "pack"</span>
+<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>pack
+<a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a>
+<a id="__codelineno-50-4" name="__codelineno-50-4" href="#__codelineno-50-4"></a><span class="c1"># Pack directory named "version"</span>
+<a id="__codelineno-50-5" name="__codelineno-50-5" href="#__codelineno-50-5"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>version
 </code></pre></div>
 <p>Use <code>--dir</code> to pack that directory. A positional argument together with <code>--dir</code> is an error. See <a href="../usage/troubleshooting/#subcommand-and-directory-name-conflicts">Usage Guide - Subcommand and Directory Name Conflicts</a> for more details.</p>
 <h2 id="see-also">See Also</h2>

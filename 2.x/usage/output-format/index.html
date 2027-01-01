@@ -819,10 +819,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#converting-yaml-11-booleans" class="md-nav__link">
+  <a href="#yaml-version" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Converting YAML 1.1 Booleans
+        YAML version
       
     </span>
   </a>
@@ -1153,10 +1153,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#converting-yaml-11-booleans" class="md-nav__link">
+  <a href="#yaml-version" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Converting YAML 1.1 Booleans
+        YAML version
       
     </span>
   </a>
@@ -1185,7 +1185,7 @@
 
 <h1 id="output-format">Output Format</h1>
 <h2 id="values-as-written">Values as written</h2>
-<p>Canonical YAML keeps each scalar as it was written. <code>0755</code>, <code>1.10</code>, <code>2026-12-31</code>, <code>0x10</code>, <code>~</code>, <code>yes</code> and <code>.inf</code> stay in that form, and a quoted string keeps its quotes. Keys are still sorted, files are still merged, and comments are still dropped.</p>
+<p>Canonical YAML keeps each scalar as it was written. <code>0755</code>, <code>1.10</code>, <code>2026-12-31</code>, <code>0x10</code>, <code>~</code>, <code>yes</code> and <code>.inf</code> stay in that form, and a quoted string keeps its quotes. Keys are still sorted, files are still merged, and comments are still dropped. A YAML 1.1 boolean that fyaml read as a boolean is written as <code>true</code> or <code>false</code>, because the packed file has no <code>%YAML</code> header and a YAML 1.2 reader would otherwise see a string. See <a href="#yaml-version">YAML version</a>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">permissions</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0755</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">ratio</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.10</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">released</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2026-12-31</span>
@@ -1289,100 +1289,50 @@
 <p>A warning is printed to stderr in both cases.</p>
 <h2 id="deterministic-output">Deterministic Output</h2>
 <p>Both modes are deterministic, making output suitable for version control and comparison. This means you can safely commit the generated output to version control and use the <code>--check</code> flag (see <a href="../common-patterns/#verify-output-matches-existing-file">Verify Output Matches Existing File</a>) in CI to ensure the source files and generated output stay in sync.</p>
-<h2 id="converting-yaml-11-booleans">Converting YAML 1.1 Booleans</h2>
-<p>If your YAML files use <code>on</code>/<code>off</code> or <code>yes</code>/<code>no</code> for boolean values, fyaml will treat them as strings by default. This can cause issues if your tools expect actual boolean values.</p>
-<p><strong>The Problem:</strong></p>
-<p>If your source file contains:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">on</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yes</span>
-</code></pre></div>
-<p>The output will be:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yes</span><span class="w"> </span><span class="c1"># String, not boolean</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">on</span><span class="w"> </span><span class="c1"># String, not boolean</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-</code></pre></div>
-<p>A YAML 1.1 reader takes unquoted <code>yes</code> and <code>on</code> as booleans. <code>--normalize-values</code> quotes those strings, which is the spelling earlier versions wrote.</p>
-<p>This can cause validation errors or unexpected behavior in tools that expect boolean values.</p>
-<p><strong>The Solution:</strong></p>
-<p>Use the <code>--convert-booleans</code> flag to automatically convert these values:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>fyaml<span class="w"> </span>--convert-booleans
-</code></pre></div>
-<p>Now the output will be:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Boolean, not string</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Boolean, not string</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-</code></pre></div>
-<p><strong>What Gets Converted:</strong></p>
-<p>The flag converts unquoted values to booleans:</p>
+<h2 id="yaml-version">YAML version</h2>
+<p><code>--yaml-version</code> chooses how files are read: <code>auto</code>, <code>1.1</code>, or <code>1.2</code>. The default is <code>auto</code>.</p>
 <table>
 <thead>
 <tr>
-<th>Input</th>
-<th>Output (with <code>--convert-booleans</code>)</th>
+<th>Setting</th>
+<th>What fyaml reads</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>enabled: on</code></td>
-<td><code>enabled: true</code></td>
+<td><code>auto</code></td>
+<td>A document that declares <code>%YAML 1.1</code> uses YAML 1.1 booleans. Every other document is YAML 1.2.</td>
 </tr>
 <tr>
-<td><code>enabled: off</code></td>
-<td><code>enabled: false</code></td>
+<td><code>1.1</code></td>
+<td>Every document uses YAML 1.1 booleans, including mapping keys.</td>
 </tr>
 <tr>
-<td><code>enabled: yes</code></td>
-<td><code>enabled: true</code></td>
-</tr>
-<tr>
-<td><code>enabled: no</code></td>
-<td><code>enabled: false</code></td>
-</tr>
-<tr>
-<td><code>enabled: y</code></td>
-<td><code>enabled: true</code></td>
-</tr>
-<tr>
-<td><code>enabled: n</code></td>
-<td><code>enabled: false</code></td>
+<td><code>1.2</code></td>
+<td>Every document is YAML 1.2. <code>%YAML</code> headers are ignored.</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Important:</strong> Quoted values are preserved as strings. If you want a value to remain a string, quote it:</p>
-<table>
-<thead>
-<tr>
-<th>Input</th>
-<th>Output</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>enabled: "on"</code></td>
-<td><code>enabled: "on"</code> (string)</td>
-</tr>
-<tr>
-<td><code>name: on_call</code></td>
-<td><code>name: on_call</code> (string)</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Best Practice:</strong></p>
-<p>For new files, use <code>true</code>/<code>false</code> directly in your source files. This avoids the need for the conversion flag:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># Recommended: use true/false directly</span>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">    </span><span class="nt">active</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<p>YAML 1.1 booleans are the unquoted spellings <code>y</code>, <code>Y</code>, <code>yes</code>, <code>Yes</code>, <code>YES</code>, <code>on</code>, <code>On</code>, <code>ON</code>, and the matching false forms. Quoted values stay strings. Mapping keys use the same rule, so <code>yes:</code> and <code>on:</code> in a YAML 1.1 document are the same boolean key.</p>
+<p>A mapping key read as a YAML 1.1 boolean still converts, and fyaml warns with the file and line. Values do not produce this warning. The warning is written once for each key where it is written, including in preserve mode and JSON. An alias or a repeated <code>!include</code> does not warn again. A GitHub Actions workflow uses <code>on</code> as a key:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CI</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nt">on</span><span class="p">:</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">push</span><span class="p">:</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">    </span><span class="nt">branches</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">main</span><span class="p p-Indicator">]</span>
 </code></pre></div>
-<p><strong>Technical Note:</strong> fyaml outputs YAML 1.2 format, which only recognizes <code>true</code>/<code>false</code> as booleans. Values like <code>on</code>/<code>off</code> and <code>yes</code>/<code>no</code> were valid booleans in YAML 1.1 but are treated as strings in YAML 1.2. The <code>--convert-booleans</code> flag converts these legacy values to their YAML 1.2 equivalents.</p>
+<p>With <code>--yaml-version 1.1</code>, that key is read as boolean <code>true</code> and the pack logs:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>[WARN] key "on" at ci.yml:2:1 is read as boolean true under YAML 1.1
+</code></pre></div>
+<p>The default <code>auto</code> leaves that key as the string <code>on</code> unless the file declares <code>%YAML 1.1</code>. Quote the key (<code>"on":</code>) to keep it a string when the document is read as YAML 1.1.</p>
+<p><code>--convert-booleans</code> is an alias: true means <code>--yaml-version 1.1</code>, and false means <code>--yaml-version 1.2</code>. Setting the alias and <code>--yaml-version</code> to different values is an error. The alias is not deprecated.</p>
+<p>Each <code>!include</code> file uses its own <code>%YAML</code> header under <code>auto</code>. The including file's header does not apply to the included file.</p>
+<p>Packed output has no <code>%YAML</code> header, so a reader treats it as YAML 1.2. Canonical YAML, <code>--normalize-values</code>, and preserve mode all write a boolean that fyaml read as <code>true</code> or <code>false</code>. JSON writes a real boolean. Preserve mode still keeps comments and key order.</p>
+<p>A YAML 1.2 string such as unquoted <code>yes</code> or <code>on</code> stays as written in default canonical output. A YAML 1.1 reader of that packed file may take those words as booleans. <code>--normalize-values</code> quotes them. That keeps the values-as-written rule: fyaml does not rewrite a string that it read as a string.</p>
+<p>When a document is read as YAML 1.1, a form that fyaml still reads as a string produces a warning with the file and line. That includes base-60 numbers such as <code>1:20</code> and YAML 1.1 timestamps that use a space instead of <code>T</code>. The parser already reads <code>0755</code> as octal and <code>0b1010</code> as binary, so those forms do not warn.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span>auto
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span><span class="m">1</span>.1
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>fyaml<span class="w"> </span>--yaml-version<span class="w"> </span><span class="m">1</span>.2
+</code></pre></div>
 
 
 
