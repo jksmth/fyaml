@@ -195,7 +195,13 @@ If includes should have been expanded, check:
 
 **Check for file name collisions:**
 
-Files with the same name but different extensions (e.g., `item1.yml` and `item1.yaml`) produce the same key. The last one processed overwrites previous ones. Use a consistent extension throughout your project.
+Files with the same name but different extensions (e.g., `item1.yml` and `item1.yaml`) produce the same key. The last one processed overwrites previous ones. fyaml warns and names every file. Use a consistent extension throughout your project.
+
+**"tag !Foo at @one.yml:1:1 is replaced by !Bar at @two.yml:1:1"**
+
+- Two files merged the same map or key, and each had a different custom tag. The later tag wins
+
+**Solution:** Use one tag for that map or key, or keep the tag only on the later file.
 
 ## Next Steps
 
