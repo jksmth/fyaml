@@ -534,3 +534,15 @@ func TestJSONNonFinite_ErrorHasNoPrefix(t *testing.T) {
 		t.Errorf("error = %v, want %s", err, want)
 	}
 }
+
+func TestPreserveMerge_ErrorHasNoPrefix(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"m/@one.yml": "b: one\nc: 3\n",
+		"m/@two.yml": "<<: {b: two}\nd: 4\n",
+	}, nil)
+	_, _, err := execRoot(t, []string{dir, "--mode", "preserve"})
+	want := `key "b" merged by << at m/@two.yml:1:1 cannot override the key written at m/@one.yml:1:1 in preserve mode; use canonical mode`
+	if err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %s", err, want)
+	}
+}

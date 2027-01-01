@@ -40,10 +40,27 @@ type tagOrigins struct {
 	// merged has the values of << in a map that have a custom tag or are an alias of a map
 	// with one. Their entries are in the resolved map, but the tag has no place there.
 	merged map[*yaml.Node][]*yaml.Node
+	// order is the document order of each node in preserve mode. Later documents
+	// have a higher order, which is how a later << is told from an earlier key.
+	order map[*yaml.Node]int
+	seq   int
+	// writers has the key node that last wrote each explicit key of a merged map.
+	writers map[*yaml.Node]map[any]keyWriter
+	// merges has each << contributed to a merged map, in the order the files arrived.
+	merges map[*yaml.Node][]mergeContrib
+	// ready is set once a map's own keys and << have been recorded.
+	ready map[*yaml.Node]bool
 }
 
 func newTagOrigins() *tagOrigins {
-	return &tagOrigins{files: map[*yaml.Node]string{}, merged: map[*yaml.Node][]*yaml.Node{}}
+	return &tagOrigins{
+		files:   map[*yaml.Node]string{},
+		merged:  map[*yaml.Node][]*yaml.Node{},
+		order:   map[*yaml.Node]int{},
+		writers: map[*yaml.Node]map[any]keyWriter{},
+		merges:  map[*yaml.Node][]mergeContrib{},
+		ready:   map[*yaml.Node]bool{},
+	}
 }
 
 // copy records that to was made from from. Safe to call on nil receiver.
