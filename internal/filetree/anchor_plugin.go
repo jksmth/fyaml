@@ -13,10 +13,11 @@ import (
 //
 // Resolution order:
 //   - anchors defined earlier in the current document
-//   - earlier documents in the same file, when the scope shares them
-//     (global always; folder only for an @ file)
-//   - the scoped registry (global: the tree; folder: nearest visible @ file)
+//   - other documents of the same file, when the scope is file, folder, or global
+//   - the alias file's folder, then each parent folder, when the scope is folder or global
+//   - anywhere else in the tree, when the scope is global
 //
+// The first level that has the name wins. Two definitions at that level are an error.
 // Registry nodes are returned as-is: no dump, re-parse, or copy.
 // Each registry lookup is recorded so callers can see which shared anchors
 // were actually used.
@@ -32,16 +33,15 @@ func newFyamlAnchors(reg *anchorRegistry, scope string) *fyamlAnchors {
 }
 
 func (p *fyamlAnchors) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
-	return p.contextFor("", false), nil
+	return p.contextFor(""), nil
 }
 
-func (p *fyamlAnchors) contextFor(file string, atFile bool) *fyamlAnchorCtx {
+func (p *fyamlAnchors) contextFor(file string) *fyamlAnchorCtx {
 	return &fyamlAnchorCtx{
-		p:      p,
-		file:   file,
-		atFile: atFile,
-		cur:    map[string]*yaml.Node{},
-		prior:  map[string]*yaml.Node{},
+		p:    p,
+		file: file,
+		doc:  -1,
+		cur:  map[string]*yaml.Node{},
 	}
 }
 
@@ -58,14 +58,15 @@ func (p *fyamlAnchors) Used() []string {
 }
 
 type fyamlAnchorCtx struct {
-	p          *fyamlAnchors
-	file       string
-	atFile     bool
-	cur, prior map[string]*yaml.Node
+	p    *fyamlAnchors
+	file string
+	doc  int
+	cur  map[string]*yaml.Node
 }
 
 func (c *fyamlAnchorCtx) BeginDocument() error {
 	c.cur = map[string]*yaml.Node{}
+	c.doc++
 	return nil
 }
 
@@ -75,33 +76,19 @@ func (c *fyamlAnchorCtx) DefineAnchor(name string, n *yaml.Node) error {
 }
 
 func (c *fyamlAnchorCtx) EndDocument() error {
-	for k, v := range c.cur {
-		c.prior[k] = v
-	}
 	return nil
-}
-
-func (c *fyamlAnchorCtx) sharePrior() bool {
-	if c.p == nil {
-		return false
-	}
-	if c.p.scope == anchorsGlobal {
-		return true
-	}
-	return c.p.scope == anchorsFolder && c.atFile
 }
 
 func (c *fyamlAnchorCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 	if n, ok := c.cur[name]; ok {
 		return n, true, nil
 	}
-	if c.sharePrior() {
-		if n, ok := c.prior[name]; ok {
-			return n, true, nil
-		}
-	}
 	if c.p != nil && c.p.registry != nil {
-		if def, ok := c.p.registry.lookup(name, c.file); ok {
+		def, ok, err := c.p.registry.resolve(name, c.file, c.doc)
+		if err != nil {
+			return nil, false, err
+		}
+		if ok {
 			c.p.mu.Lock()
 			c.p.used[name]++
 			c.p.mu.Unlock()
@@ -115,49 +102,62 @@ func (c *fyamlAnchorCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 }
 
 // unresolvedAnchor explains an alias that the current scope cannot see.
-// Folder mode names a regular-file definition, or an @ definition outside
-// this folder. A definition in an earlier document of this file uses the
-// same message as document scope.
+// The hint names the smallest wider scope that can see a definition.
 func (c *fyamlAnchorCtx) unresolvedAnchor(name string) error {
-	if n, ok := c.prior[name]; ok && !c.sharePrior() {
-		return earlierDocumentAnchorError(name, c.file, n)
-	}
-	if c.p == nil || c.p.scope != anchorsFolder || c.p.registry == nil {
+	if c.p == nil || c.p.registry == nil || c.file == "" {
 		return nil
 	}
-	var regular, hidden *anchorDef
+	scope := c.p.scope
+	if scope == "" {
+		scope = anchorsGlobal
+	}
+	if scope == anchorsGlobal || scope == anchorsDocument {
+		return nil
+	}
+	var sameFile, nearer, elsewhere *anchorDef
+	aliasDir := anchorDir(c.file)
 	for i := range c.p.registry.defs {
 		def := c.p.registry.defs[i]
-		if def.name != name || def.file == c.file {
-			continue
-		}
-		if !def.atFile {
-			copied := def
-			regular = &copied
+		if def.name != name {
 			continue
 		}
 		copied := def
-		hidden = &copied
+		if def.file == c.file && def.doc != c.doc {
+			sameFile = &copied
+			continue
+		}
+		if def.file == c.file {
+			continue
+		}
+		if onAncestorChain(aliasDir, def.dir) {
+			nearer = &copied
+			continue
+		}
+		elsewhere = &copied
 	}
-	if regular != nil {
-		return fmt.Errorf("unknown anchor %q in %s: it is defined in %s, which is not an @ file, so it is not shared in folder mode; move it to an @ file or use --anchors global", name, c.file, regular.file)
+	if scope == anchorsFile && sameFile != nil {
+		return fmt.Errorf("unknown anchor %q in %s: it is defined in an earlier document of the same file (%s); use --anchors file", name, c.file, sameFile.loc())
 	}
-	if hidden != nil {
-		return fmt.Errorf("unknown anchor %q in %s: it is defined in %s; use --anchors global", name, c.file, hidden.file)
+	if nearer != nil {
+		return fmt.Errorf("unknown anchor %q in %s: it is defined in %s; use --anchors folder or --anchors global", name, c.file, nearer.file)
+	}
+	if elsewhere != nil {
+		return fmt.Errorf("unknown anchor %q in %s: it is defined in %s; use --anchors global", name, c.file, elsewhere.file)
+	}
+	if sameFile != nil {
+		return fmt.Errorf("unknown anchor %q in %s: it is defined in an earlier document of the same file (%s); use --anchors file", name, c.file, sameFile.loc())
 	}
 	return nil
 }
 
-// scopedAnchorFile is a per-file plugin so folder lookup knows which file
-// holds the alias.
+// scopedAnchorFile is a per-file plugin so lookup knows which file holds the alias.
 type scopedAnchorFile struct {
-	p      *fyamlAnchors
-	file   string
-	atFile bool
+	p    *fyamlAnchors
+	file string
 }
 
 func (f scopedAnchorFile) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
-	return f.p.contextFor(f.file, f.atFile), nil
+	return f.p.contextFor(f.file), nil
 }
 
 // anchorPlugin returns the plugin for opts, creating it once per Options.
@@ -177,8 +177,7 @@ func anchorPluginForFile(opts *Options, n *Node) yaml.AliasDataPlugin {
 	if n == nil {
 		return p
 	}
-	rel := n.packRelPath(opts)
-	return scopedAnchorFile{p: p, file: rel, atFile: isAtFile(rel)}
+	return scopedAnchorFile{p: p, file: n.packRelPath(opts)}
 }
 
 var (

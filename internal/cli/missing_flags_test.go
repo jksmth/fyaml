@@ -259,7 +259,15 @@ func TestMissingEnableAnchors_Repro(t *testing.T) {
 
 	for _, mode := range []string{"preserve", "canonical"} {
 		t.Run(mode, func(t *testing.T) {
-			_, _, err := execRoot(t, []string{dir, "--mode", mode})
+			stdout, _, err := execRoot(t, []string{dir, "--mode", mode})
+			if err != nil {
+				t.Fatalf("default global scope should share the anchor: %v", err)
+			}
+			if !strings.Contains(stdout, "timeout: 30") {
+				t.Fatalf("stdout = %s", stdout)
+			}
+
+			_, _, err = execRoot(t, []string{dir, "--mode", mode, "--anchors", "document"})
 			if err == nil {
 				t.Fatal("expected a non-zero exit")
 			}

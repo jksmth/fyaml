@@ -13,7 +13,7 @@ func anchorScopeFlag(on bool) string {
 	if on {
 		return anchorsGlobal
 	}
-	return ""
+	return anchorsDocument
 }
 
 // Helper functions for test assertions

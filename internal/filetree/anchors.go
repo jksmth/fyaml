@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
@@ -13,19 +14,20 @@ import (
 
 const (
 	anchorsDocument = "document"
+	anchorsFile     = "file"
 	anchorsFolder   = "folder"
 	anchorsGlobal   = "global"
 )
 
 // anchorDef is one collected anchor and the place it was written.
 type anchorDef struct {
-	name   string
-	file   string
-	dir    string
-	line   int
-	col    int
-	atFile bool
-	node   *yaml.Node
+	name string
+	file string
+	dir  string
+	doc  int
+	line int
+	col  int
+	node *yaml.Node
 }
 
 func (d anchorDef) loc() string {
@@ -57,9 +59,8 @@ func (r *anchorRegistry) hasSamePlace(def anchorDef) bool {
 	return false
 }
 
-// anchorRegistry stores collected anchors from the pack.
-// Global scope keeps one definition per name. Folder scope keeps every @-file
-// definition and picks the nearest one that is in scope.
+// anchorRegistry stores every collected anchor. Lookup walks outward from the
+// alias and uses the first level that defines the name.
 type anchorRegistry struct {
 	scope string
 	defs  []anchorDef
@@ -70,19 +71,20 @@ type collectContext struct {
 	registry *anchorRegistry
 	filePath string
 	relPath  string
+	doc      int
 	opts     *Options
 }
 
 func (o *Options) anchorScope() string {
 	if o == nil || o.Anchors == "" {
-		return anchorsDocument
+		return anchorsGlobal
 	}
 	return o.Anchors
 }
 
 func (o *Options) sharedAnchors() bool {
 	scope := o.anchorScope()
-	return scope == anchorsFolder || scope == anchorsGlobal
+	return scope == anchorsFile || scope == anchorsFolder || scope == anchorsGlobal
 }
 
 // collectAnchorsFromNode walks a yaml.Node tree and records every anchor.
@@ -102,13 +104,13 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 			}
 		}
 		def := anchorDef{
-			name:   node.Anchor,
-			file:   rel,
-			dir:    anchorDir(rel),
-			line:   node.Line,
-			col:    node.Column,
-			atFile: isAtFile(rel),
-			node:   deepCopyNode(node, ctx.opts.origins()),
+			name: node.Anchor,
+			file: rel,
+			dir:  anchorDir(rel),
+			doc:  ctx.doc,
+			line: node.Line,
+			col:  node.Column,
+			node: deepCopyNode(node, ctx.opts.origins()),
 		}
 		// Including the same file twice copies the same anchor node
 		// (same name and source position). Count that as one definition.
@@ -122,11 +124,6 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 	}
 }
 
-func isAtFile(rel string) bool {
-	base := path.Base(filepath.ToSlash(rel))
-	return strings.HasPrefix(base, "@")
-}
-
 func anchorDir(rel string) string {
 	dir := path.Dir(filepath.ToSlash(rel))
 	if dir == "" {
@@ -135,83 +132,148 @@ func anchorDir(rel string) string {
 	return dir
 }
 
-func folderVisible(defDir, aliasDir string) bool {
-	if defDir == "." || defDir == "" {
-		return true
+// onAncestorChain reports whether defDir is aliasDir or a parent of it.
+// A child folder is not on the chain: folder lookup searches outward only.
+func onAncestorChain(aliasDir, defDir string) bool {
+	if defDir == "" {
+		defDir = "."
 	}
-	if aliasDir == defDir {
+	if aliasDir == "" {
+		aliasDir = "."
+	}
+	if defDir == "." || defDir == aliasDir {
 		return true
 	}
 	return strings.HasPrefix(aliasDir, defDir+"/")
 }
 
-func folderDepth(dir string) int {
-	if dir == "." || dir == "" {
-		return 0
+func ancestorDirs(dir string) []string {
+	if dir == "" {
+		dir = "."
 	}
-	return strings.Count(dir, "/") + 1
+	var out []string
+	for {
+		out = append(out, dir)
+		if dir == "." {
+			return out
+		}
+		parent := path.Dir(dir)
+		if parent == dir || parent == "/" {
+			out = append(out, ".")
+			return out
+		}
+		dir = parent
+	}
 }
 
-// checkDuplicates reports a name defined twice in one scope.
-// Global: any second definition in the tree is an error.
-// Folder: two @-file definitions of the same name in the same folder are an error.
-func (r *anchorRegistry) checkDuplicates() error {
-	if r == nil {
-		return nil
-	}
-	switch r.scope {
-	case anchorsGlobal:
-		seen := map[string]anchorDef{}
-		for _, def := range r.defs {
-			if prev, ok := seen[def.name]; ok {
-				return fmt.Errorf("anchor %q is defined more than once: %s and %s", def.name, prev.loc(), def.loc())
-			}
-			seen[def.name] = def
+func sortAnchorDefs(defs []anchorDef) {
+	sort.Slice(defs, func(i, j int) bool {
+		if defs[i].file != defs[j].file {
+			return defs[i].file < defs[j].file
 		}
-	case anchorsFolder:
-		seen := map[string]anchorDef{}
-		for _, def := range r.defs {
-			if !def.atFile {
-				continue
-			}
-			key := def.name + "\x00" + def.dir
-			if prev, ok := seen[key]; ok {
-				return fmt.Errorf("anchor %q is defined more than once: %s and %s", def.name, prev.loc(), def.loc())
-			}
-			seen[key] = def
+		if defs[i].line != defs[j].line {
+			return defs[i].line < defs[j].line
 		}
-	}
-	return nil
+		return defs[i].col < defs[j].col
+	})
 }
 
-// lookup returns the shared definition visible from aliasFile, if any.
-func (r *anchorRegistry) lookup(name, aliasFile string) (anchorDef, bool) {
+func joinAnchorLocs(defs []anchorDef) string {
+	locs := make([]string, len(defs))
+	for i, def := range defs {
+		locs[i] = def.loc()
+	}
+	switch len(locs) {
+	case 0:
+		return ""
+	case 1:
+		return locs[0]
+	case 2:
+		return locs[0] + " and " + locs[1]
+	default:
+		return strings.Join(locs[:len(locs)-1], ", ") + ", and " + locs[len(locs)-1]
+	}
+}
+
+// ambiguousAnchorError reports an alias whose first matching level has more
+// than one definition. The alias location is added when the parse error is formatted.
+func ambiguousAnchorError(name string, defs []anchorDef) error {
+	sortAnchorDefs(defs)
+	return fmt.Errorf("anchor %q is ambiguous: defined at %s; rename one or define it closer to where it is used", name, joinAnchorLocs(defs))
+}
+
+func (r *anchorRegistry) matching(name string, keep func(anchorDef) bool) []anchorDef {
+	var out []anchorDef
+	for _, def := range r.defs {
+		if def.name == name && keep(def) {
+			out = append(out, def)
+		}
+	}
+	return out
+}
+
+// resolve finds the definition an alias should use.
+// The current document is handled by the caller. Search then checks other
+// documents of the same file, the alias folder and its parents, and finally
+// the rest of the tree when the scope is global. The first level that has the
+// name wins. Two or more definitions at that level are an error.
+func (r *anchorRegistry) resolve(name, aliasFile string, aliasDoc int) (anchorDef, bool, error) {
 	if r == nil {
-		return anchorDef{}, false
+		return anchorDef{}, false, nil
 	}
-	switch r.scope {
-	case anchorsGlobal:
-		for _, def := range r.defs {
-			if def.name == name {
-				return def, true
-			}
-		}
-	case anchorsFolder:
-		aliasDir := anchorDir(aliasFile)
-		var best anchorDef
-		found := false
-		for _, def := range r.defs {
-			if def.name != name || !def.atFile || !folderVisible(def.dir, aliasDir) {
-				continue
-			}
-			if !found || folderDepth(def.dir) > folderDepth(best.dir) {
-				best = def
-				found = true
-			}
-		}
-		return best, found
+	scope := r.scope
+	if scope == "" {
+		scope = anchorsGlobal
 	}
-	return anchorDef{}, false
+	if scope == anchorsDocument {
+		return anchorDef{}, false, nil
+	}
+
+	sameFile := r.matching(name, func(def anchorDef) bool {
+		return def.file == aliasFile && def.doc != aliasDoc
+	})
+	if len(sameFile) == 1 {
+		return sameFile[0], true, nil
+	}
+	if len(sameFile) > 1 {
+		return anchorDef{}, false, ambiguousAnchorError(name, sameFile)
+	}
+	if scope == anchorsFile {
+		return anchorDef{}, false, nil
+	}
+
+	aliasDir := anchorDir(aliasFile)
+	for _, dir := range ancestorDirs(aliasDir) {
+		level := r.matching(name, func(def anchorDef) bool {
+			if def.dir != dir || def.file == aliasFile {
+				return false
+			}
+			return true
+		})
+		if len(level) == 1 {
+			return level[0], true, nil
+		}
+		if len(level) > 1 {
+			return anchorDef{}, false, ambiguousAnchorError(name, level)
+		}
+	}
+	if scope == anchorsFolder {
+		return anchorDef{}, false, nil
+	}
+
+	rest := r.matching(name, func(def anchorDef) bool {
+		if def.file == aliasFile {
+			return false
+		}
+		return !onAncestorChain(aliasDir, def.dir)
+	})
+	if len(rest) == 1 {
+		return rest[0], true, nil
+	}
+	if len(rest) > 1 {
+		return anchorDef{}, false, ambiguousAnchorError(name, rest)
+	}
+	return anchorDef{}, false, nil
 }
 
 // collectAnchorsFromTree walks the file tree and collects anchors from all files.
@@ -221,6 +283,9 @@ func (r *anchorRegistry) lookup(name, aliasFile string) (anchorDef, bool) {
 func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) {
 	registry := &anchorRegistry{
 		scope: opts.anchorScope(),
+	}
+	if opts.anchorDocs == nil {
+		opts.anchorDocs = map[*yaml.Node]int{}
 	}
 
 	allYamlFiles := collectFileNodes(root)
@@ -235,6 +300,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		YAMLVersion:            opts.YAMLVersion,
 		collectingAnchors:      true,
 		anchorRegistry:         registry,
+		anchorDocs:             opts.anchorDocs,
 		tagOrigins:             opts.origins(),
 		Indent:                 opts.Indent,
 		IndentLists:            opts.IndentLists,
@@ -280,6 +346,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 				opts:     opts,
 			}
 			for _, doc := range documents {
+				ctx.doc = opts.anchorDocs[doc]
 				collectAnchorsFromNode(doc, ctx)
 			}
 			successfullyParsed[fileNode.FullPath] = true
@@ -291,17 +358,13 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		}
 	}
 
-	if err := registry.checkDuplicates(); err != nil {
-		return nil, err
-	}
-
 	for _, fileNode := range allYamlFiles {
 		if successfullyParsed[fileNode.FullPath] {
 			continue
 		}
-		// An unknown alias is reported later as a located anchor error.
+		// An unknown or ambiguous alias is reported later as a located anchor error.
 		// Do not warn that the YAML may be invalid when the only problem is scope.
-		if isUnknownAnchorError(collectErr[fileNode.FullPath]) {
+		if isAnchorLookupError(collectErr[fileNode.FullPath]) {
 			continue
 		}
 		opts.log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)

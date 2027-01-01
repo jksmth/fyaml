@@ -36,7 +36,7 @@ var (
 	// ErrInvalidYAMLVersion is returned when YAMLVersion is not auto, 1.1, or 1.2.
 	ErrInvalidYAMLVersion = errors.New("invalid YAML version")
 
-	// ErrInvalidAnchors is returned when Anchors is not document, folder, or global.
+	// ErrInvalidAnchors is returned when Anchors is not document, file, folder, or global.
 	ErrInvalidAnchors = errors.New("invalid anchors")
 
 	// ErrNormalizeValuesPreserve is returned when NormalizeValues is true and Mode is ModePreserve.

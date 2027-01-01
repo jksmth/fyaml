@@ -14,7 +14,7 @@ func TestCLI_AnchorsHelp(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(stdout, "--anchors") ||
-		!strings.Contains(stdout, "How far anchors are shared: document (YAML's own rule), folder or global") {
+		!strings.Contains(stdout, "How far anchors are shared: document, file, folder or global (default)") {
 		t.Fatalf("help missing --anchors text:\n%s", stdout)
 	}
 	if !strings.Contains(stdout, "--enable-anchors") ||
@@ -67,8 +67,23 @@ func TestCLI_AnchorsAliasAndConflict(t *testing.T) {
 
 	resetPackFlags(t)
 	_, _, err = execRoot(t, []string{dir, "--anchors", "file"})
-	if err == nil || !strings.Contains(err.Error(), `"file"`) {
+	if err == nil || !strings.Contains(err.Error(), `unknown anchor "d"`) {
+		t.Fatalf("file scope should not share anchors across files: %v", err)
+	}
+
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{dir, "--anchors", "nope"})
+	if err == nil || !strings.Contains(err.Error(), `"nope"`) {
 		t.Fatalf("unknown --anchors error = %v", err)
+	}
+
+	resetPackFlags(t)
+	stdout, _, err := execRoot(t, []string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "timeout: 30") {
+		t.Fatalf("default global stdout:\n%s", stdout)
 	}
 }
 
@@ -144,7 +159,16 @@ func TestCLI_AnchorsEnvAndConfig(t *testing.T) {
 	t.Setenv("FYAML_ANCHORS", "")
 	resetPackFlags(t)
 	_, _, err = execRoot(t, []string{pack})
-	if err == nil || !strings.Contains(err.Error(), `"file"`) {
+	if err == nil || !strings.Contains(err.Error(), `unknown anchor "d"`) {
+		t.Fatalf("config file scope should not share across files: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("anchors: nope\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resetPackFlags(t)
+	_, _, err = execRoot(t, []string{pack})
+	if err == nil || !strings.Contains(err.Error(), `"nope"`) {
 		t.Fatalf("invalid config error = %v", err)
 	}
 
@@ -152,18 +176,24 @@ func TestCLI_AnchorsEnvAndConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	resetPackFlags(t)
-	_, _, err = execRoot(t, []string{pack})
-	if err == nil {
-		t.Fatal("config without anchors should leave the default document scope")
+	stdout, _, err = execRoot(t, []string{pack})
+	if err != nil {
+		t.Fatalf("config without anchors should leave the default global scope: %v", err)
+	}
+	if !strings.Contains(stdout, "timeout: 30") {
+		t.Fatalf("default stdout:\n%s", stdout)
 	}
 
 	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte(""), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	resetPackFlags(t)
-	_, _, err = execRoot(t, []string{pack})
-	if err == nil {
-		t.Fatal("empty config should leave the default document scope")
+	stdout, _, err = execRoot(t, []string{pack})
+	if err != nil {
+		t.Fatalf("empty config should leave the default global scope: %v", err)
+	}
+	if !strings.Contains(stdout, "timeout: 30") {
+		t.Fatalf("empty config stdout:\n%s", stdout)
 	}
 
 	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("anchors: [\n"), 0o600); err != nil {

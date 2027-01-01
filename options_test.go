@@ -88,9 +88,10 @@ func TestParseAnchorScope(t *testing.T) {
 	}{
 		{input: "", wantErr: true},
 		{input: "document", want: AnchorsDocument},
+		{input: "file", want: AnchorsFile},
 		{input: "folder", want: AnchorsFolder},
 		{input: "global", want: AnchorsGlobal},
-		{input: "file", wantErr: true},
+		{input: "nope", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {

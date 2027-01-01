@@ -42,11 +42,12 @@ type Options struct {
 	yaml11KeyWarns    map[string]struct{} // Internal: YAML 1.1 boolean keys already warned
 	Mode              Mode                // Marshaling mode: canonical (default) or preserve
 	MergeStrategy     MergeStrategy       // Merge strategy: shallow (default) or deep
-	Anchors           string              // document, folder, or global. Empty means document.
+	Anchors           string              // document, file, folder, or global. Empty means global.
 	anchorRegistry    *anchorRegistry     // Internal: populated during processing when anchors are shared
 	anchorPlugin      *fyamlAnchors       // Internal: Alias-Data plugin, created once per Options
 	anchorHint        *anchorHintPolicy   // Internal: names the file that defines an unknown alias when anchors are off
 	tagOrigins        *tagOrigins         // Internal: where custom tags were written, for warnings
+	anchorDocs        map[*yaml.Node]int  // Internal: loader document index of each collected document
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.

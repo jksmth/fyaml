@@ -46,11 +46,11 @@ See [docs/usage.md#file-includes](docs/usage.md#file-includes) for complete usag
 ## Cross-File Anchors
 
 **Status:** Extension
-**Opt-in:** Via `--anchors folder` or `--anchors global`
+**Default:** `--anchors global`. Use `--anchors document`, `file`, or `folder` to narrow the lookup.
 
 Enable anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. This enables patterns like defining shared step configurations in one file and referencing them from pipeline files.
 
-**Note:** This extension is not part of the FYAML specification. Standard YAML anchors work within a single document. This extension extends that capability across files. With the default `--anchors document`, an alias whose anchor is defined in another file fails with an error that names that file and the `--anchors` value that would make it visible.
+**Note:** This extension is not part of the FYAML specification. Standard YAML anchors work within a single document. This extension extends that capability across files. Lookup is local-first, so a local alias still resolves when many files reuse the same name.
 
 See [docs/usage.md#yaml-anchors-and-aliases](docs/usage.md#yaml-anchors-and-aliases) for complete usage documentation.
 

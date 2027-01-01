@@ -19,7 +19,7 @@ func TestAnchorHint_Issue129(t *testing.T) {
 
 	for _, mode := range []Mode{ModePreserve, ModeCanonical} {
 		t.Run(string(mode), func(t *testing.T) {
-			opts := &Options{PackDir: dir, Mode: mode}
+			opts := &Options{PackDir: dir, Anchors: anchorsDocument, Mode: mode}
 			_, err := packMap(t, dir, opts)
 			const want = `unknown anchor "d" in entities/item1.yml:2:8: it is defined in @anchors.yml; use --anchors folder or --anchors global`
 			assertErrorContains(t, err, want)
@@ -39,7 +39,7 @@ func TestAnchorHint_UnknownAnchorUnchanged(t *testing.T) {
 		"entities/item1.yml": "item:\n  cfg: *missing\n",
 		"other.yml":          "name: svc\n",
 	}, nil)
-	opts := &Options{PackDir: dir, Mode: ModePreserve}
+	opts := &Options{PackDir: dir, Anchors: anchorsDocument, Mode: ModePreserve}
 	_, err := packMap(t, dir, opts)
 	assertErrorContains(t, err, `unknown anchor "missing" in entities/item1.yml:2:8: referenced`)
 	if strings.Contains(err.Error(), "YAML/JSON syntax error") || strings.Contains(err.Error(), "'missing'") {
@@ -58,7 +58,7 @@ func TestAnchorHint_SameFileKeepsOrdinaryError(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"item.yml": "item:\n  cfg: *d\ndefaults: &d\n  timeout: 30\n",
 	}, nil)
-	_, err := packMap(t, dir, &Options{PackDir: dir})
+	_, err := packMap(t, dir, &Options{PackDir: dir, Anchors: anchorsDocument})
 	assertErrorContains(t, err, `unknown anchor "d" in item.yml:2:8: referenced`)
 	if strings.Contains(err.Error(), "--anchors global") {
 		t.Fatalf("error names the flag for a later same-document anchor: %v", err)
@@ -69,14 +69,14 @@ func TestAnchorHint_EarlierDocument(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"m.yml": "a: &x 1\n---\nb: *x\n",
 	}, nil)
-	_, err := packMap(t, dir, &Options{PackDir: dir})
-	assertErrorContains(t, err, `unknown anchor "x" in m.yml:3:4: it is defined in an earlier document of the same file (m.yml:1:4); use --anchors global`)
+	_, err := packMap(t, dir, &Options{PackDir: dir, Anchors: anchorsDocument})
+	assertErrorContains(t, err, `unknown anchor "x" in m.yml:3:4: it is defined in an earlier document of the same file (m.yml:1:4); use --anchors file`)
 
 	atDir := createTestDir(t, map[string]string{
 		"@m.yml": "a: &x 1\n---\nb: *x\n",
 	}, nil)
-	_, err = packMap(t, atDir, &Options{PackDir: atDir})
-	assertErrorContains(t, err, `unknown anchor "x" in @m.yml:3:4: it is defined in an earlier document of the same file (@m.yml:1:4); use --anchors folder or --anchors global`)
+	_, err = packMap(t, atDir, &Options{PackDir: atDir, Anchors: anchorsDocument})
+	assertErrorContains(t, err, `unknown anchor "x" in @m.yml:3:4: it is defined in an earlier document of the same file (@m.yml:1:4); use --anchors file`)
 }
 
 func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
@@ -84,7 +84,7 @@ func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
 		"plain.yml": "name: svc\ncount: 1\n",
 		"local.yml": "defaults: &d\n  timeout: 30\nitem:\n  cfg: *d\n",
 	}, nil)
-	opts := &Options{PackDir: dir, Mode: ModeCanonical}
+	opts := &Options{PackDir: dir, Anchors: anchorsDocument, Mode: ModeCanonical}
 	got, err := packMap(t, dir, opts)
 	assertNoError(t, err)
 	// Root files merge into the pack root, so the local alias is a top-level key.
@@ -99,7 +99,7 @@ func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
 	}
 
 	// Preserve mode keeps the alias text and still does not index.
-	pres := &Options{PackDir: dir, Mode: ModePreserve}
+	pres := &Options{PackDir: dir, Anchors: anchorsDocument, Mode: ModePreserve}
 	tree, err := NewTree(dir)
 	assertNoError(t, err)
 	result, err := tree.Marshal(pres)
@@ -150,7 +150,7 @@ func TestAnchorHint_LastOtherFile(t *testing.T) {
 		"use.yml": "item:\n  cfg: *d\n",
 		"z.yml":   "defaults: &d\n  timeout: 30\n",
 	}, nil)
-	opts := &Options{PackDir: dir}
+	opts := &Options{PackDir: dir, Anchors: anchorsDocument}
 	_, err := packMap(t, dir, opts)
 	assertErrorContains(t, err, `unknown anchor "d" in use.yml:2:8: it is defined in z.yml; use --anchors folder or --anchors global`)
 	if strings.Contains(err.Error(), "@a.yml") {
@@ -166,9 +166,9 @@ func TestAnchorHint_AnchorAfterUnknownAlias(t *testing.T) {
 		"a-use.yml":  "item:\n  cfg: *d\n",
 		"z-late.yml": "use: *nope\ndefaults: &d\n  timeout: 9\n",
 	}, nil)
-	opts := &Options{PackDir: dir}
+	opts := &Options{PackDir: dir, Anchors: anchorsDocument}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, `unknown anchor "d" in a-use.yml:2:8: it is defined in z-late.yml; use --anchors global`)
+	assertErrorContains(t, err, `unknown anchor "d" in a-use.yml:2:8: it is defined in z-late.yml; use --anchors folder or --anchors global`)
 }
 
 func TestAnchorHint_MergeKey(t *testing.T) {
@@ -176,7 +176,7 @@ func TestAnchorHint_MergeKey(t *testing.T) {
 		"@anchors.yml":       "defaults: &d\n  timeout: 30\n",
 		"entities/item1.yml": "item:\n  cfg:\n    <<: *d\n    name: x\n",
 	}, nil)
-	opts := &Options{PackDir: dir}
+	opts := &Options{PackDir: dir, Anchors: anchorsDocument}
 	_, err := packMap(t, dir, opts)
 	assertErrorContains(t, err, `unknown anchor "d" in entities/item1.yml:3:9: it is defined in @anchors.yml; use --anchors folder or --anchors global`)
 }
@@ -429,7 +429,7 @@ func TestAnchorHint_LocalMergeDoesNotIndex(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"item.yml": "defaults: &d\n  timeout: 30\nitem:\n  cfg:\n    <<: *d\n    name: x\n",
 	}, nil)
-	opts := &Options{PackDir: dir, Mode: ModeCanonical}
+	opts := &Options{PackDir: dir, Anchors: anchorsDocument, Mode: ModeCanonical}
 	got, err := packMap(t, dir, opts)
 	assertNoError(t, err)
 	cfg := asMapShared(t, getNestedMap(t, got, "item")["cfg"])

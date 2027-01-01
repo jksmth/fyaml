@@ -30,7 +30,7 @@ import (
 //   - Merge defaults to MergeShallow
 //   - Includes defaults to IncludesOn
 //   - YAMLVersion defaults to YAMLVersionAuto
-//   - Anchors defaults to AnchorsDocument
+//   - Anchors defaults to AnchorsGlobal
 //   - NormalizeValues defaults to false
 //   - Indent defaults to 2
 //   - IndentLists defaults to IndentListsOff (compact block sequences)
@@ -68,7 +68,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		opts.YAMLVersion = YAMLVersionAuto
 	}
 	if opts.Anchors == "" {
-		opts.Anchors = AnchorsDocument
+		opts.Anchors = AnchorsGlobal
 	}
 	if opts.Quote == "" {
 		opts.Quote = QuoteSingle
@@ -110,8 +110,8 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, opts.YAMLVersion)
 	}
 
-	if opts.Anchors != AnchorsDocument && opts.Anchors != AnchorsFolder && opts.Anchors != AnchorsGlobal {
-		return nil, fmt.Errorf("%w: %q (must be 'document', 'folder', or 'global')", ErrInvalidAnchors, opts.Anchors)
+	if opts.Anchors != AnchorsDocument && opts.Anchors != AnchorsFile && opts.Anchors != AnchorsFolder && opts.Anchors != AnchorsGlobal {
+		return nil, fmt.Errorf("%w: %q (must be 'document', 'file', 'folder', or 'global')", ErrInvalidAnchors, opts.Anchors)
 	}
 
 	if opts.NormalizeValues && opts.Mode == ModePreserve {
@@ -234,9 +234,9 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		if err := validateYAML(result, log); err != nil {
 			baseErr := fmt.Errorf("output YAML is invalid: %w\n"+
 				"Enable --verbose flag to see the invalid YAML content", err)
-			if opts.Anchors == AnchorsFolder || opts.Anchors == AnchorsGlobal {
+			if opts.Anchors == AnchorsFile || opts.Anchors == AnchorsFolder || opts.Anchors == AnchorsGlobal {
 				return nil, fmt.Errorf("%w\n"+
-					"In preserve mode with --anchors folder or --anchors global, anchor definitions must appear before their aliases.\n"+
+					"In preserve mode with --anchors file, folder, or global, anchor definitions must appear before their aliases.\n"+
 					"Consider reorganizing files or using --mode canonical", baseErr)
 			}
 			return nil, baseErr

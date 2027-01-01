@@ -48,7 +48,7 @@ fyaml config/ -o packed.yml --check
 - **Directory structure → YAML structure**: Maps directory structure directly to YAML structure
 - **Split large configs**: Break down thousands of lines into small, focused files
 - **Deterministic output**: Choose between canonical mode (sorted keys, values as written, no comments) or preserve mode (authored order and comments). See [Output Modes](usage/output-modes.md) for details.
-- **Cross-file YAML anchors**: Share anchors across files with `--anchors folder` or `--anchors global` (see [YAML Anchors and Aliases](usage/anchors-aliases.md))
+- **Cross-file YAML anchors**: Share anchors across files with `--anchors file`, `folder`, or `global` (default `global`; see [YAML Anchors and Aliases](usage/anchors-aliases.md))
 - **No logic or templating**: Pure structure compilation, no execution model
 - **JSON support**: Accepts JSON input and can output JSON
 

@@ -73,18 +73,21 @@ const (
 )
 
 // AnchorScope controls how far YAML anchors are shared.
-// The zero value is AnchorsDocument.
+// The zero value is AnchorsGlobal.
 type AnchorScope string
 
 const (
 	// AnchorsDocument keeps YAML's own rule: an anchor is visible only inside
-	// its own --- document (default).
+	// its own --- document.
 	AnchorsDocument AnchorScope = "document"
-	// AnchorsFolder shares anchors defined in @ files with that folder and
-	// every folder below it. Anchors in root @ files are visible everywhere.
-	// A regular file's anchors stay visible only inside their own document.
+	// AnchorsFile shares anchors across documents of the same file.
+	AnchorsFile AnchorScope = "file"
+	// AnchorsFolder shares anchors with the file's folder and each parent
+	// folder, nearest first. Any file in that folder can define the anchor.
 	AnchorsFolder AnchorScope = "folder"
-	// AnchorsGlobal shares every anchor across the whole tree.
+	// AnchorsGlobal shares anchors across the whole tree (default).
+	// Lookup is local-first: a nearer level wins, and two definitions at the
+	// first level that has the name are an error.
 	AnchorsGlobal AnchorScope = "global"
 )
 
@@ -131,11 +134,11 @@ type PackOptions struct {
 	// NormalizeValues with ModePreserve is an error.
 	NormalizeValues bool
 
-	// Anchors controls how far anchors are shared. Empty means AnchorsDocument:
-	// an anchor is visible only inside its own --- document. AnchorsFolder shares
-	// anchors defined in @ files with that folder and every folder below it.
-	// AnchorsGlobal shares every anchor across the whole tree. Unknown values
-	// return ErrInvalidAnchors.
+	// Anchors controls how far anchors are shared. Empty means AnchorsGlobal.
+	// AnchorsDocument keeps YAML's own rule. AnchorsFile shares documents of
+	// the same file. AnchorsFolder searches the file's folder and its parents.
+	// AnchorsGlobal then searches the rest of the tree. Unknown values return
+	// ErrInvalidAnchors.
 	Anchors AnchorScope
 
 	// FollowExternalSymlinks packs file symlinks whose targets resolve outside
@@ -235,17 +238,19 @@ func ParseYAMLVersion(s string) (YAMLVersion, error) {
 }
 
 // ParseAnchorScope parses an anchors scope string.
-// Accepted values: "document", "folder", "global". An empty string is rejected.
+// Accepted values: "document", "file", "folder", "global". An empty string is rejected.
 func ParseAnchorScope(s string) (AnchorScope, error) {
 	switch s {
 	case "document":
 		return AnchorsDocument, nil
+	case "file":
+		return AnchorsFile, nil
 	case "folder":
 		return AnchorsFolder, nil
 	case "global":
 		return AnchorsGlobal, nil
 	default:
-		return "", fmt.Errorf("%w: %q (must be 'document', 'folder', or 'global')", ErrInvalidAnchors, s)
+		return "", fmt.Errorf("%w: %q (must be 'document', 'file', 'folder', or 'global')", ErrInvalidAnchors, s)
 	}
 }
 

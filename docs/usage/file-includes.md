@@ -246,9 +246,9 @@ command: !include-text script.sh # script.sh content is loaded as-is, even if it
 
 ## Includes and Anchors
 
-`--anchors folder` and `--anchors global` work with includes, which are on by default. An alias inside a `!include` file resolves against the anchors collected from the pack, including when that file sits outside the pack directory and is reached only through the include, and when the alias is nested inside another `!include`. An anchor defined in an included file can be referenced from a packed file when that definition is in scope. An anchor written on the `!include` itself, such as `lint: &lint !include .x.yml`, is collected too.
+`--anchors file`, `folder`, and `global` work with includes, which are on by default. An alias inside a `!include` file resolves against the anchors collected from the pack, including when that file sits outside the pack directory and is reached only through the include, and when the alias is nested inside another `!include`. An anchor defined in an included file can be referenced from a packed file when that definition is in scope. An anchor written on the `!include` itself, such as `lint: &lint !include .x.yml`, is collected too.
 
-With `--anchors document` (the default), each included file resolves only the anchors defined in that document. An alias to an anchor defined elsewhere fails with `unknown anchor`.
+With `--anchors document`, each included file resolves only the anchors defined in that document. An alias to an anchor defined elsewhere fails with `unknown anchor`. The default scope is `global`.
 
 A comment, blank line, or `%YAML` directive before `---` is valid in the packed file and in the included file. In preserve mode, a header comment stays in the output.
 

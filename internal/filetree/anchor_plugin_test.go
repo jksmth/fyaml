@@ -17,14 +17,11 @@ func TestFyamlAnchors_ResolutionOrder(t *testing.T) {
 	regNode := scalarNode("from-registry")
 	other := scalarNode("from-other")
 	reg := &anchorRegistry{scope: anchorsGlobal, defs: []anchorDef{
-		{name: "name", node: regNode},
-		{name: "other", node: other},
+		{name: "name", file: "svc.yml", dir: ".", doc: 0, node: regNode},
+		{name: "other", file: "other.yml", dir: ".", node: other},
 	}}
 	p := newFyamlAnchors(reg, anchorsGlobal)
-	ctx, err := p.NewAliasDataContext(yaml.AliasDataServices{})
-	if err != nil {
-		t.Fatalf("NewAliasDataContext: %v", err)
-	}
+	ctx := p.contextFor("svc.yml")
 
 	if err := ctx.BeginDocument(); err != nil {
 		t.Fatalf("BeginDocument: %v", err)
@@ -65,12 +62,11 @@ func TestFyamlAnchors_ResolutionOrder(t *testing.T) {
 		t.Fatalf("BeginDocument: %v", err)
 	}
 	got, found, err = ctx.ResolveAlias("name")
-	if err != nil || !found || got != local {
-		t.Fatalf("earlier document: got (%v, %v, %v), want prior node", got, found, err)
+	if err != nil || !found || got != regNode {
+		t.Fatalf("other document: got (%v, %v, %v), want registry node", got, found, err)
 	}
-	// Prior hit must not be recorded as a registry use.
-	if p.used["name"] != 1 {
-		t.Fatalf("registry use count = %d, want 1", p.used["name"])
+	if p.used["name"] != 2 {
+		t.Fatalf("registry use count = %d, want 2", p.used["name"])
 	}
 	got, found, err = ctx.ResolveAlias("other")
 	if err != nil || !found || got != other {
@@ -250,15 +246,18 @@ got: *base.cfg
 		"a-local.yml": "service: &base.cfg\n  port: 2\n",
 		"b-later.yml": "base: &base.cfg\n  port: 9\n",
 	}, nil)
-	_, err = packMap(t, dup, &Options{Anchors: "global", Mode: ModeCanonical})
-	assertErrorContains(t, err, `anchor "base.cfg" is defined more than once`)
-	assertErrorContains(t, err, "a-local.yml:")
-	assertErrorContains(t, err, "b-later.yml:")
+	packed, err := packMap(t, dup, &Options{Anchors: "global", Mode: ModeCanonical})
+	assertNoError(t, err)
+	if packed == nil {
+		t.Fatal("reusing a name with no alias is not an error")
+	}
 }
 
 func TestEnableAnchors_MultiDocumentRedefinition(t *testing.T) {
-	// Global scope treats a second definition of the same name as an error,
-	// including a redefinition in a later document of the same file.
+	// A second definition is not an error by itself. The alias in the later
+	// document uses that document's own definition, and the earlier document
+	// of the same file is the only other definition that document can see
+	// before its local anchor.
 	dir := createTestDir(t, map[string]string{
 		"a-registry.yml": `item: &item
   source: registry
@@ -274,8 +273,14 @@ after: *item
 `,
 	}, nil)
 
-	_, err := packMap(t, dir, &Options{Anchors: "global", Mode: ModeCanonical})
-	assertErrorContains(t, err, `anchor "item" is defined more than once`)
+	got, err := packMap(t, dir, &Options{Anchors: "global", Mode: ModeCanonical})
+	assertNoError(t, err)
+	if asMapShared(t, got["before"])["source"] != "doc1" {
+		t.Fatalf("alias before the local definition should use the earlier document: %#v", got)
+	}
+	if asMapShared(t, got["after"])["source"] != "doc2" {
+		t.Fatalf("alias after the local definition should use that definition: %#v", got)
+	}
 }
 
 func TestDocumentScope_SameDocumentRedefinition(t *testing.T) {

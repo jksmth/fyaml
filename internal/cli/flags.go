@@ -86,8 +86,8 @@ func registerPackFlags(cmd *cobra.Command) {
 		"YAML version used to read files: auto, 1.1, or 1.2")
 	cmd.Flags().BoolVar(&convertBooleans, "convert-booleans", false,
 		"Alias for --yaml-version 1.1; false is --yaml-version 1.2")
-	cmd.Flags().StringVar(&anchors, "anchors", "document",
-		"How far anchors are shared: document (YAML's own rule), folder or global")
+	cmd.Flags().StringVar(&anchors, "anchors", "global",
+		"How far anchors are shared: document, file, folder or global (default)")
 	cmd.Flags().BoolVar(&enableAnchors, "enable-anchors", false,
 		"Alias for --anchors global; false is --anchors document")
 	cmd.Flags().BoolVar(&followExternalSymlinks, "follow-external-symlinks", false,

@@ -76,7 +76,11 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	// YAML's own rule and, on an unknown alias, reports when another file
 	// defines the name.
 	loaderOpts := []yaml.Option{}
-	if opts != nil && opts.sharedAnchors() {
+	if opts != nil && opts.collectingAnchors && opts.sharedAnchors() {
+		// Collection only needs anchor definitions. Unresolved aliases must not
+		// stop a file from contributing its anchors, including a later document.
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(permissiveAnchors{}))
+	} else if opts != nil && opts.sharedAnchors() {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
 	} else if plugin := anchorHintPlugin(opts, n); plugin != nil {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
@@ -85,7 +89,11 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	// A %YAML 1.x line go-yaml rejects is blanked and the parse is retried.
 	versions := documentVersions(buf)
 	var documents []*yaml.Node
-	err = yamldirective.Accept(buf, n.FullPath, opts.log(), func(data []byte) error {
+	dirLog := opts.log()
+	if opts != nil && opts.collectingAnchors {
+		dirLog = nil
+	}
+	err = yamldirective.Accept(buf, n.FullPath, dirLog, func(data []byte) error {
 		documents = documents[:0]
 		loader, err := yaml.NewLoader(bytes.NewReader(data), loaderOpts...)
 		if err != nil {
@@ -108,6 +116,9 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 				continue
 			}
 			content := doc.Content[0]
+			if opts != nil && opts.anchorDocs != nil {
+				opts.anchorDocs[content] = docIndex - 1
+			}
 			warn := opts == nil || !opts.collectingAnchors
 			applyYAMLVersion(content, n.packRelPath(opts), ver, opts, warn)
 			if opts != nil && opts.honorYAML11(ver) {
@@ -161,7 +172,9 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		// alias in a file reached only via !include resolves against the tree
 		// anchor table when anchors are enabled (#135).
 		var loadOpts []yaml.Option
-		if opts.sharedAnchors() {
+		if opts.collectingAnchors && opts.sharedAnchors() {
+			loadOpts = append(loadOpts, yaml.WithPlugin(permissiveAnchors{}))
+		} else if opts.sharedAnchors() {
 			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
 		}
 		included := func(node *yaml.Node, file, siteAnchor string) error {
@@ -195,6 +208,11 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		if len(doc.Content) == 0 {
 			// Document became empty after includes, skip it
 			continue
+		}
+		if opts.anchorDocs != nil && doc.Content[0] != docNode {
+			if idx, ok := opts.anchorDocs[docNode]; ok {
+				opts.anchorDocs[doc.Content[0]] = idx
+			}
 		}
 		validDocuments = append(validDocuments, doc.Content[0])
 	}
@@ -285,6 +303,9 @@ func formatYAMLError(err error, filePath, anchorPath string) error {
 		if loc == "" {
 			loc = filePath
 		}
+		if msg, ok := formatAmbiguousAnchor(loadErr.Message, loc, loadErr.Mark.Line, loadErr.Mark.Column); ok {
+			return errors.New(msg)
+		}
 		if msg, ok := formatUnknownAnchor(loadErr.Message, loc, loadErr.Mark.Line, loadErr.Mark.Column); ok {
 			return errors.New(msg)
 		}
@@ -353,4 +374,39 @@ func unknownAnchorText(name, file string, line, col int, reason string) string {
 
 func isUnknownAnchorError(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "unknown anchor ")
+}
+
+func isAnchorLookupError(err error) bool {
+	return isUnknownAnchorError(err) || (err != nil && strings.Contains(err.Error(), " is ambiguous:"))
+}
+
+// formatAmbiguousAnchor inserts the alias location into an ambiguity error.
+// ok is false when msg is not an ambiguity error.
+func formatAmbiguousAnchor(msg, file string, line, col int) (string, bool) {
+	const prefix = "anchor "
+	if !strings.HasPrefix(msg, prefix) || !strings.Contains(msg, " is ambiguous:") {
+		return "", false
+	}
+	rest := msg[len(prefix):]
+	if len(rest) < 2 || rest[0] != '"' {
+		return "", false
+	}
+	end := strings.IndexByte(rest[1:], '"')
+	if end < 0 {
+		return "", false
+	}
+	name := rest[1 : 1+end]
+	tail := rest[2+end:]
+	if strings.HasPrefix(tail, " used at ") {
+		_, tail, _ = strings.Cut(tail, " is ambiguous:")
+		tail = " is ambiguous:" + tail
+	}
+	loc := file
+	if file != "" && line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", file, line, col)
+	}
+	if loc == "" {
+		return fmt.Sprintf("anchor %q%s", name, tail), true
+	}
+	return fmt.Sprintf("anchor %q used at %s%s", name, loc, tail), true
 }

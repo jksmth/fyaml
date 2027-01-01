@@ -174,6 +174,9 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 		return nil
 	})
 	if err != nil {
+		if msg, ok := includeAmbiguousAnchor(err, path); ok {
+			return nil, nil, errors.New(msg)
+		}
 		if msg, ok := includeUnknownAnchor(err, path); ok {
 			return nil, nil, errors.New(msg)
 		}
@@ -599,6 +602,33 @@ func processIncludes(node *yaml.Node, baseDir, chroot string, chain *includeChai
 	}
 
 	return nil
+}
+
+// includeAmbiguousAnchor inserts the alias location into an ambiguity error.
+func includeAmbiguousAnchor(err error, path string) (string, bool) {
+	var loadErr *yaml.LoadError
+	if !errors.As(err, &loadErr) {
+		return "", false
+	}
+	msg := loadErr.Message
+	if !strings.HasPrefix(msg, "anchor ") || !strings.Contains(msg, " is ambiguous:") {
+		return "", false
+	}
+	rest := msg[len("anchor "):]
+	if len(rest) < 2 || rest[0] != '"' {
+		return "", false
+	}
+	end := strings.IndexByte(rest[1:], '"')
+	if end < 0 {
+		return "", false
+	}
+	name := rest[1 : 1+end]
+	tail := rest[2+end:]
+	loc := path
+	if loadErr.Mark.Line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", path, loadErr.Mark.Line, loadErr.Mark.Column)
+	}
+	return fmt.Sprintf("anchor %q used at %s%s", name, loc, tail), true
 }
 
 // includeUnknownAnchor rewrites an unknown-anchor parse error to double quotes

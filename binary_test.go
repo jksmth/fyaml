@@ -14,6 +14,8 @@ func packFiles(t *testing.T, files map[string]string, format Format, mode Mode, 
 	opts := testOpts(dir, format, includes, false, mode, merge)
 	if anchors {
 		opts.Anchors = AnchorsGlobal
+	} else {
+		opts.Anchors = AnchorsDocument
 	}
 	result, err := Pack(context.Background(), opts)
 	if err != nil {

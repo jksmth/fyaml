@@ -1095,7 +1095,9 @@ func TestPack_YAML12AnchorIndex(t *testing.T) {
 		"defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
 		"app.yml":  "got: *shared\n",
 	})
-	_, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
+	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts.Anchors = AnchorsDocument
+	_, err := Pack(context.Background(), opts)
 	if err == nil || !strings.Contains(err.Error(), "defined in defs.yml") {
 		t.Fatalf("error = %v", err)
 	}

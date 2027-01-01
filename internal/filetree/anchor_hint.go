@@ -124,10 +124,7 @@ func (c *anchorHintCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 // earlierDocumentAnchorError reports an alias whose anchor is in a previous
 // document of the same file. Folder scope shares those documents only in an @ file.
 func earlierDocumentAnchorError(name, file string, n *yaml.Node) error {
-	suggestion := "use --anchors global"
-	if isAtFile(file) {
-		suggestion = "use --anchors folder or --anchors global"
-	}
+	suggestion := "use --anchors file"
 	line, col := 0, 0
 	if n != nil {
 		line, col = n.Line, n.Column
@@ -227,18 +224,18 @@ func walkAnchors(n *yaml.Node, fn func(string)) {
 }
 
 // suggestion names the --anchors value that would make the definition visible.
-// Folder scope is enough when any other file that defines the name is an @ file
-// in the alias file's folder or an ancestor, including a root @ file. Any other
-// cross-file definition needs global scope.
+// Folder scope is enough when another file in the alias folder or a parent
+// folder defines the name. A definition outside that chain needs global scope.
 func (h *anchorHintPolicy) suggestion(name, aliasFile string) string {
 	if h == nil {
 		return "use --anchors global"
 	}
+	aliasDir := anchorDir(aliasFile)
 	for _, file := range h.index()[name] {
 		if file == aliasFile {
 			continue
 		}
-		if isAtFile(file) && folderVisible(anchorDir(file), anchorDir(aliasFile)) {
+		if onAncestorChain(aliasDir, anchorDir(file)) {
 			return "use --anchors folder or --anchors global"
 		}
 	}

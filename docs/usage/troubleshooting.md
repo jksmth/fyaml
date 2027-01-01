@@ -40,13 +40,13 @@ fyaml /path/to/pack
 
 **"unknown anchor \"d\" in entities/item1.yml:2:8: it is defined in @anchors.yml; use --anchors folder or --anchors global"**
 
-- An alias refers to an anchor defined in a different file, and `--anchors` is `document` (the default)
+- An alias refers to an anchor the current `--anchors` scope cannot see. The default scope is `global`, so this example is what `--anchors document` reports
 - The message keeps the file, line, and column of the alias
-- The hint names `--anchors folder` when the definition is in an `@` file in that folder or an ancestor, and `--anchors global` otherwise
-- Under `--anchors folder`, an alias to an anchor defined in a regular file reports that the definition is not an `@` file, and suggests moving it to an `@` file or using `--anchors global`
-- An alias to an anchor in an earlier document of the same file names that definition and the `--anchors` value that would share it
+- Under `document`, the hint names `--anchors file` when the definition is in another document of the same file, `--anchors folder` when it is in the same folder or a parent folder, and `--anchors global` otherwise
+- Under `file` or `folder`, the hint names the wider scope that can see the definition
+- An alias to an anchor in an earlier document of the same file names that definition and suggests `--anchors file`
 
-**Solution:** Re-run with `--anchors folder` or `--anchors global`, or define the anchor in the same document. An anchor that no file defines reports `unknown anchor "d" in <file>:<line>:<col>: referenced`.
+**Solution:** Re-run with a wider `--anchors` scope, or define the anchor in the same document. An anchor that no file defines reports `unknown anchor "d" in <file>:<line>:<col>: referenced`. Two definitions at the nearest level report an ambiguity error that names the alias and every candidate.
 
 **"!include at m.yml:1:4 requires --includes to process it"**
 
@@ -113,7 +113,7 @@ fyaml /path/to/pack
 
 **When it occurs:**
 
-- Using `--mode preserve` with `--anchors folder` or `--anchors global` and `--format yaml`
+- Using `--mode preserve` with `--anchors file`, `folder`, or `global` and `--format yaml`
 - An alias reference (`*alias_name`) appears in the output before its anchor definition (`&anchor_name`)
 - YAML requires anchors to be defined before they can be referenced
 
