@@ -21,9 +21,11 @@ func TestAnchorHint_Issue129(t *testing.T) {
 		t.Run(string(mode), func(t *testing.T) {
 			opts := &Options{PackDir: dir, Mode: mode}
 			_, err := packMap(t, dir, opts)
-			const want = `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; use --anchors folder or --anchors global`
+			const want = `unknown anchor "d" in entities/item1.yml:2:8: it is defined in @anchors.yml; use --anchors folder or --anchors global`
 			assertErrorContains(t, err, want)
-			assertErrorContains(t, err, "entities/item1.yml:2:8:")
+			if strings.Contains(err.Error(), "YAML/JSON syntax error") {
+				t.Fatalf("unknown anchor kept the syntax prefix: %v", err)
+			}
 			if opts.anchorHint == nil || !opts.anchorHint.built {
 				t.Fatal("anchor name index was not built after an unknown alias")
 			}
@@ -39,8 +41,10 @@ func TestAnchorHint_UnknownAnchorUnchanged(t *testing.T) {
 	}, nil)
 	opts := &Options{PackDir: dir, Mode: ModePreserve}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, "unknown anchor 'missing' referenced")
-	assertErrorContains(t, err, "entities/item1.yml:2:8:")
+	assertErrorContains(t, err, `unknown anchor "missing" in entities/item1.yml:2:8: referenced`)
+	if strings.Contains(err.Error(), "YAML/JSON syntax error") || strings.Contains(err.Error(), "'missing'") {
+		t.Fatalf("missing anchor error = %v", err)
+	}
 	if strings.Contains(err.Error(), "--anchors global") {
 		t.Fatalf("error names the flag for an anchor defined nowhere: %v", err)
 	}
@@ -50,36 +54,29 @@ func TestAnchorHint_UnknownAnchorUnchanged(t *testing.T) {
 }
 
 func TestAnchorHint_SameFileKeepsOrdinaryError(t *testing.T) {
-	// Defined only in this file, after the alias or in another document.
-	// That is not "another file", so the message stays the host's.
-	tests := []struct {
-		name string
-		body string
-		line string
-	}{
-		{
-			name: "defined later in the same document",
-			body: "item:\n  cfg: *d\ndefaults: &d\n  timeout: 30\n",
-			line: ":2:8:",
-		},
-		{
-			name: "defined in an earlier document",
-			body: "defaults: &d\n  timeout: 30\n---\nitem:\n  cfg: *d\n",
-			line: ":5:8:",
-		},
+	// Defined later in this document: YAML's own rule, located with double quotes.
+	dir := createTestDir(t, map[string]string{
+		"item.yml": "item:\n  cfg: *d\ndefaults: &d\n  timeout: 30\n",
+	}, nil)
+	_, err := packMap(t, dir, &Options{PackDir: dir})
+	assertErrorContains(t, err, `unknown anchor "d" in item.yml:2:8: referenced`)
+	if strings.Contains(err.Error(), "--anchors global") {
+		t.Fatalf("error names the flag for a later same-document anchor: %v", err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := createTestDir(t, map[string]string{"item.yml": tt.body}, nil)
-			opts := &Options{PackDir: dir}
-			_, err := packMap(t, dir, opts)
-			assertErrorContains(t, err, "unknown anchor 'd' referenced")
-			assertErrorContains(t, err, tt.line)
-			if strings.Contains(err.Error(), "--anchors global") {
-				t.Fatalf("error names the flag for a same-file anchor: %v", err)
-			}
-		})
-	}
+}
+
+func TestAnchorHint_EarlierDocument(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"m.yml": "a: &x 1\n---\nb: *x\n",
+	}, nil)
+	_, err := packMap(t, dir, &Options{PackDir: dir})
+	assertErrorContains(t, err, `unknown anchor "x" in m.yml:3:4: it is defined in an earlier document of the same file (m.yml:1:4); use --anchors global`)
+
+	atDir := createTestDir(t, map[string]string{
+		"@m.yml": "a: &x 1\n---\nb: *x\n",
+	}, nil)
+	_, err = packMap(t, atDir, &Options{PackDir: atDir})
+	assertErrorContains(t, err, `unknown anchor "x" in @m.yml:3:4: it is defined in an earlier document of the same file (@m.yml:1:4); use --anchors folder or --anchors global`)
 }
 
 func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
@@ -155,7 +152,7 @@ func TestAnchorHint_LastOtherFile(t *testing.T) {
 	}, nil)
 	opts := &Options{PackDir: dir}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, `unknown anchor "d" in use.yml: it is defined in z.yml; use --anchors folder or --anchors global`)
+	assertErrorContains(t, err, `unknown anchor "d" in use.yml:2:8: it is defined in z.yml; use --anchors folder or --anchors global`)
 	if strings.Contains(err.Error(), "@a.yml") {
 		t.Fatalf("error names an earlier definition: %v", err)
 	}
@@ -171,7 +168,7 @@ func TestAnchorHint_AnchorAfterUnknownAlias(t *testing.T) {
 	}, nil)
 	opts := &Options{PackDir: dir}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, `unknown anchor "d" in a-use.yml: it is defined in z-late.yml; use --anchors global`)
+	assertErrorContains(t, err, `unknown anchor "d" in a-use.yml:2:8: it is defined in z-late.yml; use --anchors global`)
 }
 
 func TestAnchorHint_MergeKey(t *testing.T) {
@@ -181,7 +178,7 @@ func TestAnchorHint_MergeKey(t *testing.T) {
 	}, nil)
 	opts := &Options{PackDir: dir}
 	_, err := packMap(t, dir, opts)
-	assertErrorContains(t, err, `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; use --anchors folder or --anchors global`)
+	assertErrorContains(t, err, `unknown anchor "d" in entities/item1.yml:3:9: it is defined in @anchors.yml; use --anchors folder or --anchors global`)
 }
 
 func TestAnchorHint_Context(t *testing.T) {
@@ -217,11 +214,11 @@ func TestAnchorHint_Context(t *testing.T) {
 	}
 	// The next document does not see the previous one.
 	_, found, err = ctx.ResolveAlias("d")
-	if found || err == nil || !strings.Contains(err.Error(), "defined in z.yml") || !strings.Contains(err.Error(), "in use.yml") {
+	if found || err == nil || !strings.Contains(err.Error(), "earlier document of the same file") || !strings.Contains(err.Error(), "in use.yml") {
 		t.Fatalf("cross-document alias: found=%v err=%v", found, err)
 	}
-	if calls != 1 {
-		t.Fatalf("index builds = %d, want 1", calls)
+	if calls != 0 {
+		t.Fatalf("same-file earlier document built the index: calls=%d", calls)
 	}
 
 	other, err := h.forFile("z.yml").NewAliasDataContext(yaml.AliasDataServices{})
@@ -255,6 +252,9 @@ func TestAnchorHint_Context(t *testing.T) {
 	}
 
 	bare := &anchorHintCtx{}
+	if err := bare.EndDocument(); err != nil {
+		t.Fatalf("EndDocument: %v", err)
+	}
 	got, found, err = bare.ResolveAlias("d")
 	if err != nil || found || got != nil {
 		t.Fatalf("nil policy: got (%v, %v, %v)", got, found, err)

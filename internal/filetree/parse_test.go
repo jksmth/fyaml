@@ -2,6 +2,7 @@
 package filetree
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +12,61 @@ import (
 
 // parse_test.go contains tests for YAML parsing functions (parse.go).
 
+func TestFormatUnknownAnchor(t *testing.T) {
+	got, ok := formatUnknownAnchor("unknown anchor 'x' referenced", "m.yml", 3, 4)
+	if !ok || got != `unknown anchor "x" in m.yml:3:4: referenced` {
+		t.Fatalf("host message = %q, %v", got, ok)
+	}
+	got, ok = formatUnknownAnchor(`unknown anchor "d" in use.yml: it is defined in z.yml; use --anchors global`, "ignored.yml", 2, 8)
+	if !ok || got != `unknown anchor "d" in use.yml:2:8: it is defined in z.yml; use --anchors global` {
+		t.Fatalf("hint message = %q, %v", got, ok)
+	}
+	if _, ok := formatUnknownAnchor("mapping values are not allowed", "m.yml", 1, 1); ok {
+		t.Fatal("syntax error treated as unknown anchor")
+	}
+	if _, _, ok := splitUnknownAnchor("unknown anchor x"); ok {
+		t.Fatal("unquoted name treated as unknown anchor")
+	}
+	if text := unknownAnchorText("x", "", 0, 0, "referenced"); text != `unknown anchor "x": referenced` {
+		t.Fatalf("unlocated message = %q", text)
+	}
+	if text := unknownAnchorText("x", "", 0, 0, ""); text != `unknown anchor "x"` {
+		t.Fatalf("bare unlocated message = %q", text)
+	}
+	if text := unknownAnchorText("x", "m.yml", 1, 4, ""); text != `unknown anchor "x" in m.yml:1:4` {
+		t.Fatalf("located message without reason = %q", text)
+	}
+	got, ok = formatUnknownAnchor(`unknown anchor "d" in use.yml`, "ignored.yml", 2, 8)
+	if !ok || got != `unknown anchor "d" in use.yml:2:8` {
+		t.Fatalf("hint without reason = %q, %v", got, ok)
+	}
+	if _, _, ok := splitUnknownAnchor("unknown anchor "); ok {
+		t.Fatal("short message treated as unknown anchor")
+	}
+	if _, _, ok := splitUnknownAnchor(`unknown anchor "x`); ok {
+		t.Fatal("unterminated quote treated as unknown anchor")
+	}
+	if formatYAMLError(yamlLoadError("b: *x\n"), "/abs/m.yml", "").Error() != `unknown anchor "x" in /abs/m.yml:1:4: referenced` {
+		t.Fatal("empty anchor path should fall back to the file path")
+	}
+	if !isUnknownAnchorError(errors.New(`unknown anchor "x" in m.yml:1:1: referenced`)) || isUnknownAnchorError(nil) {
+		t.Fatal("unknown anchor detection")
+	}
+
+	var node yaml.Node
+	err := yaml.Load([]byte("b: *x\n"), &node)
+	formatted := formatYAMLError(err, "/abs/m.yml", "m.yml")
+	assertErrorContains(t, formatted, `unknown anchor "x" in m.yml:1:4: referenced`)
+	if strings.Contains(formatted.Error(), "YAML/JSON syntax error") {
+		t.Fatalf("formatted = %v", formatted)
+	}
+}
+
+func yamlLoadError(src string) error {
+	var node yaml.Node
+	return yaml.Load([]byte(src), &node)
+}
+
 func TestFormatYAMLError_LoadErrors(t *testing.T) {
 	testFile := "/test/path/file.yml"
 	var out struct{ N int }
@@ -18,7 +74,7 @@ func TestFormatYAMLError_LoadErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected type error from yaml.Load")
 	}
-	formatted := formatYAMLError(err, testFile)
+	formatted := formatYAMLError(err, testFile, testFile)
 	assertErrorContains(t, formatted, testFile)
 	// Library returns *LoadErrors for type mismatches (PR #262); we format as "YAML/JSON type errors in"
 	if _, ok := err.(*yaml.LoadErrors); ok {

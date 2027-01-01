@@ -174,6 +174,9 @@ func loadFileFragment(path string, baseDir string, chroot string, loadOpts []yam
 		return nil
 	})
 	if err != nil {
+		if msg, ok := includeUnknownAnchor(err, path); ok {
+			return nil, nil, errors.New(msg)
+		}
 		return nil, nil, fmt.Errorf("failed to parse YAML/JSON in %s: %w", path, err)
 	}
 	return fragmentNode(node), data, nil
@@ -596,4 +599,48 @@ func processIncludes(node *yaml.Node, baseDir, chroot string, chain *includeChai
 	}
 
 	return nil
+}
+
+// includeUnknownAnchor rewrites an unknown-anchor parse error to double quotes
+// and a located message, without the YAML/JSON parse prefix.
+func includeUnknownAnchor(err error, path string) (string, bool) {
+	var loadErr *yaml.LoadError
+	if !errors.As(err, &loadErr) {
+		return "", false
+	}
+	msg := loadErr.Message
+	const prefix = "unknown anchor "
+	if !strings.HasPrefix(msg, prefix) {
+		return "", false
+	}
+	rest := msg[len(prefix):]
+	if len(rest) < 2 || (rest[0] != '\'' && rest[0] != '"') {
+		return "", false
+	}
+	quote := rest[0]
+	end := strings.IndexByte(rest[1:], quote)
+	if end < 0 {
+		return "", false
+	}
+	name := rest[1 : 1+end]
+	tail := strings.TrimSpace(rest[2+end:])
+	loc := path
+	if loadErr.Mark.Line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", path, loadErr.Mark.Line, loadErr.Mark.Column)
+	}
+	if strings.HasPrefix(tail, "in ") {
+		body := strings.TrimPrefix(tail, "in ")
+		named, reason, found := strings.Cut(body, ": ")
+		if found {
+			namedLoc := named
+			if loadErr.Mark.Line > 0 {
+				namedLoc = fmt.Sprintf("%s:%d:%d", named, loadErr.Mark.Line, loadErr.Mark.Column)
+			}
+			return fmt.Sprintf("unknown anchor %q in %s: %s", name, namedLoc, reason), true
+		}
+	}
+	if tail == "" {
+		return fmt.Sprintf("unknown anchor %q in %s", name, loc), true
+	}
+	return fmt.Sprintf("unknown anchor %q in %s: %s", name, loc, tail), true
 }

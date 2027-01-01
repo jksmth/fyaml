@@ -84,7 +84,7 @@ func TestPack_CanonicalDocumentMergeWarningsAndAliases(t *testing.T) {
 
 	dir := createTestDir(t, aliases)
 	_, err := Pack(context.Background(), PackOptions{Dir: dir})
-	if err == nil || !strings.Contains(err.Error(), "unknown anchor 'x' referenced") {
+	if err == nil || !strings.Contains(err.Error(), `unknown anchor "x" in m.yml:3:5: it is defined in an earlier document of the same file (m.yml:1:4); use --anchors global`) {
 		t.Fatalf("alias scope changed without shared anchors: %v", err)
 	}
 }

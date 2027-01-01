@@ -54,7 +54,7 @@ func TestCLI_AnchorsAliasAndConflict(t *testing.T) {
 	} {
 		resetPackFlags(t)
 		_, _, err := execRoot(t, args)
-		if err == nil || !strings.Contains(err.Error(), `unknown anchor "d"`) {
+		if err == nil || !strings.Contains(err.Error(), `unknown anchor "d"`) || strings.Contains(err.Error(), "YAML/JSON syntax error") {
 			t.Fatalf("%v error = %v, want document scope", args, err)
 		}
 	}

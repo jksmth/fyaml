@@ -76,13 +76,13 @@ type anchorHintFile struct {
 }
 
 func (f anchorHintFile) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
-	return &anchorHintCtx{h: f.h, file: f.file, cur: map[string]*yaml.Node{}}, nil
+	return &anchorHintCtx{h: f.h, file: f.file, cur: map[string]*yaml.Node{}, prior: map[string]*yaml.Node{}}, nil
 }
 
 type anchorHintCtx struct {
-	h    *anchorHintPolicy
-	file string
-	cur  map[string]*yaml.Node
+	h          *anchorHintPolicy
+	file       string
+	cur, prior map[string]*yaml.Node
 }
 
 func (c *anchorHintCtx) BeginDocument() error {
@@ -95,11 +95,22 @@ func (c *anchorHintCtx) DefineAnchor(name string, n *yaml.Node) error {
 	return nil
 }
 
-func (c *anchorHintCtx) EndDocument() error { return nil }
+func (c *anchorHintCtx) EndDocument() error {
+	if c.prior == nil {
+		c.prior = map[string]*yaml.Node{}
+	}
+	for name, n := range c.cur {
+		c.prior[name] = n
+	}
+	return nil
+}
 
 func (c *anchorHintCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 	if n, ok := c.cur[name]; ok {
 		return n, true, nil
+	}
+	if n, ok := c.prior[name]; ok {
+		return nil, false, earlierDocumentAnchorError(name, c.file, n)
 	}
 	if c.h == nil {
 		return nil, false, nil
@@ -108,6 +119,20 @@ func (c *anchorHintCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 		return nil, false, fmt.Errorf("unknown anchor %q in %s: it is defined in %s; %s", name, c.file, file, c.h.suggestion(name, c.file))
 	}
 	return nil, false, nil
+}
+
+// earlierDocumentAnchorError reports an alias whose anchor is in a previous
+// document of the same file. Folder scope shares those documents only in an @ file.
+func earlierDocumentAnchorError(name, file string, n *yaml.Node) error {
+	suggestion := "use --anchors global"
+	if isAtFile(file) {
+		suggestion = "use --anchors folder or --anchors global"
+	}
+	line, col := 0, 0
+	if n != nil {
+		line, col = n.Line, n.Column
+	}
+	return fmt.Errorf("unknown anchor %q in %s: it is defined in an earlier document of the same file (%s:%d:%d); %s", name, file, file, line, col, suggestion)
 }
 
 // permissiveAnchors never fails: unknown aliases become null. It is used only

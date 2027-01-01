@@ -1,11 +1,19 @@
 package filetree
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v4"
 )
+
+type warnLog struct{ msgs []string }
+
+func (w *warnLog) Debugf(string, ...interface{}) {}
+func (w *warnLog) Warnf(format string, args ...interface{}) {
+	w.msgs = append(w.msgs, fmt.Sprintf(format, args...))
+}
 
 func folderOpts(dir string) *Options {
 	return &Options{Anchors: anchorsFolder, PackDir: dir, Chroot: dir, Mode: ModeCanonical, EnableIncludes: true}
@@ -50,10 +58,34 @@ func TestFolderScope_RegularFileStaysDocumentLocal(t *testing.T) {
 		"defs.yml": "defaults: &defaults\n  owner: a\n",
 		"svc.yml":  "svc: *defaults\n",
 	}, nil)
-	_, err := packMap(t, dir, folderOpts(dir))
-	if err == nil || !strings.Contains(err.Error(), "unknown anchor") {
-		t.Fatalf("error = %v", err)
+	log := &warnLog{}
+	opts := folderOpts(dir)
+	opts.Logger = log
+	_, err := packMap(t, dir, opts)
+	assertErrorContains(t, err, `unknown anchor "defaults" in svc.yml:1:6: it is defined in defs.yml, which is not an @ file, so it is not shared in folder mode; move it to an @ file or use --anchors global`)
+	if strings.Contains(err.Error(), "YAML/JSON syntax error") {
+		t.Fatalf("folder scope kept the syntax prefix: %v", err)
 	}
+	for _, msg := range log.msgs {
+		if strings.Contains(msg, "Failed to collect anchors") {
+			t.Fatalf("folder scope warned about valid YAML: %v", log.msgs)
+		}
+	}
+}
+
+func TestFolderScope_EarlierDocumentAndHiddenAtFile(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"svc.yml": "a: &x 1\n---\nb: *x\n",
+	}, nil)
+	_, err := packMap(t, dir, folderOpts(dir))
+	assertErrorContains(t, err, `unknown anchor "x" in svc.yml:3:4: it is defined in an earlier document of the same file (svc.yml:1:4); use --anchors global`)
+
+	hidden := createTestDir(t, map[string]string{
+		"teamA/@defs.yml": "defaults: &defaults\n  owner: a\n",
+		"teamB/svc.yml":   "svc: *defaults\n",
+	}, nil)
+	_, err = packMap(t, hidden, folderOpts(hidden))
+	assertErrorContains(t, err, `unknown anchor "defaults" in teamB/svc.yml:1:6: it is defined in teamA/@defs.yml; use --anchors global`)
 }
 
 func TestFolderScope_IncludeSiteAnchor(t *testing.T) {
@@ -167,6 +199,16 @@ func TestFyamlAnchors_FolderSharePrior(t *testing.T) {
 	nilCtx := &fyamlAnchorCtx{p: nilPlugin}
 	if nilCtx.sharePrior() {
 		t.Fatal("nil plugin should not share prior documents")
+	}
+	if err := nilCtx.unresolvedAnchor("d"); err != nil {
+		t.Fatalf("nil plugin unresolved = %v", err)
+	}
+	same := &fyamlAnchorCtx{
+		p:    newFyamlAnchors(&anchorRegistry{scope: anchorsFolder, defs: []anchorDef{{name: "d", file: "svc.yml"}}}, anchorsFolder),
+		file: "svc.yml",
+	}
+	if err := same.unresolvedAnchor("d"); err != nil {
+		t.Fatalf("same-file definition should stay unresolved: %v", err)
 	}
 	opts := &Options{Anchors: anchorsFolder}
 	if anchorPluginForFile(opts, nil) == nil {

@@ -2,6 +2,7 @@
 package filetree
 
 import (
+	"fmt"
 	"sort"
 	"sync"
 
@@ -107,7 +108,44 @@ func (c *fyamlAnchorCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 			return def.node, true, nil
 		}
 	}
+	if err := c.unresolvedAnchor(name); err != nil {
+		return nil, false, err
+	}
 	return nil, false, nil
+}
+
+// unresolvedAnchor explains an alias that the current scope cannot see.
+// Folder mode names a regular-file definition, or an @ definition outside
+// this folder. A definition in an earlier document of this file uses the
+// same message as document scope.
+func (c *fyamlAnchorCtx) unresolvedAnchor(name string) error {
+	if n, ok := c.prior[name]; ok && !c.sharePrior() {
+		return earlierDocumentAnchorError(name, c.file, n)
+	}
+	if c.p == nil || c.p.scope != anchorsFolder || c.p.registry == nil {
+		return nil
+	}
+	var regular, hidden *anchorDef
+	for i := range c.p.registry.defs {
+		def := c.p.registry.defs[i]
+		if def.name != name || def.file == c.file {
+			continue
+		}
+		if !def.atFile {
+			copied := def
+			regular = &copied
+			continue
+		}
+		copied := def
+		hidden = &copied
+	}
+	if regular != nil {
+		return fmt.Errorf("unknown anchor %q in %s: it is defined in %s, which is not an @ file, so it is not shared in folder mode; move it to an @ file or use --anchors global", name, c.file, regular.file)
+	}
+	if hidden != nil {
+		return fmt.Errorf("unknown anchor %q in %s: it is defined in %s; use --anchors global", name, c.file, hidden.file)
+	}
+	return nil
 }
 
 // scopedAnchorFile is a per-file plugin so folder lookup knows which file

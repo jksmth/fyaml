@@ -243,6 +243,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	}
 
 	successfullyParsed := make(map[string]bool)
+	collectErr := make(map[string]error)
 
 	for {
 		progressMade := false
@@ -257,6 +258,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 				if errors.As(err, new(*ReservedTagError)) {
 					return nil, err
 				}
+				collectErr[fileNode.FullPath] = err
 				continue
 			}
 
@@ -266,6 +268,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 					if errors.As(err, new(*ReservedTagError)) {
 						return nil, err
 					}
+					collectErr[fileNode.FullPath] = err
 					continue
 				}
 			}
@@ -293,9 +296,15 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 	}
 
 	for _, fileNode := range allYamlFiles {
-		if !successfullyParsed[fileNode.FullPath] {
-			opts.log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)
+		if successfullyParsed[fileNode.FullPath] {
+			continue
 		}
+		// An unknown alias is reported later as a located anchor error.
+		// Do not warn that the YAML may be invalid when the only problem is scope.
+		if isUnknownAnchorError(collectErr[fileNode.FullPath]) {
+			continue
+		}
+		opts.log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)
 	}
 
 	return registry, nil

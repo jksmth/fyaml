@@ -39,6 +39,9 @@ func TestPack_Anchors_Issue124(t *testing.T) {
 		if !strings.Contains(err.Error(), `unknown anchor "defaults"`) {
 			t.Fatalf("error = %v", err)
 		}
+		if strings.Contains(err.Error(), "YAML/JSON syntax error") {
+			t.Fatalf("document scope kept the syntax prefix: %v", err)
+		}
 	})
 
 	t.Run("folder", func(t *testing.T) {
@@ -119,8 +122,12 @@ func TestPack_Anchors_FolderRegularFileStaysDocumentLocal(t *testing.T) {
 	if err == nil {
 		t.Fatal("a regular file's anchor should stay document-local in folder mode")
 	}
-	if !strings.Contains(err.Error(), "unknown anchor") {
-		t.Fatalf("error = %v", err)
+	want := `unknown anchor "defaults" in svc.yml:1:6: it is defined in defs.yml, which is not an @ file, so it is not shared in folder mode; move it to an @ file or use --anchors global`
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %v, want %s", err, want)
+	}
+	if strings.Contains(err.Error(), "YAML/JSON syntax error") || strings.Contains(err.Error(), "Failed to collect anchors") {
+		t.Fatalf("folder scope kept the old unknown-anchor path: %v", err)
 	}
 }
 
@@ -129,8 +136,9 @@ func TestPack_Anchors_MultiDocument(t *testing.T) {
 		"f.yml": "a: &x 1\n---\nb: *x\n",
 	})
 	_, err := packScope(t, dir, AnchorsDocument, ModeCanonical, FormatYAML)
-	if err == nil || !strings.Contains(err.Error(), "unknown anchor") {
-		t.Fatalf("document scope error = %v", err)
+	want := `unknown anchor "x" in f.yml:3:4: it is defined in an earlier document of the same file (f.yml:1:4); use --anchors global`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("document scope error = %v, want %s", err, want)
 	}
 	got, err := packScope(t, dir, AnchorsGlobal, ModeCanonical, FormatYAML)
 	if err != nil {
@@ -160,7 +168,7 @@ func TestPack_Anchors_Issue209(t *testing.T) {
 	}
 
 	_, err := packScope(t, dir, AnchorsDocument, ModeCanonical, FormatYAML)
-	if err == nil || !strings.Contains(err.Error(), `unknown anchor "lint" in b.yml: it is defined in a.yml; use --anchors global`) {
+	if err == nil || !strings.Contains(err.Error(), `unknown anchor "lint" in b.yml:2:5: it is defined in a.yml; use --anchors global`) {
 		t.Fatalf("document scope error = %v", err)
 	}
 

@@ -119,7 +119,7 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 		}
 	})
 	if err != nil {
-		return nil, formatYAMLError(err, n.FullPath)
+		return nil, formatYAMLError(err, n.FullPath, n.packRelPath(opts))
 	}
 	for _, doc := range documents {
 		if err := recordTags(doc, n.packRelPath(opts), opts); err != nil {
@@ -227,7 +227,7 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 		if canonical {
 			resolved, err := resolveNode(doc, opts.origins())
 			if err != nil {
-				return nil, formatYAMLError(err, n.FullPath)
+				return nil, formatYAMLError(err, n.FullPath, n.packRelPath(opts))
 			}
 			doc = resolved
 			if i == 0 {
@@ -254,7 +254,9 @@ func yaml11Bool(s string) (value, ok bool) {
 }
 
 // formatYAMLError formats a yaml error with position information if available.
-func formatYAMLError(err error, filePath string) error {
+// Unknown-anchor errors are not syntax errors: they keep a located
+// `unknown anchor "name"` message and drop the YAML/JSON syntax prefix.
+func formatYAMLError(err error, filePath, anchorPath string) error {
 	if err == nil {
 		return nil
 	}
@@ -279,10 +281,76 @@ func formatYAMLError(err error, filePath string) error {
 	// LoadError: single syntax/construct error with position
 	var loadErr *yaml.LoadError
 	if errors.As(err, &loadErr) {
+		loc := anchorPath
+		if loc == "" {
+			loc = filePath
+		}
+		if msg, ok := formatUnknownAnchor(loadErr.Message, loc, loadErr.Mark.Line, loadErr.Mark.Column); ok {
+			return errors.New(msg)
+		}
 		return fmt.Errorf("YAML/JSON syntax error in %s:%d:%d: %s",
 			filePath, loadErr.Mark.Line, loadErr.Mark.Column, loadErr.Message)
 	}
 
 	// Fallback to generic error with file path
 	return fmt.Errorf("failed to parse YAML/JSON in %s: %w", filePath, err)
+}
+
+// formatUnknownAnchor rewrites an unknown-anchor message to double quotes and
+// a file:line:col location. ok is false when msg is not an unknown-anchor error.
+func formatUnknownAnchor(msg, file string, line, col int) (string, bool) {
+	name, tail, ok := splitUnknownAnchor(msg)
+	if !ok {
+		return "", false
+	}
+	if strings.HasPrefix(tail, " in ") {
+		body := strings.TrimPrefix(tail, " in ")
+		named, reason, found := strings.Cut(body, ": ")
+		if !found {
+			named, reason = body, ""
+		}
+		return unknownAnchorText(name, named, line, col, reason), true
+	}
+	return unknownAnchorText(name, file, line, col, strings.TrimSpace(tail)), true
+}
+
+func splitUnknownAnchor(msg string) (name, tail string, ok bool) {
+	const prefix = "unknown anchor "
+	if !strings.HasPrefix(msg, prefix) {
+		return "", "", false
+	}
+	rest := msg[len(prefix):]
+	if len(rest) < 2 {
+		return "", "", false
+	}
+	quote := rest[0]
+	if quote != '\'' && quote != '"' {
+		return "", "", false
+	}
+	end := strings.IndexByte(rest[1:], quote)
+	if end < 0 {
+		return "", "", false
+	}
+	return rest[1 : 1+end], rest[2+end:], true
+}
+
+func unknownAnchorText(name, file string, line, col int, reason string) string {
+	loc := file
+	if file != "" && line > 0 {
+		loc = fmt.Sprintf("%s:%d:%d", file, line, col)
+	}
+	if loc == "" {
+		if reason == "" {
+			return fmt.Sprintf("unknown anchor %q", name)
+		}
+		return fmt.Sprintf("unknown anchor %q: %s", name, reason)
+	}
+	if reason == "" {
+		return fmt.Sprintf("unknown anchor %q in %s", name, loc)
+	}
+	return fmt.Sprintf("unknown anchor %q in %s: %s", name, loc, reason)
+}
+
+func isUnknownAnchorError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "unknown anchor ")
 }

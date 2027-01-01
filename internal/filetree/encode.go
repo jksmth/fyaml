@@ -3,6 +3,7 @@ package filetree
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -29,6 +30,12 @@ func CheckPackedYAML(data []byte) error {
 		if err := loader.Load(&doc); err != nil {
 			if err == io.EOF {
 				break
+			}
+			var loadErr *yaml.LoadError
+			if errors.As(err, &loadErr) {
+				if msg, ok := formatUnknownAnchor(loadErr.Message, "", loadErr.Mark.Line, loadErr.Mark.Column); ok {
+					return errors.New(msg)
+				}
 			}
 			return err
 		}

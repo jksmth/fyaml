@@ -23,7 +23,7 @@ fyaml --anchors global
 
 ## Scopes
 
-- **`document` (default)** — An anchor is visible only in the document that defines it. Nothing is shared across documents or files. A later document in the same file cannot alias an earlier document's anchor.
+- **`document` (default)** — An anchor is visible only in the document that defines it. Nothing is shared across documents or files. A later document in the same file cannot alias an earlier document's anchor. That alias fails with a located `unknown anchor` error that names the earlier definition.
 - **`folder`** — An anchor defined in an `@` file is visible in that folder and every folder below it. Anchors in root `@` files are visible everywhere. Unrelated folders can reuse a name. When two definitions are both in scope, the nearer one (the deepest folder) wins. Defining the same name twice in the same folder is an error that names both locations. A regular file's anchors stay visible only inside their own document, as in `document` mode.
 - **`global`** — Every anchor is visible across the whole tree. Defining the same anchor name twice anywhere in the tree is an error that names both locations (`file:line:col`). Trees without clashes pack as they did with the old global table.
 
@@ -183,7 +183,7 @@ When using `--mode preserve` with `--anchors folder` or `--anchors global` and `
 
 ```bash
 $ fyaml config/ --mode preserve --anchors global
-Error: output YAML is invalid: yaml: unknown anchor 'common_defaults' referenced
+Error: output YAML is invalid: unknown anchor "common_defaults": referenced
 Enable --verbose flag to see the invalid YAML content
 In preserve mode with --anchors folder or --anchors global, anchor definitions must appear before their aliases.
 Consider reorganizing files or using --mode canonical

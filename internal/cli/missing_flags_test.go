@@ -263,7 +263,7 @@ func TestMissingEnableAnchors_Repro(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected a non-zero exit")
 			}
-			const want = `unknown anchor "d" in entities/item1.yml: it is defined in @anchors.yml; use --anchors folder or --anchors global`
+			const want = `unknown anchor "d" in entities/item1.yml:2:8: it is defined in @anchors.yml; use --anchors folder or --anchors global`
 			if !strings.Contains(err.Error(), want) {
 				t.Fatalf("error = %v, want it to contain %s", err, want)
 			}
