@@ -1111,11 +1111,13 @@
 <li>A YAML 1.1 boolean that fyaml read as a boolean is written as <code>true</code> or <code>false</code>, because the packed file has no <code>%YAML</code> header. See <a href="../output-format/#yaml-version">YAML version</a></li>
 <li>Compact block sequences and the <code>--quote</code> style for quotes fyaml adds, unless <code>--indent-lists</code> or <code>--quote</code> is set. <code>--indent</code> also applies, as it does in canonical mode</li>
 <li>Keys fyaml creates from file or directory names are quoted when a plain scalar would be read as something other than a string, the same way canonical mode quotes them. Authored keys inside files stay as written</li>
+<li>When several files contribute <code>&lt;&lt;</code> to the same map, one <code>&lt;&lt;</code> list is written with the later file first, keeping each value as written</li>
 </ul>
 <p><strong>What Preserve Mode Does NOT Guarantee:</strong></p>
 <ul>
 <li>Exact byte-for-byte preservation of YAML syntax</li>
 <li>Some YAML syntax may be normalized (e.g., merge keys <code>&lt;&lt;:</code> are printed without the explicit <code>!!merge</code> tag, even if present in source)</li>
+<li>If a later file would change an earlier explicit key only through <code>&lt;&lt;</code>, preserve mode fails and asks for canonical mode, because YAML lets the explicit key win</li>
 </ul>
 <p>This mode is ideal for:</p>
 <ul>
