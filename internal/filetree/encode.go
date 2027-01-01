@@ -44,6 +44,15 @@ func (e *JSONValueError) Error() string {
 	return fmt.Sprintf("%s at %s cannot be written as JSON (JSON has no infinity or NaN)", e.value, e.at)
 }
 
+// JSONKeyError reports two mapping keys that would write the same JSON string.
+// Canonical YAML can emit that pair as a duplicate, or as two keys that JSON
+// cannot tell apart. JSON fails instead of dropping one of the values.
+type JSONKeyError struct{ key, at, otherAt string }
+
+func (e *JSONKeyError) Error() string {
+	return fmt.Sprintf("JSON key %q at %s is already written for the key at %s", e.key, e.at, e.otherAt)
+}
+
 // EncodeJSON writes the tree returned by Marshal as JSON. Tags are dropped,
 // with a warning for each custom tag. Only the indent is taken from opts.
 func EncodeJSON(node *yaml.Node, opts *Options) ([]byte, error) {
@@ -148,15 +157,16 @@ func writeJSON(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 	}
 }
 
-// writeJSONObject writes a mapping with its keys sorted by the same resolved-value
-// string JSON used before: fmt.Sprint of the key's resolved value. Sorting by the
-// written spelling would change that order. JSON keys are strings, so keys whose
-// resolved values Sprint to the same text (1 and "1", or 1 and 1.0) become one
-// key; the later value wins, and the written key is the spelling of that later key.
+// writeJSONObject writes a mapping with the same keys and order as canonical YAML.
+// Keys keep canonical identity, so 1 and 1.0 stay apart, and they sort with lessKey.
+// If two keys would write the same JSON string, the object is rejected.
 func writeJSONObject(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
-	values := make(map[string]*yaml.Node, len(n.Content)/2)
-	texts := make(map[string]string, len(n.Content)/2)
-	keys := make([]string, 0, len(n.Content)/2)
+	type entry struct {
+		id         any
+		key, value *yaml.Node
+		text       string
+	}
+	entries := make([]entry, 0, len(n.Content)/2)
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		keyNode := n.Content[i]
 		id, err := scalarValue(keyNode)
@@ -167,25 +177,25 @@ func writeJSONObject(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 		if err != nil {
 			return err
 		}
-		key := fmt.Sprint(id)
-		if _, ok := values[key]; !ok {
-			keys = append(keys, key)
-		}
-		values[key] = n.Content[i+1]
-		texts[key] = text
+		entries = append(entries, entry{id, keyNode, n.Content[i+1], text})
 	}
-	sort.Strings(keys)
+	sort.SliceStable(entries, func(i, j int) bool { return lessKey(entries[i].id, entries[j].id) })
 
+	seen := make(map[string]*yaml.Node, len(entries))
 	buf.WriteByte('{')
-	for i, key := range keys {
+	for i, e := range entries {
+		if prev, ok := seen[e.text]; ok {
+			return &JSONKeyError{key: e.text, at: jsonNodeAt(opts, e.key), otherAt: jsonNodeAt(opts, prev)}
+		}
+		seen[e.text] = e.key
 		if i > 0 {
 			buf.WriteByte(',')
 		}
-		if err := writeJSONValue(buf, texts[key]); err != nil {
+		if err := writeJSONValue(buf, e.text); err != nil {
 			return err
 		}
 		buf.WriteByte(':')
-		if err := writeJSON(buf, values[key], opts); err != nil {
+		if err := writeJSON(buf, e.value, opts); err != nil {
 			return err
 		}
 	}
@@ -194,17 +204,37 @@ func writeJSONObject(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 }
 
 // jsonKeySpelling returns the JSON string for a mapping key. The default is the
-// source text without YAML quotes. NormalizeValues uses the spelling canonical
-// YAML writes for that key.
+// spelling canonical YAML writes: source text, or null for an empty null key.
+// NormalizeValues uses the normalized canonical spelling.
 func jsonKeySpelling(n *yaml.Node, opts *Options) (string, error) {
-	if !opts.normalizeValues() {
-		return n.Value, nil
-	}
 	key := *n
+	if !opts.normalizeValues() {
+		if key.Value == "" && key.Style == 0 {
+			id, err := scalarValue(&key)
+			if err != nil {
+				return "", err
+			}
+			if id == nil {
+				return "null", nil
+			}
+		}
+		return key.Value, nil
+	}
 	if err := canonicalizeScalar(&key, opts); err != nil {
 		return "", err
 	}
 	return key.Value, nil
+}
+
+func jsonNodeAt(opts *Options, n *yaml.Node) string {
+	file := ""
+	if origins := opts.origins(); origins != nil {
+		file = origins.files[n]
+	}
+	if at := nodeAt(file, n); at != "" {
+		return at
+	}
+	return "an unknown location"
 }
 
 func writeJSONValue(buf *bytes.Buffer, value any) error {

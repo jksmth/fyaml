@@ -163,14 +163,14 @@ true: boolean key
 
 ```json
 {
-  "123": "numeric key",
-  "true": "boolean key"
+  "true": "boolean key",
+  "123": "numeric key"
 }
 ```
 
-**Sort order:** Canonical mode sorts booleans and numbers first by value (`false` counts as 0 and `true` as 1), then null, then strings, then dates, then `!!binary` keys. In strings, digits sort by number, so `item2` comes before `item10`. JSON keys keep the previous order: they sort by the string form of the resolved value, so changing the written spelling does not move a key.
+**Sort order:** Canonical YAML and JSON sort booleans and numbers first by value (`false` counts as 0 and `true` as 1), then null, then strings, then dates, then `!!binary` keys. In strings, digits sort by number, so `item2` comes before `item10`. A JSON pack lists keys in the same order as the canonical YAML pack of the same input.
 
-**Keys that become the same JSON string:** `1` and `"1"` are different keys in YAML but the same key in JSON. When a map has both, JSON output keeps the value of the one that comes last in the merged map, before sorting.
+**Keys that become the same JSON string:** Canonical YAML keeps `1` and `1.0` as two keys. JSON does the same, writing `"1"` and `"1.0"`. If two keys would write the same JSON string, fyaml fails instead of dropping a value. That happens for `1` and `"1"` merged across files, and for `1` and `1.0` under `--normalize-values`, where canonical YAML writes both keys as `1`.
 
 **Merged keys:** In canonical YAML and in JSON, keys that arrive through a merge (`<<: *base`) keep their type, just like keys written in the map itself. `0x10: a` merged into another map is the number `16` there too, not the string `"0x10"`. Canonical YAML and default JSON still write the key as `0x10` unless `--normalize-values` is set.
 

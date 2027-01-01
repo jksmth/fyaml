@@ -527,9 +527,11 @@ func marshalCanonical(t *testing.T, files map[string]string, strategy MergeStrat
 	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
 	j, err := EncodeJSON(node, opts)
-	assertNoError(t, err)
-	y, err := EncodeYAML(node, opts)
-	assertNoError(t, err)
+	y, yamlErr := EncodeYAML(node, opts)
+	assertNoError(t, yamlErr)
+	if err != nil {
+		return string(y), err.Error()
+	}
 	return string(y), string(j)
 }
 
@@ -542,13 +544,13 @@ func TestMarshalCanonical_KeyIdentityAcrossFiles(t *testing.T) {
 	}{
 		{"number and string keys stay apart",
 			map[string]string{"@a.yml": "1: int\n", "@b.yml": "\"1\": string\n"},
-			"1: int\n\"1\": string\n", `"1": "string"`},
+			"1: int\n\"1\": string\n", `JSON key "1"`},
 		{"two spellings of a number are one key",
 			map[string]string{"@a.yml": "16: {a: 1}\n", "@b.yml": "0x10: {b: 2}\n"},
 			"16:\n  a: 1\n  b: 2\n", `"16": {`},
 		{"a file name is a string key",
 			map[string]string{"dir/@a.yml": "1: {a: int}\n", "dir/1.yml": "b: file\n"},
-			"dir:\n  1:\n    a: int\n  '1':\n    b: file\n", `"a": "int"`},
+			"dir:\n  1:\n    a: int\n  '1':\n    b: file\n", `JSON key "1"`},
 		{"quoting does not make another binary key",
 			map[string]string{"@a.yml": "!!binary aGk=: 1\n", "@b.yml": "!!binary \"aGk=\": 2\n"},
 			"!!binary aGk=: 2\n", `"aGk=": 2`},

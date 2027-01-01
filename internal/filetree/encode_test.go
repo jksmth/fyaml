@@ -60,8 +60,11 @@ func TestEncodeYAML_KeyOrderMatchesGoYAML(t *testing.T) {
 		assertNoError(t, yaml.Load([]byte(src), &value))
 		want, err := yaml.Dump(value, (*Options)(nil).DumperOptions()...)
 		assertNoError(t, err)
-		got, _ := canonicalOf(t, src, &Options{NormalizeValues: true})
-		if got != string(want) {
+		resolved, err := resolveNode(parseContent(t, src), nil)
+		assertNoError(t, err)
+		got, err := EncodeYAML(resolved, &Options{NormalizeValues: true})
+		assertNoError(t, err)
+		if string(got) != string(want) {
 			t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 		}
 	}
@@ -170,9 +173,9 @@ func TestEncodeJSON(t *testing.T) {
 	}{
 		{"scalars", "[1, 0x10, 1.50, true, null, text, 2020-01-02, \"a<b\"]", `[1,16,1.5,true,null,"text","2020-01-02T00:00:00Z","a\u003cb"]`},
 		{"empty", "a: {}\nb: []\n", `{"a":{},"b":[]}`},
-		{"keys become strings and sort as text", "10: a\n9: b\ntrue: c\n3.14: d\nnull: e\n", `{"10":"a","3.14":"d","9":"b","null":"e","true":"c"}`},
+		{"keys become strings and sort like canonical YAML", "10: a\n9: b\ntrue: c\n3.14: d\nnull: e\n", `{"true":"c","3.14":"d","9":"b","10":"a","null":"e"}`},
 		{"nested", "a:\n  1: [{2: x}]\n", `{"a":{"1":[{"2":"x"}]}}`},
-		{"keys that collide as text keep the last value", "1: a\n\"0x1\": b\n0b1: c\n1.0: d\n", `{"0x1":"b","1.0":"d"}`},
+		{"int and float keys stay apart", "1: a\n\"0x1\": b\n0b1: c\n1.0: d\n", `{"0b1":"c","1.0":"d","0x1":"b"}`},
 	}
 	for _, tt := range tests {
 		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
@@ -243,8 +246,8 @@ func TestEncodeJSON_NonFiniteValues(t *testing.T) {
 
 func TestEncodeJSON_KeysAsWritten(t *testing.T) {
 	src := "~: a\n0x10: b\n1e3: c\n.inf: d\n1.0: e\n"
-	wantDefault := `{".inf":"d","1.0":"e","1e3":"c","0x10":"b","~":"a"}`
-	wantNorm := `{".inf":"d","1":"e","1000":"c","16":"b","null":"a"}`
+	wantDefault := `{"1.0":"e","0x10":"b","1e3":"c",".inf":"d","~":"a"}`
+	wantNorm := `{"1":"e","16":"b","1000":"c",".inf":"d","null":"a"}`
 	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
 		t.Run(string(mode), func(t *testing.T) {
 			node := parseContent(t, src)
@@ -272,7 +275,9 @@ func TestEncodeJSON_KeysAsWritten(t *testing.T) {
 		t.Errorf("string keys got %s", compact)
 	}
 
-	got, err = EncodeJSON(parseContent(t, "true: t\nfalse: f\nTrue: u\n"), nil)
+	resolvedBool, err := resolveNode(parseContent(t, "true: t\nfalse: f\nTrue: u\n"), nil)
+	assertNoError(t, err)
+	got, err = EncodeJSON(resolvedBool, nil)
 	assertNoError(t, err)
 	if compact := compactJSON(got); compact != `{"false":"f","True":"u"}` {
 		t.Errorf("boolean keys got %s", compact)
@@ -280,18 +285,28 @@ func TestEncodeJSON_KeysAsWritten(t *testing.T) {
 
 	got, err = EncodeJSON(parseContent(t, "1: a\n1.0: b\n"), nil)
 	assertNoError(t, err)
-	if compact := compactJSON(got); compact != `{"1.0":"b"}` {
+	if compact := compactJSON(got); compact != `{"1":"a","1.0":"b"}` {
 		t.Errorf("1 then 1.0 got %s", compact)
 	}
 	got, err = EncodeJSON(parseContent(t, "1.0: a\n1: b\n"), nil)
 	assertNoError(t, err)
-	if compact := compactJSON(got); compact != `{"1":"b"}` {
+	if compact := compactJSON(got); compact != `{"1":"b","1.0":"a"}` {
 		t.Errorf("1.0 then 1 got %s", compact)
 	}
-	got, err = EncodeJSON(parseContent(t, "0x10: a\n16: b\n"), &Options{NormalizeValues: true})
+	_, err = EncodeJSON(parseContent(t, "1: a\n1.0: b\n"), &Options{NormalizeValues: true})
+	assertErrorContains(t, err, `JSON key "1"`)
+	resolvedHex, err := resolveNode(parseContent(t, "0x10: a\n16: b\n"), nil)
+	assertNoError(t, err)
+	got, err = EncodeJSON(resolvedHex, &Options{NormalizeValues: true})
 	assertNoError(t, err)
 	if compact := compactJSON(got); compact != `{"16":"b"}` {
-		t.Errorf("normalized duplicate got %s", compact)
+		t.Errorf("normalized same int key got %s", compact)
+	}
+
+	got, err = EncodeJSON(parseContent(t, ": empty\n"), nil)
+	assertNoError(t, err)
+	if compact := compactJSON(got); compact != `{"null":"empty"}` {
+		t.Errorf("empty key got %s", compact)
 	}
 
 	if _, err := jsonKeySpelling(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "nope"}, &Options{NormalizeValues: true}); err == nil {

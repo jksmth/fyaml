@@ -904,7 +904,7 @@ fyaml -m preserve         # Preserve order and comments
 
 **Interaction with JSON Output:**
 
-- **Key order**: JSON output always sorts keys alphabetically regardless of mode (Go's JSON encoder behavior)
+- **Key order**: JSON output sorts keys the same way canonical YAML does, regardless of mode
 - **Comments**: JSON doesn't support comments, so comments are lost regardless of mode
 - **Custom tags**: JSON doesn't support tags, so they are dropped regardless of mode, with a warning for each
 - Both modes produce deterministic JSON output
