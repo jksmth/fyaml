@@ -5,7 +5,7 @@ Resources:
       Policy: !Sub '${Prefix}-policy'
       QuotedCount: !Ref "12"
       Role: !<tag:example.com,2026:lookup>
-        id: "7"
+        id: !!str 7
         name: role
       Tags: !If
         - HasTags
@@ -15,21 +15,21 @@ Resources:
     Type: AWS::S3::Bucket
   Queue:
     DeadLetter: !Sub
-      Count: 3
+      Count: !!int "3"
       QueueName: !GetAtt Other.Name
     Extra:
       Count: 4
       QueueName: !GetAtt Other.Name
     Properties: !Sub
-      Count: 3
+      Count: !!int "3"
       QueueName: !GetAtt Other.Name
     Type: AWS::SQS::Queue
 db: !vault |
   $ANSIBLE_VAULT;1.1;AES256
   3635
 features: !!set
-  alerts: null
-  tracing: null
+  alerts:
+  tracing:
 settings: !defaults
   timeout: 30
 steps: !!omap

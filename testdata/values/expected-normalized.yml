@@ -1,0 +1,26 @@
+9: nine
+16:
+  from: second
+block: |
+  line1
+  line2
+core: "7"
+count: 3
+dir:
+  "no":
+    flag: "no"
+  "yes":
+    flag: "yes"
+empty: null
+folded: |
+  one two
+legacy: "yes"
+mask: 16
+permissions: 493
+quoted: "yes"
+ratio: 1.1
+released: 2026-12-31T00:00:00Z
+services:
+  api:
+    name: api
+    port: 5432

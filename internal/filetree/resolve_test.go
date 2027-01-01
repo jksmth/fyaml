@@ -58,7 +58,7 @@ func TestResolveNode_MergeKeys(t *testing.T) {
 func TestResolveNode_MergedKeysKeepType(t *testing.T) {
 	src := "x: &x\n  0x10: hex\n  true: bool\n  null: none\nxx:\n  <<: *x\n  name: a\n"
 	got, gotJSON := canonicalOf(t, src, nil)
-	wantMap := "  true: bool\n  16: hex\n  null: none\n"
+	wantMap := "  true: bool\n  0x10: hex\n  null: none\n"
 	if want := "x:\n" + wantMap + "xx:\n" + wantMap + "  name: a\n"; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -70,14 +70,14 @@ func TestResolveNode_MergedKeysKeepType(t *testing.T) {
 
 	// The merged key 0x1 is the same key as the map's own 1, so the own value wins.
 	got, _ = canonicalOf(t, "x: &x {0x1: merged}\nxx:\n  <<: *x\n  1: own\n", nil)
-	if want := "x:\n  1: merged\nxx:\n  1: own\n"; got != want {
+	if want := "x:\n  0x1: merged\nxx:\n  1: own\n"; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
 
 func TestResolveNode_SameKeyTwoSpellings(t *testing.T) {
 	got, gotJSON := canonicalOf(t, "1: first\na: 0\n0x1: last\n", nil)
-	if want := "1: last\na: 0\n"; got != want {
+	if want := "0x1: last\na: 0\n"; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 	if want := "{\n  \"1\": \"last\",\n  \"a\": 0\n}"; gotJSON != want {

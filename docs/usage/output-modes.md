@@ -8,6 +8,7 @@ Canonical mode is the default and provides:
 
 - **Sorted keys**: All map keys are sorted alphabetically
 - **No comments**: Comments are removed from the output
+- **Values as written**: Scalars keep the text and quotes they were written with, such as `0755`, `1.10` and `yes`. See [Values as written](output-format.md#values-as-written)
 - **Custom tags kept**: Tags such as `!Ref` and `!!set` stay in the output. See [Custom Tags](output-format.md#custom-tags)
 - **Deterministic output**
 

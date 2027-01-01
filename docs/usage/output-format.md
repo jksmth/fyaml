@@ -1,5 +1,29 @@
 # Output Format
 
+## Values as written
+
+Canonical YAML keeps each scalar as it was written. `0755`, `1.10`, `2026-12-31`, `0x10`, `~`, `yes` and `.inf` stay in that form, and a quoted string keeps its quotes. Keys are still sorted, files are still merged, and comments are still dropped.
+
+```yaml
+permissions: 0755
+ratio: 1.10
+released: 2026-12-31
+legacy: yes
+quoted: "yes"
+```
+
+`--normalize-values` writes the resolved value instead, which is the spelling earlier versions used: `0755` becomes `493`, `1.10` becomes `1.1`, a date becomes a timestamp, and quotes stay only where the value needs them. `--normalize-values` cannot be used with `--mode preserve`. JSON output always converts scalars to JSON types and ignores the flag.
+
+`--quote` chooses the quotes fyaml adds. By default that is only for keys fyaml creates from file names, such as `no.yml`. With `--normalize-values`, `--quote` also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized.
+
+A file name cannot carry quotes of its own, so canonical mode still quotes a name such as `no` that YAML 1.1 would read as a boolean.
+
+Duplicate and merged keys are still compared by resolved value: `0x10` and `16` are the same key, and `1` and `"1"` are different keys. When equal keys written differently merge across files, the first file's spelling stays and the later value wins. When they appear in one file, the later spelling wins. Canonical mode sorts keys by resolved value, so `0x10` sorts as `16`, while the key text stays as written.
+
+Block and folded scalars keep their style. The parser folds a plain multi-line scalar to one line, and a double-quoted escape such as `"\u00e9"` is stored as the character it names, so those original spellings are not recovered. An empty value stays empty and still means null.
+
+Core tags such as `!!str` and `!!int` stay on the scalar. Collection tags `!!map` and `!!seq`, and the bare `!` on a map or list, are written as ordinary blocks, the same as before.
+
 ## YAML (Default)
 
 Default output is YAML:
@@ -71,7 +95,7 @@ BucketName: !Ref BucketParam
 Policy: !Sub "${Prefix}-policy"
 ```
 
-In canonical mode, the text and quotes of a scalar with a custom tag also stay as written, because only the program that reads the tag knows whether `!Ref 12` and `!Ref "12"` differ. Maps and lists with a custom tag are laid out like any other: map keys are sorted, and list order is kept, so `!!omap` entries stay in order.
+In canonical mode, the text and quotes of every scalar stay as written, including a scalar with a custom tag. Only the program that reads a custom tag knows whether `!Ref 12` and `!Ref "12"` differ. Maps and lists with a custom tag are laid out like any other: map keys are sorted, and list order is kept, so `!!omap` entries stay in order. `--normalize-values` rewrites untagged scalars and core-tagged scalars, and still leaves custom-tagged scalars as written.
 
 Tags starting with `!!` are written in that short form, even if the input has the full `!<tag:yaml.org,2002:set>`.
 
@@ -97,13 +121,13 @@ Preserve mode YAML also keeps custom tags, with two exceptions: it drops a tag o
 
 **Reserved tag:** `!hide` is reserved for a future version of fyaml. Using it anywhere is an error.
 
-**Core tags** are not custom tags. They are `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!timestamp`, `!!binary`, `!!map`, `!!seq` and `!!merge`. In canonical mode and in JSON they are applied to the value and not written, except for `!!binary` in YAML. A core tag on the wrong kind of value, such as `!!str {a: 1}`, is ignored.
+**Core tags** are not custom tags. They are `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!timestamp`, `!!binary`, `!!map`, `!!seq` and `!!merge`. Canonical YAML keeps a core tag on a scalar, as in `!!str 7`. JSON applies the tag and does not write it. `--normalize-values` also applies scalar core tags in YAML and drops them, except for `!!binary`. A core tag on the wrong kind of value, such as `!!str {a: 1}`, is ignored.
 
 ## Non-String Map Keys
 
 YAML allows map keys to be non-string types (numbers, booleans, etc.). **fyaml preserves these key types for YAML output** but normalizes them to strings for JSON output (JSON format requirement).
 
-- **YAML output** (both modes): Non-string keys are preserved. For example, `123: value` stays as `123: value`.
+- **YAML output** (both modes): Non-string keys are preserved. For example, `123: value` stays as `123: value`, and `0x10: value` stays as `0x10: value` unless `--normalize-values` is set.
 - **JSON output** (both modes): Non-string keys are converted to strings. For example, `123: value` becomes `"123": value`.
 
 **Example:**
@@ -134,7 +158,7 @@ true: boolean key
 
 **Keys that become the same JSON string:** `1` and `"1"` are different keys in YAML but the same key in JSON. When a map has both, JSON output keeps the value of the one that comes last in the merged map, before sorting.
 
-**Merged keys:** In canonical YAML and in JSON, keys that arrive through a merge (`<<: *base`) keep their type, just like keys written in the map itself. `0x10: a` merged into another map is the number `16` there too, not the string `"0x10"`.
+**Merged keys:** In canonical YAML and in JSON, keys that arrive through a merge (`<<: *base`) keep their type, just like keys written in the map itself. `0x10: a` merged into another map is the number `16` there too, not the string `"0x10"`. Canonical YAML still writes the key as `0x10` unless `--normalize-values` is set.
 
 A plain `<<` is a merge only as a map key. As a value it is the string `"<<"`.
 
@@ -172,10 +196,12 @@ The output will be:
 ```yaml
 entity:
   attributes:
-    active: "yes" # String, not boolean
-    enabled: "on" # String, not boolean
+    active: yes # String, not boolean
+    enabled: on # String, not boolean
   id: example1
 ```
+
+A YAML 1.1 reader takes unquoted `yes` and `on` as booleans. `--normalize-values` quotes those strings, which is the spelling earlier versions wrote.
 
 This can cause validation errors or unexpected behavior in tools that expect boolean values.
 

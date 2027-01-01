@@ -76,8 +76,9 @@ fyaml [global flags] [DIR] [flags]
 - `--compact-sequences` - Use compact sequence style (`-`) instead of full block (`-`). Default: false (full block, v3 compatible)
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
+- `--normalize-values` - Write canonical YAML values in a standard form (`0755` as `493`, `1.10` as `1.1`) instead of as written (default: false). Cannot be used with `--mode preserve`. JSON output ignores it.
 - `-o, --output string` - Write output to file. `-` writes to stdout, or reads stdin when used with `--check` (default: stdout)
-- `--quote string` - String quoting style: `single`, `double`, or `legacy` (default: `legacy`). An empty value is rejected.
+- `--quote string` - Style of quotes added to strings: `single`, `double`, or `legacy` (default: `legacy`). An empty value is rejected. Quotes already in the input stay as written unless `--normalize-values` is set.
 - `-V, --version` - Print version information and exit
 
 **Examples:**
@@ -881,6 +882,7 @@ fyaml -m preserve         # Preserve order and comments
 - All map keys are sorted alphabetically
 - Comments are removed from output
 - Custom tags such as `!Ref` and `!!set` are kept
+- Scalar values keep the text and quotes they were written with, unless `--normalize-values` is set
 - Deterministic output
 - Ideal for tools that don't care about key ordering or comments, and when sorted keys make diffs more readable
 
@@ -933,6 +935,28 @@ fyaml -m preserve --convert-booleans
 **Note:** Both modes are deterministic and suitable for version control and CI/CD. The difference is in key ordering (sorted vs. authored) and comment preservation.
 
 **See also:** [Usage Guide - Output Modes](usage/output-modes.md) for detailed documentation and examples.
+
+### `--normalize-values`
+
+Rewrite canonical YAML scalars from their resolved value, for example `0755` as `493` and `1.10` as `1.1`. The default keeps values as written.
+
+**Usage:**
+
+```bash
+fyaml --normalize-values
+```
+
+**Default:** `false`
+
+**Behavior:**
+
+- Canonical YAML writes `0755`, `1.10`, dates, `~`, `yes` and quoted strings as they appear in the source
+- `--normalize-values` restores the rewritten spelling used by earlier versions
+- `--normalize-values` with `--mode preserve` is an error
+- JSON output always converts scalars to JSON types and ignores this flag
+- `--quote` styles quotes that fyaml adds. Quotes already in the input stay as written unless `--normalize-values` is set
+
+**See also:** [Usage Guide - Values as written](usage/output-format.md#values-as-written)
 
 ### `-o, --output`
 

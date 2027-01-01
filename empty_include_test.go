@@ -96,10 +96,7 @@ func TestPack_IncludeTextEmptyFile(t *testing.T) {
 				prefix += "/anchors"
 			}
 			t.Run(prefix+"/include-text-yaml", func(t *testing.T) {
-				want := "k: null\n"
-				if mode == ModePreserve {
-					want = "k:\n"
-				}
+				want := "k:\n"
 				assertPack(t, packFiles(t, files, FormatYAML, mode, MergeShallow, true, anchors), want)
 			})
 			t.Run(prefix+"/include-text-json", func(t *testing.T) {

@@ -23,11 +23,13 @@ This treats `on`/`off` and `yes`/`no` as strings:
 ```yaml
 config:
   settings:
-    debug: "off"
-    enabled: "on"
-    feature1: "yes"
-    feature2: "no"
+    debug: off
+    enabled: on
+    feature1: yes
+    feature2: no
 ```
+
+These values stay strings. A YAML 1.1 reader takes the unquoted words as booleans. `--normalize-values` quotes them, which is the spelling earlier versions wrote.
 
 ### With Boolean Conversion
 
@@ -76,7 +78,7 @@ The `--convert-booleans` flag converts the following values:
 
 - **Unquoted values only**: Only unquoted values are converted. Quoted strings remain strings.
 - **Case insensitive**: Conversion is case-insensitive (`on`, `On`, `ON` all convert to `true`)
-- **YAML 1.2 compliance**: fyaml always outputs YAML 1.2 format where only `true` and `false` are booleans
+- **YAML 1.2 values**: Unquoted `on`/`off` and `yes`/`no` stay strings. Canonical YAML writes them as they appear in the source. `--convert-booleans` turns them into `true`/`false`.
 - **Useful for legacy configs**: Helps migrate YAML 1.1 configurations to YAML 1.2
 
 ## Example with Quoted Values

@@ -278,6 +278,7 @@ type PackOptions struct {
     EnableAnchors          bool          // Enable anchor references across files
     FollowExternalSymlinks bool          // Pack file symlinks that resolve outside the pack directory
     ConvertBooleans        bool          // Convert YAML 1.1 booleans
+    NormalizeValues        bool          // Rewrite canonical YAML values from their resolved form
     Chroot                 string        // Security boundary for includes (default: Dir)
     Indent                 int           // Indentation spaces (default: 2)
     CompactSeqIndent       *bool         // Sequence indentation style (default: non-compact/full block)
@@ -297,10 +298,11 @@ type PackOptions struct {
 - **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. When false, an alias whose anchor is defined in another file fails with an error that names that file and `--enable-anchors`. An unknown alias that no other file defines keeps the ordinary unknown-anchor error.
 - **FollowExternalSymlinks** - If true, file symlinks whose targets resolve outside the pack directory are packed. The default (`false`) fails the pack for those links. Directory symlinks are never followed. Dangling file symlinks always fail the pack. This applies to files in the tree only; `!include`, `!include-text`, and `<<include()>>` are unchanged. Matches the `--follow-external-symlinks` CLI flag.
 - **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
+- **NormalizeValues** - If true, canonical YAML rewrites scalars from their resolved value, for example `0755` as `493`. The default (`false`) keeps values as written. JSON output always converts values to JSON types and ignores this field. `NormalizeValues` with `ModePreserve` returns `ErrNormalizeValuesPreserve`. Matches the `--normalize-values` CLI flag.
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.
 - **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, fyaml rejects values outside 2-9 with `ErrInvalidIndent`. For JSON, any value of 1 or more is accepted.
 - **CompactSeqIndent** - Controls sequence indentation in YAML output. `nil` = default v3-compatible full block (`-`). `true` = compact v4 style (`-`). `false` = full block. Only affects YAML output.
-- **Quote** - Controls string quoting in YAML output. Empty means `QuoteLegacy`. `QuoteSingle` prefers single quotes. `QuoteDouble` prefers double quotes. `QuoteLegacy` uses mixed quoting. Unknown values return `ErrInvalidQuote`. Only affects YAML output.
+- **Quote** - Style of the quotes that fyaml adds to strings in YAML output. Empty means `QuoteLegacy`. `QuoteSingle` prefers single quotes. `QuoteDouble` prefers double quotes. `QuoteLegacy` uses mixed quoting. Quotes in the input are kept as written, unless `NormalizeValues` is true. Unknown values return `ErrInvalidQuote`. Only affects YAML output.
 - **LineWidth** - Preferred column width for wrapping long plain scalars in YAML output. `0` (the default) and any negative value disable wrapping. A positive value is passed to go-yaml as `WithLineWidth`. JSON output ignores this field, the same way `Quote` and `CompactSeqIndent` only affect YAML. Matches the `--line-width` CLI flag, which also defaults to `0`.
 - **Logger** - Optional logger for warnings and verbose output. If nil, no logging is performed. fyaml writes nothing to stderr itself, so to collect warnings, pass a `Logger` whose `Warnf` keeps them.
 
@@ -352,7 +354,7 @@ type Mode string
 
 **Constants:**
 
-- `ModeCanonical` - Produces canonical output with sorted keys and no comments (default). Custom tags are kept
+- `ModeCanonical` - Produces canonical output with sorted keys and no comments (default). Values keep the text and quotes they were written with, unless `NormalizeValues` is true. Custom tags are kept
 - `ModePreserve` - Preserves authored key order and comments
 
 **Example:**
@@ -521,6 +523,7 @@ var (
     ErrInvalidMergeStrategy = errors.New("invalid merge strategy")
     ErrInvalidIncludes      = errors.New("invalid includes setting")
     ErrInvalidQuote         = errors.New("invalid quote")
+    ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
     ErrInvalidIndent        = errors.New("invalid indent")
     ErrCheckMismatch        = errors.New("output mismatch")
 )
@@ -566,6 +569,7 @@ if err != nil {
 - **ErrInvalidMergeStrategy** - Returned when `MergeStrategy` is not `MergeShallow` or `MergeDeep`
 - **ErrInvalidIncludes** - Returned when `Includes` is not `IncludesOn` or `IncludesOff`
 - **ErrInvalidQuote** - Returned when `Quote` is not `QuoteSingle`, `QuoteDouble`, or `QuoteLegacy`
+- **ErrNormalizeValuesPreserve** - Returned when `NormalizeValues` is true and `Mode` is `ModePreserve`
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
 
@@ -754,6 +758,7 @@ When options are not specified, `Pack()` applies sensible defaults:
 - **Merge** - `MergeShallow`
 - **Quote** - `QuoteLegacy`
 - **Includes** - `IncludesOn`
+- **NormalizeValues** - `false`
 - **Indent** - `2`
 - **LineWidth** - `0` (no wrapping; a negative value also disables wrapping)
 - **Logger** - No-op logger (no output)

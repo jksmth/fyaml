@@ -170,7 +170,7 @@ services:
 ## Features
 
 - **Directory structure → YAML structure**: Folders become map keys, files become nested keys
-- **Deterministic output**: Two modes — canonical (sorted keys, no comments) or preserve (keep order and comments)
+- **Deterministic output**: Two modes — canonical (sorted keys, values as written, no comments) or preserve (keep order and comments). `--normalize-values` rewrites canonical values (`0755` as `493`)
 - **No logic**: Pure structure compilation. Add templating with external tools if you need it
 - **JSON support**: Read `.json` files, output JSON with `--format json`
 - **Cross-file anchors**: Reference YAML anchors across files with `--enable-anchors`
@@ -239,8 +239,11 @@ fyaml config/ -o output.yml
 # Output as JSON
 fyaml config/ --format json -o output.json
 
-# Preserve authored order and comments (default is canonical: sorted keys, no comments)
+# Preserve authored order and comments (default is canonical: sorted keys, values as written, no comments)
 fyaml config/ --mode preserve -o output.yml
+
+# Rewrite canonical values in a standard form (0755 as 493, 1.10 as 1.1)
+fyaml config/ --normalize-values
 
 # Check if output matches existing file (exits 2 if different)
 fyaml config/ -o output.yml --check
@@ -313,7 +316,7 @@ fyaml implements the [FYAML specification](SPECIFICATION.md) created by CircleCI
 
 This implementation adds optional extensions (JSON support, file includes, cross-file anchors) that enhance functionality while maintaining spec compliance. See [Extensions](#extensions) below.
 
-**Implementation Note:** In canonical mode (default), fyaml sorts all map keys alphabetically to ensure deterministic output. Preserve mode maintains authored key order and comments. Both modes are deterministic. The FYAML specification does not mandate key ordering, so this is an implementation choice for reproducibility.
+**Implementation Note:** In canonical mode (default), fyaml sorts all map keys alphabetically to ensure deterministic output, and keeps scalar values as written. `--normalize-values` rewrites those values from their resolved form. Preserve mode maintains authored key order and comments. Both modes are deterministic. The FYAML specification does not mandate key ordering, so this is an implementation choice for reproducibility.
 
 **Portions of this code are derived from the [CircleCI CLI](https://github.com/CircleCI-Public/circleci-cli), which is also licensed under the MIT License. See [NOTICE](NOTICE) for details.**
 

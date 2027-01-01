@@ -1,0 +1,28 @@
+16:
+  from: first
+9: nine
+0x10:
+  from: second
+permissions: 0755
+ratio: 1.10
+released: 2026-12-31
+mask: 0x10
+empty: ~
+legacy: yes
+quoted: "yes"
+block: |
+  line1
+  line2
+folded: >
+  one two
+core: !!str 7
+count: !!int "3"
+dir:
+  no:
+    flag: no
+  yes:
+    flag: yes
+services:
+  api:
+    "name": "api"
+    "port": 5432

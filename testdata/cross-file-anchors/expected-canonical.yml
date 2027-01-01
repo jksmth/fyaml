@@ -28,13 +28,13 @@ entities:
         description: Template for items
         metadata:
           category: standard
-          version: 1
+          version: 1.0
         name: Item Template
 item_template:
   description: Template for items
   metadata:
     category: standard
-    version: 1
+    version: 1.0
   name: Item Template
 shared:
   defaults:
@@ -54,5 +54,5 @@ shared:
         description: Template for items
         metadata:
           category: standard
-          version: 1
+          version: 1.0
         name: Item Template

@@ -46,6 +46,7 @@ func main() {
 			"testdata/at-directories",
 			"testdata/json-input",
 			"testdata/custom-tags",
+			"testdata/values",
 		}
 
 		for _, dir := range testdataDirs {

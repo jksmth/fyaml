@@ -1,7 +1,7 @@
 base_template:
   enabled: true
   metadata:
-    version: 1
+    version: 1.0
   retries: 3
   timeout: 600
 entities:
@@ -15,7 +15,7 @@ entities:
         description: Template for items with base properties
         enabled: true
         metadata:
-          version: 1
+          version: 1.0
         name: Item Template
         retries: 3
         timeout: 600
@@ -26,7 +26,7 @@ item_template:
   description: Template for items with base properties
   enabled: true
   metadata:
-    version: 1
+    version: 1.0
   name: Item Template
   retries: 3
   timeout: 600
@@ -36,7 +36,7 @@ shared:
       base_template:
         enabled: true
         metadata:
-          version: 1
+          version: 1.0
         retries: 3
         timeout: 600
     item-template:
@@ -46,7 +46,7 @@ shared:
         description: Template for items with base properties
         enabled: true
         metadata:
-          version: 1
+          version: 1.0
         name: Item Template
         retries: 3
         timeout: 600
