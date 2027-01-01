@@ -136,6 +136,26 @@ func TestDeepCopyNode(t *testing.T) {
 	if original.Content[0].Value == "modified" {
 		t.Error("deepCopyNode did not create a deep copy - modifying copy affected original")
 	}
+
+	target := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "kept", Anchor: "p"}
+	aliased := &yaml.Node{
+		Kind: yaml.MappingNode,
+		Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Value: "u"},
+			{Kind: yaml.AliasNode, Value: "p", Alias: target},
+		},
+	}
+	copied := deepCopyNode(aliased, nil)
+	if copied.Content[1].Alias == target {
+		t.Fatal("deepCopyNode left the alias pointing at the original node")
+	}
+	if copied.Content[1].Alias == nil || copied.Content[1].Alias.Value != "kept" {
+		t.Fatalf("copied alias = %#v", copied.Content[1].Alias)
+	}
+	copied.Content[1].Alias.Value = "changed"
+	if target.Value != "kept" {
+		t.Fatal("changing the copied alias target changed the original")
+	}
 }
 
 // TestCrossFileAnchors_Integration tests the full cross-file anchor resolution flow.

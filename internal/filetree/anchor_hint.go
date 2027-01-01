@@ -146,9 +146,11 @@ func earlierDocumentAnchorError(name, file string, n *yaml.Node) error {
 	return fmt.Errorf("unknown anchor %q in %s: it is defined in an earlier document of the same file (%s:%d:%d); %s", name, file, file, line, col, suggestion)
 }
 
-// permissiveAnchors never fails: unknown aliases become null. It is used only
-// to index anchor names across the tree in one pass, including anchors that
-// appear after an alias the default parser would reject.
+// permissiveAnchors never fails: unknown aliases become null. Collection uses
+// it so a file can contribute anchors even when an alias is not resolved yet.
+// After every anchor is known, collectAnchorsFromTree re-reads each file with
+// the real registry and replaces those stored nodes. Name indexing also uses
+// this plugin, and it only records anchor names.
 type permissiveAnchors struct{}
 
 func (permissiveAnchors) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
