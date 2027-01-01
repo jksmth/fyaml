@@ -946,7 +946,7 @@ fyaml -m preserve --yaml-version 1.1
 
 ### `--normalize-values`
 
-Rewrite canonical YAML scalars from their resolved value, for example `0755` as `493` and `1.10` as `1.1`. The default keeps values as written.
+Rewrite canonical YAML scalars from their resolved value, for example `0755` as `493` and `1.10` as `1.1`. A float keeps a float spelling, so `1.0` stays `1.0`. The default keeps values as written.
 
 **Usage:**
 

@@ -45,8 +45,8 @@ func (e *JSONValueError) Error() string {
 }
 
 // JSONKeyError reports two mapping keys that would write the same JSON string.
-// Canonical YAML can emit that pair as a duplicate, or as two keys that JSON
-// cannot tell apart. JSON fails instead of dropping one of the values.
+// Canonical YAML can still write those as two keys, such as 1 and "1". JSON
+// fails instead of dropping one of the values.
 type JSONKeyError struct{ key, at, otherAt string }
 
 func (e *JSONKeyError) Error() string {

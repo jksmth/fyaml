@@ -24,7 +24,7 @@ func canonicalize(n *yaml.Node, opts *Options) error {
 		if customTag(n) == "" {
 			n.Tag = tagMap
 		}
-		// Sort before the keys are rewritten: 1.0 is written as 1 but sorts as a float.
+		// Sort before the keys are rewritten so the order follows the resolved value.
 		if err := sortKeys(n); err != nil {
 			return err
 		}
@@ -67,7 +67,7 @@ func spellEmptyKey(m *yaml.Node) error {
 }
 
 // canonicalizeScalar leaves a scalar as written unless opts asks for normalized
-// values: then 0755 becomes 493, 1.10 becomes 1.1, core tags are applied, and quotes
+// values: then 0755 becomes 493, 1.10 becomes 1.1, 1.0 stays 1.0, core tags are applied, and quotes
 // are kept only where the value needs them. A scalar with a custom tag is never
 // normalized, because only the reader of the tag knows whether !x 1 and !x "1" differ.
 func canonicalizeScalar(n *yaml.Node, opts *Options) error {
@@ -116,6 +116,9 @@ func canonicalizeScalar(n *yaml.Node, opts *Options) error {
 	return nil
 }
 
+// formatFloat writes a float so YAML 1.2 core and YAML 1.1 both read it as a float.
+// strconv's 'g' form drops the point from a whole number (1.0 becomes 1) and from
+// some exponents (1e-7 becomes 1e-07). YAML 1.1 reads 1e-07 as a string.
 func formatFloat(f float64) string {
 	switch {
 	case math.IsInf(f, 1):
@@ -125,7 +128,14 @@ func formatFloat(f float64) string {
 	case math.IsNaN(f):
 		return ".nan"
 	}
-	return strconv.FormatFloat(f, 'g', -1, 64)
+	s := strconv.FormatFloat(f, 'g', -1, 64)
+	if strings.Contains(s, ".") {
+		return s
+	}
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		return s[:i] + ".0" + s[i:]
+	}
+	return s + ".0"
 }
 
 // yaml11Base60 matches numbers such as 12:30:45 that YAML 1.1 reads as base 60.

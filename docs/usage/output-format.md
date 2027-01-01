@@ -12,7 +12,7 @@ legacy: yes
 quoted: "yes"
 ```
 
-`--normalize-values` writes the resolved value instead, which is the spelling earlier versions used: `0755` becomes `493`, `1.10` becomes `1.1`, a date becomes a timestamp, and quotes stay only where the value needs them. `--normalize-values` cannot be used with `--mode preserve`. JSON output always converts scalar values to JSON types. JSON keys stay as written by default, and `--normalize-values` writes each key with the same spelling canonical YAML uses.
+`--normalize-values` writes the resolved value instead, which is the spelling earlier versions used: `0755` becomes `493`, `1.10` becomes `1.1`, a date becomes a timestamp, and quotes stay only where the value needs them. A float keeps a float spelling, so `1.0` stays `1.0` and `1e3` becomes `1000.0`. `--normalize-values` cannot be used with `--mode preserve`. JSON output always converts scalar values to JSON types. JSON keys stay as written by default, and `--normalize-values` writes each key with the same spelling canonical YAML uses.
 
 `--quote` chooses the quotes fyaml adds. The default is `single`. By default that is only for keys fyaml creates from file names, such as `no.yml`. With `--normalize-values`, `--quote` also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized. `--quote legacy` and `--quote double` restore the other quote styles.
 
@@ -170,7 +170,7 @@ true: boolean key
 
 **Sort order:** Canonical YAML and JSON sort booleans and numbers first by value (`false` counts as 0 and `true` as 1), then null, then strings, then dates, then `!!binary` keys. In strings, digits sort by number, so `item2` comes before `item10`. A JSON pack lists keys in the same order as the canonical YAML pack of the same input.
 
-**Keys that become the same JSON string:** Canonical YAML keeps `1` and `1.0` as two keys. JSON does the same, writing `"1"` and `"1.0"`. If two keys would write the same JSON string, fyaml fails instead of dropping a value. That happens for `1` and `"1"` merged across files, and for `1` and `1.0` under `--normalize-values`, where canonical YAML writes both keys as `1`.
+**Keys that become the same JSON string:** Canonical YAML keeps `1` and `1.0` as two keys, including under `--normalize-values`, which writes `1` and `1.0`. JSON does the same, writing `"1"` and `"1.0"`. If two keys would write the same JSON string, fyaml fails instead of dropping a value. That happens for `1` and `"1"` merged across files.
 
 **Merged keys:** In canonical YAML and in JSON, keys that arrive through a merge (`<<: *base`) keep their type, just like keys written in the map itself. `0x10: a` merged into another map is the number `16` there too, not the string `"0x10"`. Canonical YAML and default JSON still write the key as `0x10` unless `--normalize-values` is set.
 

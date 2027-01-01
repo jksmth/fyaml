@@ -28,18 +28,18 @@ func TestPack_JSONKeysMatchCanonicalYAML(t *testing.T) {
 					t.Fatal(err)
 				}
 				jsonOut, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON, NormalizeValues: norm})
-				if tt.name == "int and float" && norm {
-					// Canonical YAML writes both keys as 1. JSON cannot keep that pair.
-					if err == nil || !strings.Contains(err.Error(), `JSON key "1"`) {
-						t.Fatalf("normalized 1 and 1.0 error = %v", err)
-					}
-					if !strings.Contains(string(yamlOut), "1: x\n1: ") {
-						t.Fatalf("canonical YAML should emit the duplicate keys:\n%s", yamlOut)
-					}
-					return
-				}
 				if err != nil {
 					t.Fatal(err)
+				}
+				if tt.name == "int and float" && norm {
+					if !strings.Contains(string(yamlOut), "1: x\n1.0: 'y'\n") {
+						t.Fatalf("normalized YAML should keep 1 and 1.0 apart:\n%s", yamlOut)
+					}
+				}
+				if tt.name == "example" && norm {
+					if !strings.Contains(string(yamlOut), "1.0: e\n") || !strings.Contains(string(yamlOut), "1000.0: c\n") {
+						t.Fatalf("normalized YAML should keep float keys as floats:\n%s", yamlOut)
+					}
 				}
 				yamlKeys := topLevelYAMLKeys(string(yamlOut))
 				jsonKeys := jsonObjectKeys(t, jsonOut)
