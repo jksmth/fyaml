@@ -78,7 +78,7 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 | A4 list-form errors | done | `ErrListSplitUnsupported` removed. The message no longer names an issue number. |
 | A5 invalid input errors | done | The parser error is wrapped, so `errors.As` works. |
 | Low items and dead code | done | Trailing-slash symlink, `foo` with `foo.yml`, Windows name characters, cancellation errors, quoted folder in the summary, unused helpers. |
-| Docs | in progress | `docs/usage/unpack.md`, `docs/api.md`, `docs/reference.md`. Updated with each fix. |
+| Docs | done | Usage, API, and reference pages, and the command help. |
 
 ### Left alone on purpose
 

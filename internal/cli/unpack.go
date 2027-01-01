@@ -29,9 +29,8 @@ matches exactly one level. Quote a key that contains dots: config["app.yaml"].
 
 Unpack is best effort and always verified. Scalars, lists, anchored maps,
 unsafe names, and keys with comments stay in the parent @ file. Before
-writing, unpack packs the planned tree with the same options as
-fyaml pack DIR -m preserve and compares it with fyaml's preserve-mode
-rendering of the input. If they differ, unpack writes nothing.
+writing, unpack packs the planned tree and the input in preserve mode and
+in canonical mode, and compares them. If they differ, unpack writes nothing.
 
 --dry-run prints the planned tree and summary and writes nothing.
 It runs the same destination checks as a write.

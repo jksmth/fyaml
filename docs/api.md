@@ -50,7 +50,7 @@ Splits a YAML file into a folder tree that `Pack` can render back.
 - `*UnpackResult` - Splits, kept entries, reorders, pack-back options, and files
 - `error` - Error if unpacking fails
 
-Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`). An empty file is an error: `cannot unpack FILE: it is empty`.
+Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`). An empty file is an error: `cannot unpack FILE: it is empty`. Invalid YAML, including a map that repeats a key, is `ErrUnpackInvalidYAML`.
 
 ### `Pack`
 

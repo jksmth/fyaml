@@ -74,7 +74,7 @@ Unpack refuses a destination that already exists and is not empty. `--force` all
 
 With `--force`, the self-check packs a merged view built the way pack walks the destination: existing files and loadable `.yml`, `.yaml`, and `.json` file symlinks, overlaid with the planned files. If packing that view fails, or the packed result does not match the input, unpack writes nothing and names the leftover files that get in the way. If it matches, those leftovers stay and are reported as `left in place PATH`.
 
-Unpack refuses a planned path whose parent or target is a symlink, a symlinked directory, a non-regular file, or would escape the destination. A planned folder path must be a real directory. Writes go through the destination directory and stage every file beside its target. Before a `--force` overwrite, unpack renames the existing file aside to a unique temporary name in the same folder. A failure removes the temporary files and any file created in that run, and renames each aside file back. If a restore fails, unpack leaves the aside file in place and names that path in the error. Pre-existing files that were not overwritten are not deleted. A crash can leave `.unpack-*` files in the destination. Pack ignores those names, and they are safe to delete.
+Unpack refuses a planned path whose parent or target is a symlink, a symlinked directory, a non-regular file, or would escape the destination. A planned folder path must be a real directory. With `--force`, unpack writes each file under a temporary name beside its target, and renames an existing file aside before replacing it. A failure removes the temporary files and any file created in that run, and renames each aside file back. If a restore fails, unpack leaves the aside file in place and names that path in the error. Pre-existing files that were not overwritten are not deleted. A crash during a `--force` run can leave `.unpack-*` files in the destination. Pack ignores those names, and they are safe to delete.
 
 Without `--force`, unpack never replaces a file. If one appears at a planned path after the destination check, unpack stops with an error naming that file, and removes only the files and folders it created. Concurrent unpack runs on the same destination are unsupported.
 
@@ -88,7 +88,7 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 - a map whose comments would not all survive in a file of its own, such as two trailing comments at different indentations (`kept jobs: a folder would lose a comment inside it`). Other comments inside a value do not block a split
 - a key that is unsafe as a file name (`/`, `\`, empty, leading `@` or `.`, `.` or `..`, NUL, a trailing space or dot, a Windows reserved name such as `CON` or `COM1`, or a file name whose key plus extension is longer than 255 bytes). On Windows this also covers `<`, `>`, `:`, `"`, `|`, `?`, and `*`, so a key such as `build:linux` splits on Linux and macOS but stays in the parent file on Windows
 - a non-string key
-- keys that collide case-insensitively with a sibling (`case-insensitive collision with a sibling`)
+- keys that collide case-insensitively with a sibling (`kept jobs.Build: case-insensitive collision with build`)
 - a key such as `foo` beside `foo.yml`, because the file for one could have the same path as the folder for the other
 - keys that are the same as a sibling after Unicode normalisation (`same name as a sibling after Unicode normalisation`)
 - a key whose quoting or style can't be kept in a file name (`kept jobs.quoted: its quoting can't be kept in a file name`)
@@ -125,7 +125,7 @@ cannot unpack FILE: the top level is a scalar, and fyaml folders need a map at t
 
 ## Reordering
 
-Pack order at every level is the order pack walks that folder: children sorted by path. `@.yml` sorts after names that start with a digit or `-`, and before letters and `_`. Splitting `jobs` whose keys are `lint`, `test`, `build` packs them back as `build`, `lint`, `test`. Unpack allows that and reports `jobs: keys will be packed in file name order`. A level is reported only when that packed order differs from the input. `--split jobs.build` with `jobs` keys `build`, `test` reports `jobs` reordered, because `test` stays in `jobs/@.yml` and packs before `build/`. A kept `alpha` plus an extracted `zeta` does not reorder. A kept `name` plus an extracted `1build` does reorder, because `1build.yml` packs before `@.yml`.
+Pack order at every level is the order pack walks that folder: children sorted by path. `@.yml` sorts after names that start with a digit or `-`, and before letters and `_`. Splitting `jobs` whose keys are `lint`, `test`, `build` packs them back as `build`, `lint`, `test`. Unpack allows that and reports `jobs: keys will be packed in file name order`, or `top level: keys will be packed in file name order` for the top-level map. A level is reported only when that packed order differs from the input. `--split jobs.build` with `jobs` keys `build`, `test` reports `jobs` reordered, because `test` stays in `jobs/@.yml` and packs before `build/`. A kept `alpha` plus an extracted `zeta` does not reorder. A kept `name` plus an extracted `1build` does reorder, because `1build.yml` packs before `@.yml`.
 
 ## Self-check
 
