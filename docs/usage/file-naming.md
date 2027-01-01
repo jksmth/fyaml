@@ -27,6 +27,8 @@ The filename (without extension) becomes the key in the output:
 - `entity-item.yaml` → key: `entity-item`
 - `config.json` → key: `config`
 
+A name that YAML would read as a boolean, null, or number is quoted in the packed file, so `no.yml` becomes `'no':` by default. `--quote` chooses those quotes. The same rule applies to directory names, in both canonical and preserve mode.
+
 **Exceptions:**
 
 - Root-level files: filename is ignored, contents merge directly

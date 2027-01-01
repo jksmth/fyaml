@@ -18,9 +18,9 @@ folded: >
 core: !!str 7
 count: !!int "3"
 dir:
-  no:
+  'no':
     flag: no
-  yes:
+  'yes':
     flag: yes
 services:
   api:

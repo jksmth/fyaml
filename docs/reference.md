@@ -899,6 +899,7 @@ fyaml -m preserve         # Preserve order and comments
 - Comments are preserved in YAML output
 - Deterministic output (same input always produces same output)
 - YAML syntax may be normalized (e.g., merge keys `<<:` are printed without the explicit `!!merge` tag)
+- Keys created from file or directory names are quoted when a plain scalar would be read as something other than a string. Authored keys inside files stay as written
 - Ideal for maintaining documentation in comments and preserving the authored structure from source files
 
 **Interaction with JSON Output:**

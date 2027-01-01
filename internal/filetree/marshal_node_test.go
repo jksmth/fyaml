@@ -843,3 +843,69 @@ func TestMarshalPreserve_DeepMerge(t *testing.T) {
 		t.Error("Deep merge should include 'c' from override file")
 	}
 }
+
+func TestMarshal_FilenameKeysStayStrings(t *testing.T) {
+	tmpDir := createTestDir(t, map[string]string{
+		"dir/no.yml":    "flag: no\n",
+		"dir/yes.yml":   "flag: yes\n",
+		"dir/on.yml":    "flag: on\n",
+		"dir/off.yml":   "flag: off\n",
+		"dir/y.yml":     "flag: y\n",
+		"dir/n.yml":     "flag: n\n",
+		"dir/Yes.yml":   "flag: Yes\n",
+		"dir/NO.yml":    "flag: NO\n",
+		"dir/true.yml":  "flag: true\n",
+		"dir/null.yml":  "flag: null\n",
+		"dir/~.yml":     "flag: ~\n",
+		"dir/123.yml":   "flag: 123\n",
+		"dir/1.0.yml":   "flag: 1.0\n",
+		"dir/plain.yml": "no: authored\nyes: authored\n123: authored\n",
+		"off/item.yml":  "flag: dir\n",
+	}, nil)
+
+	quoted := []string{
+		"'no':", "'yes':", "'on':", "'off':", "'y':", "'n':",
+		"'Yes':", "'NO':", "'true':", "'null':", "'~':", "'123':", "'1.0':",
+	}
+
+	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+		t.Run(string(mode), func(t *testing.T) {
+			tree, err := NewTree(tmpDir)
+			assertNoError(t, err)
+			opts := &Options{Chroot: tmpDir, Mode: mode, Logger: logger.Nop()}
+			node, err := tree.Marshal(opts)
+			assertNoError(t, err)
+			out, err := EncodeYAML(node, opts)
+			assertNoError(t, err)
+			got := string(out)
+
+			for _, key := range quoted {
+				if !strings.Contains(got, key) {
+					t.Errorf("%s output missing quoted key %s:\n%s", mode, key, got)
+				}
+			}
+			if !strings.Contains(got, "plain:") {
+				t.Errorf("%s output missing ordinary filename key:\n%s", mode, got)
+			}
+			if mode == ModePreserve {
+				for _, authored := range []string{"no: authored\n", "yes: authored\n", "123: authored\n"} {
+					if !strings.Contains(got, authored) {
+						t.Errorf("preserve mode should keep authored key %q:\n%s", authored, got)
+					}
+				}
+			}
+
+			opts.QuotePreference = "legacy"
+			tree, err = NewTree(tmpDir)
+			assertNoError(t, err)
+			node, err = tree.Marshal(opts)
+			assertNoError(t, err)
+			out, err = EncodeYAML(node, opts)
+			assertNoError(t, err)
+			legacy := string(out)
+			if !strings.Contains(legacy, `"no":`) {
+				t.Errorf("%s --quote legacy should double-quote filename key no:\n%s", mode, legacy)
+			}
+		})
+	}
+}
