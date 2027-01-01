@@ -104,17 +104,17 @@ Produces:
 entities:
   item1:
     entity:
-      id: example1
       attributes:
         name: sample name
         tags:
-          - tag1
+        - tag1
+      id: example1
   item2:
     entity:
-      id: example2
       attributes:
         name: another name
         tags: []
+      id: example2
 ```
 
 ## Root-Level Files
@@ -274,30 +274,30 @@ Produces:
 entities:
   item1:
     entity:
-      id: example1
       attributes:
         name: sample name
         tags: []
+      id: example1
   item2:
     entity:
-      id: example2
       attributes:
         name: another name
         tags:
-          - tag1
+        - tag1
+      id: example2
   item3:
     entity:
-      id: example3
       attributes:
         name: third item
         tags:
-          - tag2
+        - tag2
+      id: example3
   item4:
     entity:
-      id: example4
       attributes:
         name: fourth item
         tags: []
+      id: example4
 ```
 
 **Key Points:**
@@ -373,24 +373,24 @@ category1:
   group1:
     item1:
       entity:
-        id: example1
         attributes:
           name: first item
           tags: []
+        id: example1
     item2:
       entity:
-        id: example2
         attributes:
           name: second item
           tags:
-            - tag1
+          - tag1
+        id: example2
   group2:
     item3:
       entity:
-        id: example3
         attributes:
           name: third item
           tags: []
+        id: example3
 ```
 
 ## Multi-Document YAML Files

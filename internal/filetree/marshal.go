@@ -62,10 +62,10 @@ type Options struct {
 	NormalizeValues bool
 
 	// YAML dump style (used by DumperOptions)
-	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
-	CompactSeqIndent *bool  // nil = non-compact (v3-style "  - ", false). true = compact "- "
-	QuotePreference  string // "" = legacy (default). "single", "double", or "legacy"
-	LineWidth        int    // 0 or negative: no wrapping. >0: wrap plain scalars at N columns
+	Indent          int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
+	IndentLists     string // "" or "off" = compact sequences (default). "on" = indent under the key
+	QuotePreference string // "" or "single" = single quotes (default). "double" or "legacy"
+	LineWidth       int    // 0 or negative: no wrapping. >0: wrap plain scalars at N columns
 
 	// Logging
 	Logger logger.Logger // Logger for verbose output (nil-safe: defaults to Nop())
@@ -102,8 +102,7 @@ func (o *Options) EffectiveIndent() int {
 }
 
 // DumperOptions returns yaml.Option slice for creating a Dumper with these settings.
-// Safe to call on nil receiver (returns v1 defaults: indent 2, non-compact sequences, legacy quoting, no line wrapping).
-// V1 defaults maintain backward compatibility with go-yaml v3 / v4.0.0-rc.3 output.
+// Safe to call on nil receiver (returns v2 defaults: indent 2, compact sequences, single quoting, no line wrapping).
 func (o *Options) DumperOptions() []yaml.Option {
 	opts := []yaml.Option{yaml.WithIndent(o.EffectiveIndent())}
 	// go-yaml v4's dumper wraps at 80 columns by default. v3 and v4.0.0-rc.3
@@ -117,23 +116,19 @@ func (o *Options) DumperOptions() []yaml.Option {
 	}
 	opts = append(opts, yaml.WithLineWidth(width))
 
-	// CompactSeqIndent: default false (non-compact, v3 style) for v1 backward compatibility
-	compactSeq := false
-	if o != nil && o.CompactSeqIndent != nil {
-		compactSeq = *o.CompactSeqIndent
-	}
+	// Compact sequences are the default. IndentLists "on" restores indented lists.
+	compactSeq := o == nil || o.IndentLists != "on"
 	opts = append(opts, yaml.WithCompactSeqIndent(compactSeq))
 
-	// QuotePreference: default "legacy" for v1 backward compatibility
-	quoteStyle := yaml.QuoteLegacy
+	quoteStyle := yaml.QuoteSingle
 	if o != nil {
 		switch o.QuotePreference {
-		case "single":
-			quoteStyle = yaml.QuoteSingle
 		case "double":
 			quoteStyle = yaml.QuoteDouble
-		case "legacy", "":
+		case "legacy":
 			quoteStyle = yaml.QuoteLegacy
+		case "single", "":
+			quoteStyle = yaml.QuoteSingle
 		}
 	}
 	opts = append(opts, yaml.WithQuotePreference(quoteStyle))

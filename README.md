@@ -171,6 +171,7 @@ services:
 
 - **Directory structure → YAML structure**: Folders become map keys, files become nested keys
 - **Deterministic output**: Two modes — canonical (sorted keys, values as written, no comments) or preserve (keep order and comments). `--normalize-values` rewrites canonical values (`0755` as `493`)
+- **YAML style**: Default output uses compact block sequences and single quotes for quotes fyaml adds. `--indent-lists` indents sequences, and `--quote legacy` or `--quote double` changes added quotes
 - **No logic**: Pure structure compilation. Add templating with external tools if you need it
 - **JSON support**: Read `.json` files, output JSON with `--format json`
 - **Cross-file anchors**: Reference YAML anchors across files with `--enable-anchors`

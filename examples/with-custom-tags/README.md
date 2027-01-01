@@ -34,8 +34,8 @@ Resources:
     Properties:
       BucketName: !Ref BucketParam
       Tags:
-        - Key: stack
-          Value: !Sub "${AWS::StackName}-bucket"
+      - Key: stack
+        Value: !Sub "${AWS::StackName}-bucket"
     Type: AWS::S3::Bucket
 ```
 

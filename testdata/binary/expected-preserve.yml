@@ -4,8 +4,8 @@ text: !!binary aGVsbG8= # UTF-8 payload, tag must stay
 nested:
   blob: !!binary gIGC
 items:
-  - !!binary aGVsbG8=
-  - !!binary gIGC
+- !!binary aGVsbG8=
+- !!binary gIGC
 long: !!binary gIGC
 wrapped: !!binary |-
   aGVs

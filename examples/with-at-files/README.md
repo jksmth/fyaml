@@ -34,15 +34,15 @@ The `@shared.yml` file merges into the `entities` map alongside `item1`:
 
 ```yaml
 entities:
+  environment: production
   item1:
     entity:
-      id: example1
       attributes:
         name: sample name
         tags:
-          - tag1
-          - tag2
-  environment: production
+        - tag1
+        - tag2
+      id: example1
   monitoring:
     enabled: true
     interval: 60

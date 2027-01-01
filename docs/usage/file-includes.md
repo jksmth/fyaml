@@ -141,11 +141,11 @@ entities:
         name: sample name
         tags: []
       steps:
-        - run:
-            name: Greeting
-            command: |
-              #!/bin/bash
-              echo "Hello, World!"
+      - run:
+          name: Greeting
+          command: |
+            #!/bin/bash
+            echo "Hello, World!"
 ```
 
 ## CircleCI Style (`<<include()>>`)

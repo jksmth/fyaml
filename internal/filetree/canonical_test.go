@@ -548,7 +548,7 @@ func TestMarshalCanonical_KeyIdentityAcrossFiles(t *testing.T) {
 			"16:\n  a: 1\n  b: 2\n", `"16": {`},
 		{"a file name is a string key",
 			map[string]string{"dir/@a.yml": "1: {a: int}\n", "dir/1.yml": "b: file\n"},
-			"dir:\n  1:\n    a: int\n  \"1\":\n    b: file\n", `"a": "int"`},
+			"dir:\n  1:\n    a: int\n  '1':\n    b: file\n", `"a": "int"`},
 		{"quoting does not make another binary key",
 			map[string]string{"@a.yml": "!!binary aGk=: 1\n", "@b.yml": "!!binary \"aGk=\": 2\n"},
 			"!!binary aGk=: 2\n", `"aGk=": 2`},

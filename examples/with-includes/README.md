@@ -88,7 +88,6 @@ When packed, the includes are processed:
 entities:
   item1:
     entity:
-      id: example1
       attributes:
         name: sample name
         tags: []
@@ -98,17 +97,18 @@ entities:
           interval: 60
         retries: 3
         timeout: 30
+      id: example1
       steps:
-        - run:
-            name: Greeting
-            command: |
-              #!/bin/bash
-              echo "Hello World"
-        - run:
-            name: Validate
-            command: |
-              #!/bin/bash
-              echo "Validating..."
+      - run:
+          command: |
+            #!/bin/bash
+            echo "Hello World"
+          name: Greeting
+      - run:
+          command: |
+            #!/bin/bash
+            echo "Validating..."
+          name: Validate
 shared:
   defaults:
     health_check:

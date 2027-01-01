@@ -37,8 +37,8 @@ entities:
       attributes:
         name: sample name
         tags:
-          - tag1
-          - tag2
+        - tag1
+        - tag2
       id: example1
   item2:
     "entity":

@@ -102,9 +102,11 @@ func registerPackFlags(cmd *cobra.Command) {
 		"Merge strategy: shallow (last wins) or deep (recursive)")
 	cmd.Flags().StringVar(&chroot, "chroot", "",
 		"Security/confinement boundary for includes (default: same as DIR)")
-	cmd.Flags().BoolVar(&compactSequences, "compact-sequences", false,
-		"Use compact sequence style (- ) instead of full block (  - )")
-	cmd.Flags().StringVar(&quote, "quote", "legacy",
+	cmd.Flags().BoolVar(&indentLists, "indent-lists", false,
+		"Indent block sequences under their key")
+	cmd.Flags().BoolVar(&compactSequences, "compact-sequences", true,
+		"Alias for --indent-lists; false indents block sequences")
+	cmd.Flags().StringVar(&quote, "quote", "single",
 		"Style of quotes added to strings: single, double, or legacy")
 	registerBoolNegations(cmd.Flags())
 }

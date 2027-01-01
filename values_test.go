@@ -184,7 +184,7 @@ func TestPack_KeepAsWritten_InfAndMergeValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "inf: .inf\nmerge: \"<<\"\n"; string(norm) != want {
+	if want := "inf: .inf\nmerge: '<<'\n"; string(norm) != want {
 		t.Fatalf("normalized got:\n%s\nwant:\n%s", norm, want)
 	}
 }

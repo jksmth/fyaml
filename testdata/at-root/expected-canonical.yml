@@ -4,8 +4,8 @@ entities:
     entity:
       attributes:
         actions:
-          - command: hello.sh
-            type: execute
+        - command: hello.sh
+          type: execute
         name: sample name
       id: example1
 metadata:

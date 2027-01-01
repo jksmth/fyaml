@@ -100,7 +100,7 @@ func TestWarnDisabledIncludes_Repro(t *testing.T) {
 }
 
 func TestWarnDisabledIncludes_OncePerOccurrence(t *testing.T) {
-	body := "a: !include a.yml\nb: !include-text b.txt\nc: <<include(c.txt)>>\nd: keep <<include(c.txt)>> please\nitems:\n  - !include d.yml\n"
+	body := "a: !include a.yml\nb: !include-text b.txt\nc: <<include(c.txt)>>\nd: keep <<include(c.txt)>> please\nitems:\n- !include d.yml\n"
 	dir := createTestDir(t, map[string]string{"m.yml": body}, nil)
 	var logs bytes.Buffer
 	opts := &Options{PackDir: dir, Mode: ModePreserve, Logger: logger.New(&logs, false)}
@@ -118,7 +118,7 @@ func TestWarnDisabledIncludes_OncePerOccurrence(t *testing.T) {
 		"[WARN] !include-text at m.yml:2:4 requires --includes to process it",
 		"[WARN] <<include()>> at m.yml:3:4 requires --includes to process it",
 		"[WARN] <<include()>> at m.yml:4:4 requires --includes to process it",
-		"[WARN] !include at m.yml:6:5 requires --includes to process it",
+		"[WARN] !include at m.yml:6:3 requires --includes to process it",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("log missing %q\n%s", want, got)

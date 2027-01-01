@@ -73,12 +73,12 @@ fyaml [global flags] [DIR] [flags]
 - `-f, --format string` - Output format: `yaml` or `json` (default: `yaml`)
 - `--indent int` - Number of spaces for indentation. YAML 2-9 and JSON 1 or more (default: `2`). fyaml validates the YAML range itself.
 - `--line-width int` - Wrap long plain YAML scalars at N columns. `0` (default) or a negative value disables wrapping. Ignored for JSON
-- `--compact-sequences` - Use compact sequence style (`-`) instead of full block (`-`). Default: false (full block, v3 compatible)
+- `--indent-lists` - Indent block sequences under their key (default: false). `--compact-sequences` is an alias: true keeps compact lists, false is `--indent-lists`.
 - `--merge string` - Merge strategy: `shallow` (last wins) or `deep` (recursive) (default: `shallow`)
 - `-m, --mode string` - Output mode: `canonical` (sorted keys, no comments) or `preserve` (authored order and comments) (default: `canonical`)
 - `--normalize-values` - Write canonical YAML values in a standard form (`0755` as `493`, `1.10` as `1.1`) instead of as written (default: false). Cannot be used with `--mode preserve`. JSON output ignores it.
 - `-o, --output string` - Write output to file. `-` writes to stdout, or reads stdin when used with `--check` (default: stdout)
-- `--quote string` - Style of quotes added to strings: `single`, `double`, or `legacy` (default: `legacy`). An empty value is rejected. Quotes already in the input stay as written unless `--normalize-values` is set.
+- `--quote string` - Style of quotes added to strings: `single`, `double`, or `legacy` (default: `single`). An empty value is rejected. Quotes already in the input stay as written unless `--normalize-values` is set.
 - `-V, --version` - Print version information and exit
 
 **Examples:**
@@ -670,6 +670,65 @@ fyaml --format json --indent 4
 
 **See also:** [Usage Guide - Output Format](usage/output-format.md) for more details on YAML and JSON formatting.
 
+### `--indent-lists`
+
+Indent block sequences under their key. The default writes compact sequences, aligned with the key.
+
+**Usage:**
+
+```bash
+fyaml --indent-lists
+fyaml --no-indent-lists
+```
+
+**Default:** `false`
+
+**Behavior:**
+
+- Applies to YAML output in both canonical and preserve mode
+- Default compact style:
+
+```yaml
+items:
+- name: first
+```
+
+- `--indent-lists` restores indented sequences:
+
+```yaml
+items:
+  - name: first
+```
+
+- `--compact-sequences` is an alias with inverted values: `--compact-sequences` or `--compact-sequences=true` keeps the default, and `--compact-sequences=false` is `--indent-lists`. The alias is not deprecated
+- Setting `--indent-lists` and `--compact-sequences` to values that disagree is an error
+- JSON output ignores this flag
+
+**See also:** [Usage Guide - Output Format](usage/output-format.md)
+
+### `--compact-sequences`
+
+Alias for `--indent-lists`. True keeps compact block sequences. False indents them.
+
+**Usage:**
+
+```bash
+fyaml --compact-sequences
+fyaml --compact-sequences=false
+```
+
+**Default:** `true`
+
+**Behavior:**
+
+- `--compact-sequences=false` is the same as `--indent-lists`
+- `--compact-sequences` or `--compact-sequences=true` is the same as the default
+- Setting this alias and `--indent-lists` to values that disagree is an error
+- The alias stays visible in help and is not deprecated
+- JSON output ignores this flag
+
+**See also:** [`--indent-lists`](#--indent-lists)
+
 ### `--line-width`
 
 Wrap long plain scalars in YAML output.
@@ -690,7 +749,7 @@ The same default is `PackOptions.LineWidth` in the Go API. `0` is the zero value
 - Applies to YAML output only
 - `N > 0` wraps long plain scalars at N columns via go-yaml `WithLineWidth(N)`. A single word longer than N stays intact. go-yaml replaces a positive width that is at most twice the indent with 80 columns
 - `0` and any negative value do not wrap. Output matches the default (no flag)
-- JSON output is unchanged when this flag is set. JSON is produced by `encoding/json`, which does not wrap strings. The flag is accepted and ignored, the same way `--quote` and `--compact-sequences` apply only to YAML. `--indent` still applies to both formats
+- JSON output is unchanged when this flag is set. JSON is produced by `encoding/json`, which does not wrap strings. The flag is accepted and ignored, the same way `--quote` and `--indent-lists` apply only to YAML. `--indent` still applies to both formats
 
 **Examples:**
 
@@ -906,6 +965,32 @@ fyaml --normalize-values
 
 **See also:** [Usage Guide - Values as written](usage/output-format.md#values-as-written)
 
+### `--quote`
+
+Choose the quotes fyaml adds to strings in YAML output.
+
+**Usage:**
+
+```bash
+fyaml --quote single
+fyaml --quote double
+fyaml --quote legacy
+```
+
+**Default:** `single`
+
+**Behavior:**
+
+- `single` prefers single quotes. `double` prefers double quotes. `legacy` uses mixed quoting
+- Quotes already in the input stay as written unless `--normalize-values` is set
+- By default, `--quote` mainly affects keys fyaml creates from file names, such as `no.yml`, and quotes written for an empty included string
+- With `--normalize-values`, `--quote` also styles the quotes written for normalized strings
+- An empty or unknown value is rejected
+- Applies to YAML output in both canonical and preserve mode, for quotes fyaml adds
+- JSON output ignores this flag
+
+**See also:** [Usage Guide - Values as written](usage/output-format.md#values-as-written)
+
 ### `-o, --output`
 
 Specify the output file path. If not provided, output is written to stdout.
@@ -1043,6 +1128,11 @@ A `%YAML 1.x` directive is accepted and does not appear in the packed output. Wi
 
 - Invalid or empty `--quote` value
 - Use `single`, `double`, or `legacy`
+
+**"--indent-lists and --compact-sequences are set to different values"**
+
+- `--indent-lists` and its `--compact-sequences` alias disagree
+- Use one flag, or set them to matching values (`--indent-lists` with `--compact-sequences=false`)
 
 **"invalid indent: <n> (must be 2-9 for YAML)"**
 

@@ -33,7 +33,8 @@ import (
 //   - YAMLVersion defaults to YAMLVersionAuto
 //   - NormalizeValues defaults to false
 //   - Indent defaults to 2
-//   - Quote defaults to QuoteLegacy
+//   - IndentLists defaults to IndentListsOff (compact block sequences)
+//   - Quote defaults to QuoteSingle
 //   - LineWidth defaults to 0 (no wrapping; a negative value also disables wrapping)
 //   - Logger defaults to a no-op logger if nil
 //   - FollowExternalSymlinks defaults to false (outside file symlinks fail the pack)
@@ -67,7 +68,10 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		opts.YAMLVersion = YAMLVersionAuto
 	}
 	if opts.Quote == "" {
-		opts.Quote = QuoteLegacy
+		opts.Quote = QuoteSingle
+	}
+	if opts.IndentLists == "" {
+		opts.IndentLists = IndentListsOff
 	}
 	if opts.Indent == 0 {
 		opts.Indent = 2
@@ -110,6 +114,10 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	// Validate quote
 	if opts.Quote != QuoteSingle && opts.Quote != QuoteDouble && opts.Quote != QuoteLegacy {
 		return nil, fmt.Errorf("%w: %q (must be 'single', 'double', or 'legacy')", ErrInvalidQuote, opts.Quote)
+	}
+
+	if opts.IndentLists != IndentListsOn && opts.IndentLists != IndentListsOff {
+		return nil, fmt.Errorf("%w: %q (must be 'on' or 'off')", ErrInvalidIndentLists, opts.IndentLists)
 	}
 
 	// Validate indent after defaults. YAML is 2-9; JSON is 1 and above.
@@ -172,7 +180,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		EnableAnchors:          opts.EnableAnchors,
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
 		Indent:                 opts.Indent,
-		CompactSeqIndent:       opts.CompactSeqIndent,
+		IndentLists:            string(opts.IndentLists),
 		QuotePreference:        string(opts.Quote),
 		LineWidth:              opts.LineWidth,
 		JSON:                   opts.Format == FormatJSON,
@@ -246,7 +254,7 @@ func handleEmptyOutput(dir string, format Format, log Logger) ([]byte, error) {
 }
 
 // marshalToFormat encodes the node returned by filetree's Marshal.
-// styleOpts provides the mode, indent, compactSeqIndent, quotePreference, and lineWidth.
+// styleOpts provides the mode, indent, indentLists, quotePreference, and lineWidth.
 // Only the mode and indent apply to JSON. Line width, quoting, and sequence style are YAML-only.
 func marshalToFormat(node *yaml.Node, format Format, styleOpts *filetree.Options) ([]byte, error) {
 	switch format {

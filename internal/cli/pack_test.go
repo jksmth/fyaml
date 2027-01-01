@@ -250,7 +250,7 @@ func TestPack_Golden_Canonical(t *testing.T) {
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", true, false, "canonical")
 			opts.EnableAnchors = enableAnchors
-			// No explicit style settings needed - defaults to v3 compatible style
+			// Default style is compact sequences and single quotes.
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
@@ -333,7 +333,7 @@ func TestPack_Golden_Preserve(t *testing.T) {
 			enableAnchors := tt.name == "cross-file-anchors" || tt.name == "composed-anchors"
 			opts := testOpts(tt.dir, "yaml", true, false, "preserve")
 			opts.EnableAnchors = enableAnchors
-			// No explicit style settings needed - defaults to v3 compatible style
+			// Default style is compact sequences and single quotes.
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 
@@ -942,8 +942,7 @@ func TestPack_EmptyDir_Warning(t *testing.T) {
 	}
 }
 
-func TestPack_CompactSequences(t *testing.T) {
-	// Create test data with a list to verify compact sequence indentation
+func TestPack_DefaultCompactSequences(t *testing.T) {
 	dir := t.TempDir()
 	testFile := filepath.Join(dir, "test.yml")
 	testYAML := `items:
@@ -956,21 +955,38 @@ func TestPack_CompactSequences(t *testing.T) {
 	}
 
 	opts := testOpts(dir, "yaml", false, false, "canonical")
-	compact := true
-	opts.CompactSeqIndent = &compact
 	result, err := fyaml.Pack(context.Background(), opts)
 	assertNoError(t, err)
 
 	output := string(result)
-	// In compact mode, list items should be directly after "items:" with no extra indent
-	// Expected: "items:\n- name: first" (compact)
-	// Not:      "items:\n  - name: first" (non-compact/full block)
 	if !strings.Contains(output, "items:\n- name:") {
-		t.Errorf("Expected compact sequence style with 'items:\\n- name:', got:\n%s", output)
+		t.Errorf("default output should use compact sequences, got:\n%s", output)
 	}
-	// Verify NOT using non-compact style
 	if strings.Contains(output, "items:\n  - name:") {
-		t.Errorf("Expected compact style, but got non-compact with extra indentation:\n%s", output)
+		t.Errorf("default output indented lists:\n%s", output)
+	}
+}
+
+func TestPack_IndentLists(t *testing.T) {
+	dir := t.TempDir()
+	testFile := filepath.Join(dir, "test.yml")
+	testYAML := `items:
+  - name: first
+    value: 1
+  - name: second
+    value: 2`
+	if err := os.WriteFile(testFile, []byte(testYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	opts := testOpts(dir, "yaml", false, false, "canonical")
+	opts.IndentLists = fyaml.IndentListsOn
+	result, err := fyaml.Pack(context.Background(), opts)
+	assertNoError(t, err)
+
+	output := string(result)
+	if !strings.Contains(output, "items:\n  - name:") {
+		t.Errorf("IndentListsOn should indent sequences, got:\n%s", output)
 	}
 }
 
@@ -1018,7 +1034,7 @@ func TestPack_ConvertBooleans(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			opts := testOpts("../../testdata/convert-booleans/input", "yaml", false, tt.convertBooleans)
-			// No explicit style settings needed - defaults to v3 compatible style
+			// Default style is compact sequences and single quotes.
 			result, err := fyaml.Pack(context.Background(), opts)
 			assertNoError(t, err)
 

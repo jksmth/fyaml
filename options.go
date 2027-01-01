@@ -39,12 +39,23 @@ const (
 type Quote string
 
 const (
-	// QuoteLegacy uses mixed quoting (default).
+	// QuoteLegacy uses mixed quoting.
 	QuoteLegacy Quote = "legacy"
-	// QuoteSingle prefers single quotes.
+	// QuoteSingle prefers single quotes (default).
 	QuoteSingle Quote = "single"
 	// QuoteDouble prefers double quotes.
 	QuoteDouble Quote = "double"
+)
+
+// IndentLists controls whether block sequences are indented under their key.
+// The zero value is IndentListsOff.
+type IndentLists string
+
+const (
+	// IndentListsOff writes compact block sequences, aligned with the key (default).
+	IndentListsOff IndentLists = "off"
+	// IndentListsOn indents block sequences under their key.
+	IndentListsOn IndentLists = "on"
 )
 
 // YAMLVersion selects how files are read.
@@ -121,13 +132,14 @@ type PackOptions struct {
 	// For YAML, the value must be 2-9. For JSON, any value >= 1 is accepted.
 	Indent int
 
-	// CompactSeqIndent controls sequence indentation in YAML output.
-	// nil = non-compact (false, v3-style "  - "). true = compact v4-style "- ".
-	CompactSeqIndent *bool
+	// IndentLists controls block sequence indentation in YAML output.
+	// Empty means IndentListsOff: compact sequences aligned with the key.
+	// IndentListsOn indents sequences under the key. Only affects YAML output.
+	IndentLists IndentLists
 
 	// Quote is the style of the quotes that fyaml adds to strings in YAML output.
-	// Defaults to QuoteLegacy if empty. QuoteSingle prefers single quotes.
-	// QuoteDouble prefers double quotes. Quotes in the input are kept as written,
+	// Defaults to QuoteSingle if empty. QuoteDouble prefers double quotes.
+	// QuoteLegacy uses mixed quoting. Quotes in the input are kept as written,
 	// unless NormalizeValues is true. Only affects YAML output.
 	Quote Quote
 

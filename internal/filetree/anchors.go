@@ -75,7 +75,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		anchorRegistry:         registry,
 		tagOrigins:             opts.origins(),
 		Indent:                 opts.Indent,
-		CompactSeqIndent:       opts.CompactSeqIndent,
+		IndentLists:            opts.IndentLists,
 		QuotePreference:        opts.QuotePreference,
 		LineWidth:              opts.LineWidth,
 	}

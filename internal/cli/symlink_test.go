@@ -84,6 +84,7 @@ func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) er
 	origNormalize := normalizeValues
 	origAnchors, origChroot := enableAnchors, chroot
 	origCompact, origFollow := compactSequences, followExternalSymlinks
+	origIndentLists := indentLists
 	t.Cleanup(func() {
 		dir, output = origDir, origOutput
 		format, mode = origFormat, origMode
@@ -93,6 +94,7 @@ func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) er
 		normalizeValues = origNormalize
 		enableAnchors, chroot = origAnchors, origChroot
 		compactSequences, followExternalSymlinks = origCompact, origFollow
+		indentLists = origIndentLists
 	})
 
 	dir = packDir
@@ -101,7 +103,7 @@ func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) er
 	mode = "canonical"
 	mergeStrategy = "shallow"
 	indent = 2
-	quote = "legacy"
+	quote = "single"
 	check = false
 	includes = true
 	enableIncludes = true
@@ -109,7 +111,8 @@ func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) er
 	normalizeValues = false
 	enableAnchors = false
 	chroot = ""
-	compactSequences = false
+	compactSequences = true
+	indentLists = false
 	followExternalSymlinks = follow
 	clearIncludesFlagChanged()
 	return rootCmd.RunE(rootCmd, nil)

@@ -8,9 +8,9 @@ Resources:
         id: !!str 7
         name: role
       Tags: !If
-        - HasTags
-        - !Ref Tags
-        - !Ref "AWS::NoValue"
+      - HasTags
+      - !Ref Tags
+      - !Ref "AWS::NoValue"
       VersionCount: !Ref 12
     Type: AWS::S3::Bucket
   Queue:
@@ -33,6 +33,6 @@ features: !!set
 settings: !defaults
   timeout: 30
 steps: !!omap
-  - fetch: 1
-  - build: 2
+- fetch: 1
+- build: 2
 !key tagged: value

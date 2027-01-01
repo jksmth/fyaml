@@ -103,7 +103,7 @@ func TestPack_IncludeTextEmptyFile(t *testing.T) {
 				assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, true, anchors), "{\n  \"k\": null\n}")
 			})
 			t.Run(prefix+"/directive-yaml", func(t *testing.T) {
-				assertPack(t, packFiles(t, directive, FormatYAML, mode, MergeShallow, true, anchors), "k: \"\"\n")
+				assertPack(t, packFiles(t, directive, FormatYAML, mode, MergeShallow, true, anchors), "k: ''\n")
 			})
 			t.Run(prefix+"/directive-json", func(t *testing.T) {
 				assertPack(t, packFiles(t, directive, FormatJSON, mode, MergeShallow, true, anchors), "{\n  \"k\": \"\"\n}")

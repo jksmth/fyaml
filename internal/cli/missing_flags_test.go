@@ -353,8 +353,9 @@ func resetPackFlags(t *testing.T) {
 	set("chroot", "")
 	set("indent", "2")
 	set("line-width", "0")
-	set("quote", "legacy")
-	set("compact-sequences", "false")
+	set("quote", "single")
+	set("compact-sequences", "true")
+	set("indent-lists", "false")
 	set("follow-external-symlinks", "false")
 	set("no-includes", "false")
 	set("no-enable-includes", "false")
@@ -364,6 +365,7 @@ func resetPackFlags(t *testing.T) {
 	set("no-enable-anchors", "false")
 	set("no-follow-external-symlinks", "false")
 	set("no-compact-sequences", "false")
+	set("no-indent-lists", "false")
 	set("no-verbose", "false")
 	// --version is a local flag. A version test leaves it set, and a later
 	// pack would print the version and exit 0.
@@ -390,8 +392,8 @@ func clearIncludesFlagChanged() {
 	for _, name := range []string{
 		"includes", "enable-includes", "no-includes", "no-enable-includes",
 		"check", "convert-booleans", "yaml-version", "normalize-values", "enable-anchors", "follow-external-symlinks",
-		"compact-sequences", "verbose", "no-check", "no-convert-booleans", "no-normalize-values",
-		"no-enable-anchors", "no-follow-external-symlinks", "no-compact-sequences",
+		"compact-sequences", "indent-lists", "verbose", "no-check", "no-convert-booleans", "no-normalize-values",
+		"no-enable-anchors", "no-follow-external-symlinks", "no-compact-sequences", "no-indent-lists",
 		"no-verbose", "dir", "output", "format", "mode", "merge", "chroot",
 		"indent", "line-width", "quote", "version", "no-version",
 	} {
@@ -431,6 +433,7 @@ func restorePackFlags(t *testing.T) {
 	origNormalize := normalizeValues
 	origCheck := check
 	origCompact := compactSequences
+	origIndentLists := indentLists
 	origFollow := followExternalSymlinks
 	origDir := dir
 	origOutput := output
@@ -453,6 +456,7 @@ func restorePackFlags(t *testing.T) {
 		normalizeValues = origNormalize
 		check = origCheck
 		compactSequences = origCompact
+		indentLists = origIndentLists
 		followExternalSymlinks = origFollow
 		dir = origDir
 		output = origOutput
@@ -485,6 +489,7 @@ func restorePackFlags(t *testing.T) {
 		set("normalize-values", onOff(origNormalize))
 		set("check", onOff(origCheck))
 		set("compact-sequences", onOff(origCompact))
+		set("indent-lists", onOff(origIndentLists))
 		set("follow-external-symlinks", onOff(origFollow))
 		set("dir", origDir)
 		set("output", origOutput)

@@ -9,16 +9,16 @@ entities:
         timeout: 30
         retries: 3
       steps:
-        - run: # First step
-            name: Hello Greeting # Step name
-            command: | # Include script content
-              #!/bin/bash
-              echo "Hello World"
-        - run: # Second step
-            name: Validate # Step name
-            command: | # Include script with extension
-              #!/bin/bash
-              echo "Validating..."
+      - run: # First step
+          name: Hello Greeting # Step name
+          command: | # Include script content
+            #!/bin/bash
+            echo "Hello World"
+      - run: # Second step
+          name: Validate # Step name
+          command: | # Include script with extension
+            #!/bin/bash
+            echo "Validating..."
 shared:
   defaults:
     timeout: 30
