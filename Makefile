@@ -74,6 +74,10 @@ verify-examples: build ## verify example directories
 	@./fyaml examples/with-shared-includes/config1 --chroot examples/with-shared-includes > /dev/null && echo "✓ examples/with-shared-includes" || (echo "✗ examples/with-shared-includes failed" && exit 1)
 	@./fyaml examples/with-merge-strategies --merge shallow > /dev/null && echo "✓ examples/with-merge-strategies (shallow)" || (echo "✗ examples/with-merge-strategies (shallow) failed" && exit 1)
 	@./fyaml examples/with-merge-strategies --merge deep > /dev/null && echo "✓ examples/with-merge-strategies (deep)" || (echo "✗ examples/with-merge-strategies (deep) failed" && exit 1)
+	@out=$$(./fyaml examples/with-booleans) && \
+		printf '%s\n' "$$out" | grep -q 'enabled: true' && \
+		printf '%s\n' "$$out" | grep -q 'enabled: on' && \
+		echo "✓ examples/with-booleans" || (echo "✗ examples/with-booleans failed" && exit 1)
 
 verify-testdata: verify-testdata-canonical verify-testdata-preserve ## verify testdata matches expected output for both modes
 

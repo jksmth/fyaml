@@ -8,7 +8,7 @@ Canonical mode is the default and provides:
 
 - **Sorted keys**: All map keys are sorted alphabetically
 - **No comments**: Comments are removed from the output
-- **Values as written**: Scalars keep the text and quotes they were written with, such as `0755`, `1.10` and `yes`. See [Values as written](output-format.md#values-as-written)
+- **Values as written**: Scalars keep the text and quotes they were written with, such as `0755`, `1.10` and `yes`. A YAML 1.1 boolean that fyaml read as a boolean is written as `true` or `false`. See [Values as written](output-format.md#values-as-written) and [YAML version](output-format.md#yaml-version)
 - **Custom tags kept**: Tags such as `!Ref` and `!!set` stay in the output. See [Custom Tags](output-format.md#custom-tags)
 - **Deterministic output**
 
@@ -40,6 +40,7 @@ Preserve mode maintains the authored structure where possible:
 - Deterministic output (same input = same output)
 - Key ordering from source files is maintained
 - Comments are preserved in YAML output
+- A YAML 1.1 boolean that fyaml read as a boolean is written as `true` or `false`, because the packed file has no `%YAML` header. See [YAML version](output-format.md#yaml-version)
 
 **What Preserve Mode Does NOT Guarantee:**
 

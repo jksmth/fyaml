@@ -37,14 +37,16 @@ type Options struct {
 	PackDir        string // Absolute pack directory; include-cycle paths are relative to it (empty: use Chroot)
 
 	// YAML processing
-	ConvertBooleans bool              // Convert unquoted YAML 1.1 booleans to true/false
-	Mode            Mode              // Marshaling mode: canonical (default) or preserve
-	MergeStrategy   MergeStrategy     // Merge strategy: shallow (default) or deep
-	EnableAnchors   bool              // Enable cross-file anchor resolution
-	anchorRegistry  *anchorRegistry   // Internal: populated during processing when cross-file anchors enabled
-	anchorPlugin    *fyamlAnchors     // Internal: Alias-Data plugin, created once per Options
-	anchorHint      *anchorHintPolicy // Internal: names the file that defines an unknown alias when anchors are off
-	tagOrigins      *tagOrigins       // Internal: where custom tags were written, for warnings
+	YAMLVersion       string              // auto, 1.1, or 1.2. Empty means auto.
+	collectingAnchors bool                // Internal: skip YAML 1.1 warnings while collecting anchors
+	yaml11KeyWarns    map[string]struct{} // Internal: YAML 1.1 boolean keys already warned
+	Mode              Mode                // Marshaling mode: canonical (default) or preserve
+	MergeStrategy     MergeStrategy       // Merge strategy: shallow (default) or deep
+	EnableAnchors     bool                // Enable cross-file anchor resolution
+	anchorRegistry    *anchorRegistry     // Internal: populated during processing when cross-file anchors enabled
+	anchorPlugin      *fyamlAnchors       // Internal: Alias-Data plugin, created once per Options
+	anchorHint        *anchorHintPolicy   // Internal: names the file that defines an unknown alias when anchors are off
+	tagOrigins        *tagOrigins         // Internal: where custom tags were written, for warnings
 
 	// FollowExternalSymlinks packs file symlinks that resolve outside the pack
 	// directory. Directory symlinks are never followed. Dangling links always error.
@@ -67,6 +69,19 @@ type Options struct {
 
 	// Logging
 	Logger logger.Logger // Logger for verbose output (nil-safe: defaults to Nop())
+}
+
+// noteYAML11KeyWarn records a YAML 1.1 boolean key warning.
+// It reports whether this file position and spelling have not been warned yet.
+func (o *Options) noteYAML11KeyWarn(id string) bool {
+	if o.yaml11KeyWarns == nil {
+		o.yaml11KeyWarns = make(map[string]struct{})
+	}
+	if _, seen := o.yaml11KeyWarns[id]; seen {
+		return false
+	}
+	o.yaml11KeyWarns[id] = struct{}{}
+	return true
 }
 
 // log returns the logger, defaulting to Nop() if nil.

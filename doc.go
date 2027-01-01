@@ -41,6 +41,7 @@
 //   - ErrInvalidMergeStrategy
 //   - ErrInvalidIncludes
 //   - ErrInvalidQuote
+//   - ErrInvalidYAMLVersion
 //   - ErrInvalidIndent
 //   - ErrCheckMismatch
 //

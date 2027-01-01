@@ -66,7 +66,7 @@ func TestNormalizeYAML11Booleans(t *testing.T) {
 				t.Fatalf("Failed to parse YAML: %v", err)
 			}
 
-			normalizeYAML11Booleans(&node)
+			convertYAML11Booleans(&node, "", nil, false)
 
 			var result map[string]interface{}
 			if err := node.Load(&result); err != nil {
@@ -115,7 +115,7 @@ config:
 		t.Fatalf("Failed to parse YAML: %v", err)
 	}
 
-	normalizeYAML11Booleans(&node)
+	convertYAML11Booleans(&node, "", nil, false)
 
 	var result map[string]interface{}
 	if err := node.Load(&result); err != nil {
@@ -150,10 +150,9 @@ config:
 	}
 }
 
-func TestParseYAMLFile_ConvertBooleans_KeysAndYN(t *testing.T) {
+func TestParseYAMLFile_YAML11_KeysAndYN(t *testing.T) {
 	const src = `on:
   push: {}
-yes: kept
 enabled: on
 disabled: off
 active: yes
@@ -163,10 +162,10 @@ letter_n: n
 `
 	tests := []struct {
 		name    string
-		convert bool
+		version string
 	}{
-		{name: "without flag", convert: false},
-		{name: "with flag", convert: true},
+		{name: "yaml 1.2", version: yamlVersion12},
+		{name: "yaml 1.1", version: yamlVersion11},
 	}
 
 	for _, tt := range tests {
@@ -183,8 +182,8 @@ letter_n: n
 			}
 
 			result, err := configNode.parseYAMLFile(&Options{
-				Chroot:          absDir,
-				ConvertBooleans: tt.convert,
+				Chroot:      absDir,
+				YAMLVersion: tt.version,
 			})
 			assertNoError(t, err)
 			if result == nil || result.Kind != yaml.MappingNode {
@@ -194,42 +193,14 @@ letter_n: n
 			keys := map[string]*yaml.Node{}
 			for i := 0; i+1 < len(result.Content); i += 2 {
 				key := result.Content[i]
-				if key.ShortTag() == "!!bool" {
-					t.Errorf("mapping key %q was converted to a boolean", key.Value)
-				}
 				keys[key.Value] = result.Content[i+1]
-			}
-			for _, want := range []string{"on", "yes", "enabled", "disabled", "active", "inactive", "letter_y", "letter_n"} {
-				if _, ok := keys[want]; !ok {
-					t.Errorf("missing key %q", want)
-				}
-			}
-
-			onVal := keys["on"]
-			if onVal == nil || onVal.Kind != yaml.MappingNode {
-				t.Fatalf("key on should stay a mapping, got %#v", onVal)
-			}
-			if keys["yes"] == nil || keys["yes"].Value != "kept" {
-				t.Fatalf("key yes = %#v, want scalar %q", keys["yes"], "kept")
-			}
-
-			// Both keys survive together: converting them would collapse yes and on onto true.
-			var decoded map[string]interface{}
-			if err := result.Load(&decoded); err != nil {
-				t.Fatalf("keys yes and on should not collide: %v", err)
-			}
-			if _, ok := decoded["on"]; !ok {
-				t.Error("decoded map missing key on")
-			}
-			if _, ok := decoded["yes"]; !ok {
-				t.Error("decoded map missing key yes")
 			}
 
 			assertScalar := func(name, value string, wantBool bool) {
 				t.Helper()
 				n := keys[name]
 				if n == nil {
-					t.Fatalf("missing %s", name)
+					t.Fatalf("missing %s in %#v", name, keys)
 				}
 				if n.Value != value {
 					t.Errorf("%s = %q, want %q", name, n.Value, value)
@@ -238,7 +209,13 @@ letter_n: n
 					t.Errorf("%s bool = %v, want %v (tag %s)", name, gotBool, wantBool, n.Tag)
 				}
 			}
-			if tt.convert {
+			if tt.version == yamlVersion11 {
+				if _, ok := keys["true"]; !ok {
+					t.Fatal("YAML 1.1 should convert key on to true")
+				}
+				if keys["true"].Kind != yaml.MappingNode {
+					t.Fatalf("key true should stay a mapping, got %#v", keys["true"])
+				}
 				assertScalar("enabled", "true", true)
 				assertScalar("disabled", "false", true)
 				assertScalar("active", "true", true)
@@ -246,6 +223,9 @@ letter_n: n
 				assertScalar("letter_y", "true", true)
 				assertScalar("letter_n", "false", true)
 			} else {
+				if keys["on"] == nil || keys["on"].Kind != yaml.MappingNode {
+					t.Fatalf("key on should stay a mapping, got %#v", keys["on"])
+				}
 				assertScalar("enabled", "on", false)
 				assertScalar("disabled", "off", false)
 				assertScalar("active", "yes", false)

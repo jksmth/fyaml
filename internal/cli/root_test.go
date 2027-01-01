@@ -76,7 +76,7 @@ func TestRootCmd_VerboseFlag_Global(t *testing.T) {
 }
 
 func TestRootCmd_PackFlags(t *testing.T) {
-	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "indent", "line-width", "chroot", "merge", "mode", "normalize-values", "quote", "compact-sequences"}
+	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "yaml-version", "indent", "line-width", "chroot", "merge", "mode", "normalize-values", "quote", "compact-sequences"}
 	for _, flagName := range flags {
 		if flag := rootCmd.Flags().Lookup(flagName); flag == nil {
 			t.Errorf("flag %q should exist on rootCmd", flagName)

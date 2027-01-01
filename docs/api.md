@@ -175,6 +175,33 @@ if err != nil {
 // quote == fyaml.QuoteSingle
 ```
 
+### `ParseYAMLVersion`
+
+```go
+func ParseYAMLVersion(s string) (YAMLVersion, error)
+```
+
+Parses a YAML version string and returns the corresponding YAMLVersion type.
+
+**Parameters:**
+
+- `s` - Version string (`auto`, `1.1`, or `1.2`). An empty string is rejected. Read `1.1` as text: a YAML number parser would turn it into a float.
+
+**Returns:**
+
+- `YAMLVersion` - The parsed version constant
+- `error` - Returns `ErrInvalidYAMLVersion` if the value is invalid. The error lists the valid values.
+
+**Example:**
+
+```go
+version, err := fyaml.ParseYAMLVersion("1.1")
+if err != nil {
+    log.Fatal(err)
+}
+// version == fyaml.YAMLVersion11
+```
+
 ### `Check`
 
 ```go
@@ -277,7 +304,7 @@ type PackOptions struct {
     Includes               Includes      // Process include directives (default: IncludesOn)
     EnableAnchors          bool          // Enable anchor references across files
     FollowExternalSymlinks bool          // Pack file symlinks that resolve outside the pack directory
-    ConvertBooleans        bool          // Convert YAML 1.1 booleans
+    YAMLVersion            YAMLVersion   // auto, 1.1, or 1.2 (default: auto)
     NormalizeValues        bool          // Rewrite canonical YAML values from their resolved form
     Chroot                 string        // Security boundary for includes (default: Dir)
     Indent                 int           // Indentation spaces (default: 2)
@@ -297,7 +324,7 @@ type PackOptions struct {
 - **Includes** - Whether `!include`, `!include-text`, and `<<include()>>` directives are processed. Defaults to `IncludesOn` if empty. Each `<<include(path)>>` in a scalar is replaced in place, including when other text surrounds it and when one value holds several. With `IncludesOff`, those forms stay in the document and a warning is logged for each `!include` tag, `!include-text` tag, and scalar that contains one or more `<<include()>>` directives. A nil `Logger` drops the warning. Matches the `--includes` CLI flag.
 - **EnableAnchors** - If true, enables anchor references across different files. When enabled, anchors defined in one file can be referenced as aliases in another file. When false, an alias whose anchor is defined in another file fails with an error that names that file and `--enable-anchors`. An unknown alias that no other file defines keeps the ordinary unknown-anchor error.
 - **FollowExternalSymlinks** - If true, file symlinks whose targets resolve outside the pack directory are packed. The default (`false`) fails the pack for those links. Directory symlinks are never followed. Dangling file symlinks always fail the pack. This applies to files in the tree only; `!include`, `!include-text`, and `<<include()>>` are unchanged. Matches the `--follow-external-symlinks` CLI flag.
-- **ConvertBooleans** - If true, converts unquoted YAML 1.1 booleans (`on`/`off`, `yes`/`no`) to YAML 1.2 (`true`/`false`).
+- **YAMLVersion** - How files are read. Empty means `YAMLVersionAuto`. `YAMLVersionAuto` applies YAML 1.1 booleans only to a document that declares `%YAML 1.1`. `YAMLVersion11` reads every document as YAML 1.1, including mapping keys. A mapping key read as a YAML 1.1 boolean logs a warning with the file and line. `YAMLVersion12` ignores headers. Unknown values return `ErrInvalidYAMLVersion`. Canonical YAML writes a boolean that was read as YAML 1.1 as `true`/`false`. JSON writes a real boolean. Matches the `--yaml-version` CLI flag.
 - **NormalizeValues** - If true, canonical YAML rewrites scalars from their resolved value, for example `0755` as `493`. The default (`false`) keeps values as written. JSON output always converts values to JSON types and ignores this field. `NormalizeValues` with `ModePreserve` returns `ErrNormalizeValuesPreserve`. Matches the `--normalize-values` CLI flag.
 - **Chroot** - Security/confinement boundary for includes. If empty, defaults to Dir (current behavior). If set, allows includes from outside Dir but within Chroot. Does NOT affect what gets packed - that's still controlled by Dir. Does NOT affect path resolution - relative paths in `!include` tags remain relative to the file containing the tag.
 - **Indent** - Number of spaces for indentation. Defaults to 2 if zero. For YAML, fyaml rejects values outside 2-9 with `ErrInvalidIndent`. For JSON, any value of 1 or more is accepted.
@@ -315,7 +342,7 @@ opts := fyaml.PackOptions{
     Mode:            fyaml.ModePreserve,
     Merge:           fyaml.MergeDeep,
     EnableAnchors:   true,
-    ConvertBooleans: true,
+    YAMLVersion:     fyaml.YAMLVersion11,
     Chroot:          ".", // Allow includes from project root
     Indent:          4,
     Logger:          fyaml.NewLogger(os.Stderr, true),
@@ -408,6 +435,29 @@ type Quote string
 opts := fyaml.PackOptions{
     Dir:   "./config",
     Quote: fyaml.QuoteSingle,
+}
+```
+
+### `YAMLVersion`
+
+Selects how files are read.
+
+```go
+type YAMLVersion string
+```
+
+**Constants:**
+
+- `YAMLVersionAuto` - Honour a document's `%YAML 1.1` directive and read every other document as YAML 1.2 (default)
+- `YAMLVersion11` - Read every document as YAML 1.1
+- `YAMLVersion12` - Read every document as YAML 1.2 and ignore `%YAML` headers
+
+**Example:**
+
+```go
+opts := fyaml.PackOptions{
+    Dir:         "./config",
+    YAMLVersion: fyaml.YAMLVersion11,
 }
 ```
 
@@ -523,6 +573,7 @@ var (
     ErrInvalidMergeStrategy = errors.New("invalid merge strategy")
     ErrInvalidIncludes      = errors.New("invalid includes setting")
     ErrInvalidQuote         = errors.New("invalid quote")
+    ErrInvalidYAMLVersion   = errors.New("invalid YAML version")
     ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
     ErrInvalidIndent        = errors.New("invalid indent")
     ErrCheckMismatch        = errors.New("output mismatch")
@@ -569,6 +620,7 @@ if err != nil {
 - **ErrInvalidMergeStrategy** - Returned when `MergeStrategy` is not `MergeShallow` or `MergeDeep`
 - **ErrInvalidIncludes** - Returned when `Includes` is not `IncludesOn` or `IncludesOff`
 - **ErrInvalidQuote** - Returned when `Quote` is not `QuoteSingle`, `QuoteDouble`, or `QuoteLegacy`
+- **ErrInvalidYAMLVersion** - Returned when `YAMLVersion` is not `auto`, `1.1`, or `1.2`
 - **ErrNormalizeValuesPreserve** - Returned when `NormalizeValues` is true and `Mode` is `ModePreserve`
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
@@ -596,7 +648,7 @@ result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
     Mode:            fyaml.ModePreserve,
     Merge:           fyaml.MergeDeep,
     EnableAnchors:   true,
-    ConvertBooleans: true,
+    YAMLVersion:     fyaml.YAMLVersion11,
     Indent:          4,
     Logger:          fyaml.NewLogger(os.Stderr, true),
 })

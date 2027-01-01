@@ -30,6 +30,7 @@ import (
 //   - Mode defaults to ModeCanonical
 //   - Merge defaults to MergeShallow
 //   - Includes defaults to IncludesOn
+//   - YAMLVersion defaults to YAMLVersionAuto
 //   - NormalizeValues defaults to false
 //   - Indent defaults to 2
 //   - Quote defaults to QuoteLegacy
@@ -62,6 +63,9 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	if opts.Includes == "" {
 		opts.Includes = IncludesOn
 	}
+	if opts.YAMLVersion == "" {
+		opts.YAMLVersion = YAMLVersionAuto
+	}
 	if opts.Quote == "" {
 		opts.Quote = QuoteLegacy
 	}
@@ -93,6 +97,10 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	// Validate includes
 	if opts.Includes != IncludesOn && opts.Includes != IncludesOff {
 		return nil, fmt.Errorf("%w: %q (must be 'on' or 'off')", ErrInvalidIncludes, opts.Includes)
+	}
+
+	if opts.YAMLVersion != YAMLVersionAuto && opts.YAMLVersion != YAMLVersion11 && opts.YAMLVersion != YAMLVersion12 {
+		return nil, fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, opts.YAMLVersion)
 	}
 
 	if opts.NormalizeValues && opts.Mode == ModePreserve {
@@ -157,7 +165,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		EnableIncludes:         opts.Includes == IncludesOn,
 		Chroot:                 chroot,
 		PackDir:                absDir,
-		ConvertBooleans:        opts.ConvertBooleans,
+		YAMLVersion:            string(opts.YAMLVersion),
 		NormalizeValues:        opts.NormalizeValues,
 		Mode:                   mode,
 		MergeStrategy:          mergeStrategy,

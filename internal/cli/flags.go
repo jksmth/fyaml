@@ -82,8 +82,10 @@ func registerPackFlags(cmd *cobra.Command) {
 		"Process !include, !include-text, and <<include(file)>>")
 	cmd.Flags().BoolVar(&enableIncludes, "enable-includes", true,
 		"Alias for --includes")
+	cmd.Flags().StringVar(&yamlVersion, "yaml-version", "auto",
+		"YAML version used to read files: auto, 1.1, or 1.2")
 	cmd.Flags().BoolVar(&convertBooleans, "convert-booleans", false,
-		"Convert unquoted YAML 1.1 boolean values (on/off, yes/no) to true/false")
+		"Alias for --yaml-version 1.1; false is --yaml-version 1.2")
 	cmd.Flags().BoolVar(&enableAnchors, "enable-anchors", false,
 		"Enable anchor references across different files")
 	cmd.Flags().BoolVar(&followExternalSymlinks, "follow-external-symlinks", false,

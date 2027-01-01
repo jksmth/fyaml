@@ -344,6 +344,7 @@ func resetPackFlags(t *testing.T) {
 	set("includes", "true")
 	set("enable-includes", "true")
 	set("enable-anchors", "false")
+	set("yaml-version", "auto")
 	set("convert-booleans", "false")
 	set("normalize-values", "false")
 	set("verbose", "false")
@@ -388,7 +389,7 @@ func setCLIFlag(t *testing.T, name, value string) {
 func clearIncludesFlagChanged() {
 	for _, name := range []string{
 		"includes", "enable-includes", "no-includes", "no-enable-includes",
-		"check", "convert-booleans", "normalize-values", "enable-anchors", "follow-external-symlinks",
+		"check", "convert-booleans", "yaml-version", "normalize-values", "enable-anchors", "follow-external-symlinks",
 		"compact-sequences", "verbose", "no-check", "no-convert-booleans", "no-normalize-values",
 		"no-enable-anchors", "no-follow-external-symlinks", "no-compact-sequences",
 		"no-verbose", "dir", "output", "format", "mode", "merge", "chroot",
@@ -426,6 +427,7 @@ func restorePackFlags(t *testing.T) {
 	origEnableIncludes := enableIncludes
 	origAnchors := enableAnchors
 	origBooleans := convertBooleans
+	origYAMLVersion := yamlVersion
 	origNormalize := normalizeValues
 	origCheck := check
 	origCompact := compactSequences
@@ -447,6 +449,7 @@ func restorePackFlags(t *testing.T) {
 		enableIncludes = origEnableIncludes
 		enableAnchors = origAnchors
 		convertBooleans = origBooleans
+		yamlVersion = origYAMLVersion
 		normalizeValues = origNormalize
 		check = origCheck
 		compactSequences = origCompact
@@ -478,6 +481,7 @@ func restorePackFlags(t *testing.T) {
 		clearIncludesFlagChanged()
 		set("enable-anchors", onOff(origAnchors))
 		set("convert-booleans", onOff(origBooleans))
+		set("yaml-version", origYAMLVersion)
 		set("normalize-values", onOff(origNormalize))
 		set("check", onOff(origCheck))
 		set("compact-sequences", onOff(origCompact))

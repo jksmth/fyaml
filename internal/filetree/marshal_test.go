@@ -23,10 +23,10 @@ func TestOptions_Log(t *testing.T) {
 
 	t.Run("nil logger", func(t *testing.T) {
 		opts := &Options{
-			EnableIncludes:  false,
-			Chroot:        "/tmp",
-			ConvertBooleans: false,
-			Logger:          nil,
+			EnableIncludes: false,
+			Chroot:         "/tmp",
+			YAMLVersion:    yamlVersion12,
+			Logger:         nil,
 		}
 		log := opts.log()
 		if log == nil {
@@ -40,10 +40,10 @@ func TestOptions_Log(t *testing.T) {
 		var buf strings.Builder
 		testLogger := logger.New(&buf, true)
 		opts := &Options{
-			EnableIncludes:  false,
-			Chroot:        "/tmp",
-			ConvertBooleans: false,
-			Logger:          testLogger,
+			EnableIncludes: false,
+			Chroot:         "/tmp",
+			YAMLVersion:    yamlVersion12,
+			Logger:         testLogger,
 		}
 		log := opts.log()
 		if log != testLogger {
@@ -66,7 +66,7 @@ func TestMarshal_DefaultsToCanonical(t *testing.T) {
 
 	opts := &Options{
 		Chroot: tmpDir,
-		Logger:   logger.Nop(),
+		Logger: logger.Nop(),
 	}
 
 	result, err := tree.Marshal(opts)
@@ -119,8 +119,8 @@ func TestMarshal_InvalidYAML(t *testing.T) {
 
 			opts := &Options{
 				Chroot: tmpDir,
-				Mode:     tt.mode,
-				Logger:   logger.Nop(),
+				Mode:   tt.mode,
+				Logger: logger.Nop(),
 			}
 
 			_, err = tree.Marshal(opts)
@@ -155,8 +155,8 @@ func TestMarshal_FormatYAMLError_ParserError(t *testing.T) {
 
 			opts := &Options{
 				Chroot: tmpDir,
-				Mode:     tt.mode,
-				Logger:   logger.Nop(),
+				Mode:   tt.mode,
+				Logger: logger.Nop(),
 			}
 
 			_, err = tree.Marshal(opts)
@@ -192,7 +192,7 @@ func TestMarshal_WithIncludes_ErrorCases(t *testing.T) {
 
 			opts := &Options{
 				EnableIncludes: true,
-				Chroot:       absDir,
+				Chroot:         absDir,
 				Mode:           tt.mode,
 				Logger:         logger.Nop(),
 			}
@@ -245,8 +245,8 @@ func TestMarshal_FileReadError(t *testing.T) {
 
 			opts := &Options{
 				Chroot: tmpDir,
-				Mode:     tt.mode,
-				Logger:   logger.Nop(),
+				Mode:   tt.mode,
+				Logger: logger.Nop(),
 			}
 
 			_, err2 := testNode.marshalLeafNode(opts)
@@ -282,8 +282,8 @@ func TestMarshal_NonMapTypeError(t *testing.T) {
 
 			opts := &Options{
 				Chroot: tmpDir,
-				Mode:     tt.mode,
-				Logger:   logger.Nop(),
+				Mode:   tt.mode,
+				Logger: logger.Nop(),
 			}
 
 			_, err = dirNode.Marshal(opts)

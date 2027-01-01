@@ -961,7 +961,7 @@ func TestLoadFileFragment_EmptyAndNullDocuments(t *testing.T) {
 			}
 			t.Run(label, func(t *testing.T) {
 				writeIncludeFile(t, tmpDir, "piece.yml", tc.content)
-				fragment, err := loadFileFragment("piece.yml", tmpDir, absDir, opts)
+				fragment, _, err := loadFileFragment("piece.yml", tmpDir, absDir, opts)
 				if err != nil {
 					t.Fatalf("loadFileFragment() error = %v", err)
 				}
@@ -1776,7 +1776,7 @@ func TestLoadFileFragment_UnsupportedYAMLVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeIncludeFile(t, tmpDir, "piece.yml", "%YAML 2.0\n---\nport: 80\n")
-	_, err = loadFileFragment("piece.yml", tmpDir, absDir, nil)
+	_, _, err = loadFileFragment("piece.yml", tmpDir, absDir, nil)
 	if err == nil || !strings.Contains(err.Error(), "piece.yml") || !strings.Contains(err.Error(), "incompatible YAML document") {
 		t.Fatalf("error = %v", err)
 	}
@@ -1788,7 +1788,7 @@ func TestLoadFileFragment_ChrootNotDirectory(t *testing.T) {
 	if err := os.WriteFile(chrootFile, []byte("x"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := loadFileFragment("child.yml", chrootFile, chrootFile, nil)
+	_, _, err := loadFileFragment("child.yml", chrootFile, chrootFile, nil)
 	if err == nil || !strings.Contains(err.Error(), "could not open chroot") {
 		t.Fatalf("error = %v", err)
 	}
@@ -1820,7 +1820,7 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("alias from caller table", func(t *testing.T) {
 		writeIncludeFile(t, tmpDir, "piece.yml", "local: &local\n  n: 1\ncross: *shared\nalso: *local\n")
-		fragment, err := loadFileFragment("piece.yml", tmpDir, absDir, []yaml.Option{yaml.WithPlugin(plugin)})
+		fragment, _, err := loadFileFragment("piece.yml", tmpDir, absDir, []yaml.Option{yaml.WithPlugin(plugin)})
 		if err != nil {
 			t.Fatalf("loadFileFragment() error = %v", err)
 		}
@@ -1843,7 +1843,7 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("plain document", func(t *testing.T) {
 		writeIncludeFile(t, tmpDir, "plain.yml", "key: value\n")
-		fragment, err := loadFileFragment("plain.yml", tmpDir, absDir, opts)
+		fragment, _, err := loadFileFragment("plain.yml", tmpDir, absDir, opts)
 		if err != nil {
 			t.Fatalf("loadFileFragment() error = %v", err)
 		}
@@ -1854,7 +1854,7 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("explicit null document", func(t *testing.T) {
 		writeIncludeFile(t, tmpDir, "null.yml", "---\n")
-		fragment, err := loadFileFragment("null.yml", tmpDir, absDir, opts)
+		fragment, _, err := loadFileFragment("null.yml", tmpDir, absDir, opts)
 		if err != nil {
 			t.Fatalf("loadFileFragment() error = %v", err)
 		}
@@ -1865,7 +1865,7 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("invalid yaml", func(t *testing.T) {
 		writeIncludeFile(t, tmpDir, "bad.yml", "key: [unclosed\n")
-		_, err := loadFileFragment("bad.yml", tmpDir, absDir, opts)
+		_, _, err := loadFileFragment("bad.yml", tmpDir, absDir, opts)
 		if err == nil || !strings.Contains(err.Error(), "failed to parse YAML/JSON in bad.yml") {
 			t.Fatalf("error = %v, want parse failure for bad.yml", err)
 		}
@@ -1873,7 +1873,7 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("empty file", func(t *testing.T) {
 		writeIncludeFile(t, tmpDir, "empty.yml", "")
-		fragment, err := loadFileFragment("empty.yml", tmpDir, absDir, opts)
+		fragment, _, err := loadFileFragment("empty.yml", tmpDir, absDir, opts)
 		if err != nil {
 			t.Fatalf("loadFileFragment() error = %v", err)
 		}
@@ -1883,14 +1883,14 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 	})
 
 	t.Run("missing file", func(t *testing.T) {
-		_, err := loadFileFragment("missing.yml", tmpDir, absDir, opts)
+		_, _, err := loadFileFragment("missing.yml", tmpDir, absDir, opts)
 		if err == nil || !strings.Contains(err.Error(), "could not open missing.yml for inclusion") {
 			t.Fatalf("error = %v, want could not open missing.yml", err)
 		}
 	})
 
 	t.Run("chroot escape", func(t *testing.T) {
-		_, err := loadFileFragment("../outside.yml", tmpDir, absDir, opts)
+		_, _, err := loadFileFragment("../outside.yml", tmpDir, absDir, opts)
 		if err == nil || !strings.Contains(err.Error(), "escapes chroot boundary") {
 			t.Fatalf("error = %v, want escapes chroot boundary", err)
 		}
@@ -1898,7 +1898,7 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 
 	t.Run("dotted name is inside chroot", func(t *testing.T) {
 		writeIncludeFile(t, tmpDir, "..hidden.yml", "ok: 1\n")
-		fragment, err := loadFileFragment("..hidden.yml", tmpDir, absDir, opts)
+		fragment, _, err := loadFileFragment("..hidden.yml", tmpDir, absDir, opts)
 		if err != nil {
 			t.Fatalf("loadFileFragment(..hidden.yml) error = %v", err)
 		}
@@ -1910,6 +1910,60 @@ func TestLoadFileFragment_WithOptions(t *testing.T) {
 			t.Errorf("ok = %v, want 1", decoded["ok"])
 		}
 	})
+}
+
+func TestLoadFileFragment_ReturnsReadBytes(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const content = "%YAML 1.1\n---\nenabled: yes\n"
+	writeIncludeFile(t, tmpDir, "piece.yml", content)
+	_, data, err := loadFileFragment("piece.yml", tmpDir, absDir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != content {
+		t.Fatalf("data = %q, want the bytes that were parsed", data)
+	}
+}
+
+func TestProcessIncludesInFileWithApply_PassesLoadedBytes(t *testing.T) {
+	tmpDir := t.TempDir()
+	absDir, err := filepath.Abs(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const content = "%YAML 1.1\n---\nenabled: yes\n"
+	writeIncludeFile(t, tmpDir, "piece.yml", content)
+	writeIncludeFile(t, tmpDir, "app.yml", "piece: !include piece.yml\n")
+
+	raw, err := os.ReadFile(filepath.Join(tmpDir, "app.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var node yaml.Node
+	if err := yaml.Load(raw, &node); err != nil {
+		t.Fatal(err)
+	}
+
+	var gotPath string
+	var gotData []byte
+	err = ProcessIncludesInFileWithApply(&node, filepath.Join(tmpDir, "app.yml"), tmpDir, absDir, absDir, nil, func(_ *yaml.Node, absPath string, data []byte) error {
+		gotPath = absPath
+		gotData = append([]byte(nil), data...)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(gotPath) != "piece.yml" {
+		t.Fatalf("absPath = %q, want piece.yml", gotPath)
+	}
+	if string(gotData) != content {
+		t.Fatalf("data = %q, want the included file bytes", gotData)
+	}
 }
 
 func TestProcessIncludesInFileWithOptions_AliasCycleAndChroot(t *testing.T) {
