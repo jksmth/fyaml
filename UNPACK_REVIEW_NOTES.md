@@ -77,7 +77,7 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 | A3 top-level map in the result | done | Empty path in `Splits` and `Reordered`. `RootReordered` removed. |
 | A4 list-form errors | done | `ErrListSplitUnsupported` removed. The message no longer names an issue number. |
 | A5 invalid input errors | done | The parser error is wrapped, so `errors.As` works. |
-| Low items and dead code | in progress | Done: trailing-slash symlink, `foo` with `foo.yml`. |
+| Low items and dead code | in progress | Done: trailing-slash symlink, `foo` with `foo.yml`, Windows name characters. |
 | Docs | not started | `docs/usage/unpack.md`, `docs/api.md`, `docs/reference.md`. Updated with each fix. |
 
 ### Left alone on purpose

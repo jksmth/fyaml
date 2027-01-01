@@ -3,6 +3,7 @@ package fyaml
 import (
 	"errors"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"go.yaml.in/yaml/v4"
@@ -58,6 +59,15 @@ func TestJoinPath_ParsesAsSplit(t *testing.T) {
 			if parent != "" && len(got) != 2 {
 				t.Errorf("%q has %d segments, want 2", path, len(got))
 			}
+		}
+	}
+}
+
+func TestUnsafeNameReason_WindowsCharacters(t *testing.T) {
+	for _, name := range []string{"a<b", "a>b", "build:linux", `say"hi`, "a|b", "a?b", "a*b"} {
+		reason, _ := unsafeNameReason(name)
+		if got, want := reason == UnpackReasonUnsafeName, runtime.GOOS == "windows"; got != want {
+			t.Errorf("unsafeNameReason(%q) unsafe = %v, want %v on %s", name, got, want, runtime.GOOS)
 		}
 	}
 }

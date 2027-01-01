@@ -1,6 +1,7 @@
 package fyaml
 
 import (
+	"runtime"
 	"strings"
 	"unicode"
 
@@ -46,6 +47,12 @@ func unsafeNameReason(name string) (UnpackReason, string) {
 	}
 	if strings.HasSuffix(name, " ") || strings.HasSuffix(name, ".") {
 		return UnpackReasonUnsafeName, "unsafe file name"
+	}
+	// Windows rejects these characters, or reads : as part of another file. They
+	// work elsewhere and keys such as build:linux are common, so only Windows
+	// keeps them in the parent file.
+	if runtime.GOOS == "windows" && strings.ContainsAny(name, `<>:"|?*`) {
+		return UnpackReasonUnsafeName, "unsafe file name on Windows"
 	}
 	if windowsReservedName(name) {
 		return UnpackReasonUnsafeName, "unsafe file name"
