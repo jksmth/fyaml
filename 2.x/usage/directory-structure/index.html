@@ -1142,7 +1142,7 @@
 <h1 id="directory-structure-rules">Directory Structure Rules</h1>
 <p><strong>Note:</strong> Files and directories are processed in alphabetical order (deterministic across operating systems). This means <code>@</code> directories are processed before regular files (because <code>@</code> sorts before letters), and within each category, items are sorted alphabetically.</p>
 <h2 id="merge-behavior">Merge Behavior</h2>
-<p>When multiple files contribute to the same key (e.g., root-level files, <code>@</code> files, or <code>@</code> directories), fyaml supports two merge strategies:</p>
+<p>When multiple files contribute to the same key (e.g., root-level files, <code>@</code> files, or <code>@</code> directories), fyaml supports two merge strategies. Keys are the same key when they have the same type and value, so <code>1</code> and <code>"1"</code> stay separate while <code>1</code> and <code>0x1</code> merge:</p>
 <ul>
 <li><strong>Shallow merge</strong> (default): The later file's value completely replaces the earlier one. Nested maps are not merged recursively.</li>
 <li><strong>Deep merge</strong>: Nested maps are merged recursively, only replacing values at the leaf level. Non-map values are replaced (shallow behavior).</li>
