@@ -389,7 +389,7 @@ type UnpackPackBack struct {
 
 `Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is only a description when the key is an alias or not a scalar, because `--split` can't name those. `Reordered` lists the maps whose keys will pack in file name order. In `Splits` and `Reordered`, the top-level map has an empty path. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. Slice fields are never nil; an unused list is an empty slice. Every reported path uses `--split` syntax, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`.
 
-The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases.
+The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases. `Summary()` prints `kept PATH: reason` for a surprising stay. Expected stays such as `not-selected`, `scalar`, `list`, `alias`, `no-map-children`, and `not-extracted` stay in `Kept` and in debug logging.
 
 `UnpackReason` values are stable machine codes:
 

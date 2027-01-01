@@ -80,7 +80,7 @@ Unpack refuses a destination that is a symlink. Writes go through the destinatio
 
 ## What stays in the parent file
 
-Unpack splits only map values. Every key left in a parent `@` file, at the root and at every opened nested level, stays there and is reported as `kept PATH: reason`:
+Unpack splits only map values. Every key left in a parent `@` file, at the root and at every opened nested level, stays there. `UnpackResult.Kept` lists each one. The summary prints `kept PATH: reason` for a surprising stay, such as a comment, an unsafe name, a collision, a non-string key, an empty map, an anchor, alias order, or a key or value style a file or folder can't hold. Expected stays such as a scalar, a list, an alias, an unselected key, a map with no map children, or a map whose children could not be split stay in `Kept` and in `--verbose` debug output:
 
 - scalars and lists
 - a map that carries an anchor on the node itself

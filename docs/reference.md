@@ -187,7 +187,7 @@ Unpack flags are registered only on `unpack`. Pack flags are not accepted.
 - A `--split` pattern that matches nothing is an error, and the message names the pattern.
 - A top-level list or scalar is an error, and unpack writes nothing: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
 - `--split 'services.*.environment'` splits one level inside each service environment.
-- Kept entries are reported as `kept PATH: reason`.
+- `Kept` lists every entry left in a parent `@` file. The summary prints `kept PATH: reason` for a surprising stay. Expected stays such as a scalar, a list, an alias, an unselected key, a map with no map children, or a map whose children could not be split stay in `Kept` and in `--verbose` debug output.
 - A key kept because its quoting, tag, or a file-name quote would change it is reported as `kept PATH: its quoting can't be kept in a file name`, `kept PATH: its tag can't be kept in a file name`, or `kept PATH: a file name would quote this key`.
 - An empty map, a flow-style map, or a map whose explicit tag a file or folder can't hold stays in the parent and is reported as `kept PATH: empty map`, `kept PATH: flow style can't be kept in a file`, `kept PATH: flow style can't be kept in a folder`, `kept PATH: a !!map tag can't be kept in a file`, or `kept PATH: its tag can't be kept in a folder`.
 - `!include` is never reconstructed.

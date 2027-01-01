@@ -90,7 +90,9 @@ func formatUnpackSummary(result *UnpackResult) string {
 		fmt.Fprintf(&b, "split %s into %s\n", mapLabel(s.Path), strings.Join(splitSummaryNames(s.Files), ", "))
 	}
 	for _, k := range result.Kept {
-		fmt.Fprintf(&b, "kept %s: %s\n", k.Path, k.Message)
+		if surprisingStay(k.Reason) {
+			fmt.Fprintf(&b, "kept %s: %s\n", k.Path, k.Message)
+		}
 	}
 	if result.emptyRoot {
 		fmt.Fprintf(&b, "empty map: wrote %s\n", emptyRootFile(result))
@@ -100,6 +102,18 @@ func formatUnpackSummary(result *UnpackResult) string {
 	}
 	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", shellQuote(result.PackBack.Options.Dir), strings.Join(result.PackBack.Flags, " "))
 	return b.String()
+}
+
+// surprisingStay reports whether Summary prints this stay. Expected stays such
+// as a scalar or an unselected key stay in UnpackResult.Kept and in debug logs.
+func surprisingStay(reason UnpackReason) bool {
+	switch reason {
+	case UnpackReasonNotSelected, UnpackReasonScalar, UnpackReasonList, UnpackReasonAlias,
+		UnpackReasonNoMapChildren, UnpackReasonNotExtracted:
+		return false
+	default:
+		return true
+	}
 }
 
 // mapLabel names a map in the summary. The top-level map has an empty path.

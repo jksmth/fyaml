@@ -23,12 +23,12 @@ func TestUnpack_StayReasons(t *testing.T) {
 	}{
 		{
 			name: "not selected", body: "name: ci\njobs:\n  build:\n    x: 1\n",
-			split: []string{"jobs"}, want: []string{"kept name: not selected by --split"},
+			split: []string{"jobs"},
 			reason: UnpackReasonNotSelected, path: "name", parent: "@.yml", present: "name: ci",
 		},
 		{
 			name: "not a map", body: "jobs:\n  build:\n    x: 1\n  name: ci\n",
-			split: []string{"jobs"}, want: []string{"kept jobs.name: scalar"},
+			split: []string{"jobs"},
 			reason: UnpackReasonScalar, path: "jobs.name", parent: filepath.Join("jobs", "@.yml"), present: "name: ci",
 		},
 		{

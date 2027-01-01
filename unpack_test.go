@@ -212,8 +212,17 @@ func TestUnpack_HelmAndPrometheusLayout(t *testing.T) {
 
 	promDest := unpackDest(t)
 	prom := unpackTo(t, "testdata/unpack/prometheus.yml", promDest, UnpackOptions{})
-	if !strings.Contains(prom.Summary(), "kept groups: list") {
-		t.Errorf("summary:\n%s", prom.Summary())
+	found := false
+	for _, k := range prom.Kept {
+		if k.Path == "groups" && k.Reason == UnpackReasonList {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("Kept = %#v, want groups list", prom.Kept)
+	}
+	if strings.Contains(prom.Summary(), "kept groups: list") {
+		t.Errorf("summary should omit an expected list stay:\n%s", prom.Summary())
 	}
 	entries, err := os.ReadDir(promDest)
 	if err != nil {
