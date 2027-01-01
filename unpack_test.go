@@ -178,7 +178,7 @@ func TestUnpack_GoldenSummaries(t *testing.T) {
 func TestUnpack_CommentedActionsKeepsCommentedJob(t *testing.T) {
 	dest := unpackDest(t)
 	result := unpackTo(t, "testdata/unpack/actions-commented.yml", dest, UnpackOptions{Split: []string{"jobs"}})
-	if !strings.Contains(result.Summary(), "kept jobs.lint: has a comment that a folder can't hold") {
+	if !strings.Contains(result.Summary(), "kept jobs.lint: has a comment that a file or folder can't hold") {
 		t.Errorf("summary missing comment stay:\n%s", result.Summary())
 	}
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "lint.yml")); err == nil {

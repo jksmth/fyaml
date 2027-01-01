@@ -43,7 +43,7 @@ func TestUnpack_StayReasons(t *testing.T) {
 		},
 		{
 			name: "comment", body: "jobs:\n  # lint job\n  lint:\n    y: 2\n  build:\n    x: 1\n",
-			split: []string{"jobs"}, want: []string{"kept jobs.lint: has a comment that a folder can't hold"},
+			split: []string{"jobs"}, want: []string{"kept jobs.lint: has a comment that a file or folder can't hold"},
 			reason: UnpackReasonComment, path: "jobs.lint", parent: filepath.Join("jobs", "@.yml"), present: "# lint job",
 		},
 		{

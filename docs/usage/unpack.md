@@ -84,7 +84,7 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 
 - scalars and lists
 - a map that carries an anchor on the node itself
-- a key with a head, line, or foot comment, or a value node with such a comment (`kept jobs.lint: has a comment that a folder can't hold`)
+- a key with a head, line, or foot comment, or a value node with such a comment (`kept jobs.lint: has a comment that a file or folder can't hold`)
 - a map whose comments would not all survive in a file of its own, such as two trailing comments at different indentations (`kept jobs: a folder would lose a comment inside it`). Other comments inside a value do not block a split
 - a key that is unsafe as a file name (`/`, `\`, empty, leading `@` or `.`, `.` or `..`, NUL, a trailing space or dot, a Windows reserved name such as `CON` or `COM1`, or a file name whose key plus extension is longer than 255 bytes). On Windows this also covers `<`, `>`, `:`, `"`, `|`, `?`, and `*`, so a key such as `build:linux` splits on Linux and macOS but stays in the parent file on Windows
 - a non-string key

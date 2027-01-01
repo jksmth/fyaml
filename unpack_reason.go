@@ -18,7 +18,7 @@ func extractBlockReason(key, val *yaml.Node) (UnpackReason, string) {
 		return reason, msg
 	}
 	if nodeHasComment(key) || nodeHasComment(val) {
-		return UnpackReasonComment, "has a comment that a folder can't hold"
+		return UnpackReasonComment, "has a comment that a file or folder can't hold"
 	}
 	if reason, msg := derivedKeyStay(key); reason != "" {
 		return reason, msg
