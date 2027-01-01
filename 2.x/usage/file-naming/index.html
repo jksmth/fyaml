@@ -1141,6 +1141,7 @@
 <li><code>entity-item.yaml</code> → key: <code>entity-item</code></li>
 <li><code>config.json</code> → key: <code>config</code></li>
 </ul>
+<p>A name that YAML would read as a boolean, null, or number is quoted in the packed file, so <code>no.yml</code> becomes <code>'no':</code> by default. <code>--quote</code> chooses those quotes. The same rule applies to directory names, in both canonical and preserve mode.</p>
 <p><strong>Exceptions:</strong></p>
 <ul>
 <li>Root-level files: filename is ignored, contents merge directly</li>

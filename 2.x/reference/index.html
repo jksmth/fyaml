@@ -2566,6 +2566,7 @@
 <li>Comments are preserved in YAML output</li>
 <li>Deterministic output (same input always produces same output)</li>
 <li>YAML syntax may be normalized (e.g., merge keys <code>&lt;&lt;:</code> are printed without the explicit <code>!!merge</code> tag)</li>
+<li>Keys created from file or directory names are quoted when a plain scalar would be read as something other than a string. Authored keys inside files stay as written</li>
 <li>Ideal for maintaining documentation in comments and preserving the authored structure from source files</li>
 </ul>
 <p><strong>Interaction with JSON Output:</strong></p>
