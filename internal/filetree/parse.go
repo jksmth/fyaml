@@ -74,6 +74,7 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	buf = normalizeNewlines(buf)
 
 	// With folder or global anchors, the plugin resolves aliases against earlier
 	// anchors in this document, then the scoped registry. Document scope keeps

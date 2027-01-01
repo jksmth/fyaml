@@ -2,6 +2,7 @@ package filetree
 
 import (
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -845,15 +846,13 @@ func TestMarshalPreserve_DeepMerge(t *testing.T) {
 }
 
 func TestMarshal_FilenameKeysStayStrings(t *testing.T) {
-	tmpDir := createTestDir(t, map[string]string{
+	files := map[string]string{
 		"dir/no.yml":    "flag: no\n",
 		"dir/yes.yml":   "flag: yes\n",
 		"dir/on.yml":    "flag: on\n",
 		"dir/off.yml":   "flag: off\n",
 		"dir/y.yml":     "flag: y\n",
 		"dir/n.yml":     "flag: n\n",
-		"dir/Yes.yml":   "flag: Yes\n",
-		"dir/NO.yml":    "flag: NO\n",
 		"dir/true.yml":  "flag: true\n",
 		"dir/null.yml":  "flag: null\n",
 		"dir/~.yml":     "flag: ~\n",
@@ -861,12 +860,19 @@ func TestMarshal_FilenameKeysStayStrings(t *testing.T) {
 		"dir/1.0.yml":   "flag: 1.0\n",
 		"dir/plain.yml": "no: authored\nyes: authored\n123: authored\n",
 		"off/item.yml":  "flag: dir\n",
-	}, nil)
-
+	}
 	quoted := []string{
 		"'no':", "'yes':", "'on':", "'off':", "'y':", "'n':",
-		"'Yes':", "'NO':", "'true':", "'null':", "'~':", "'123':", "'1.0':",
+		"'true':", "'null':", "'~':", "'123':", "'1.0':",
 	}
+	// Windows file names are case-insensitive, so Yes.yml and yes.yml cannot
+	// both exist. The lower-case names still check quoting.
+	if runtime.GOOS != "windows" {
+		files["dir/Yes.yml"] = "flag: Yes\n"
+		files["dir/NO.yml"] = "flag: NO\n"
+		quoted = append(quoted, "'Yes':", "'NO':")
+	}
+	tmpDir := createTestDir(t, files, nil)
 
 	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
 		t.Run(string(mode), func(t *testing.T) {

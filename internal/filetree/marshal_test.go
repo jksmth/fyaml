@@ -3,6 +3,7 @@ package filetree
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -223,6 +224,9 @@ func TestMarshal_FileReadError(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" {
+				t.Skip("file mode 0000 does not make a file unreadable on Windows")
+			}
 			tmpDir := createTestDir(t, map[string]string{
 				"test.yml": "key: value",
 			}, nil)

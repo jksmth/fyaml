@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -339,22 +340,25 @@ func TestUnpack_YAMLVersionMatchesPack(t *testing.T) {
 func TestUnpack_YAML11PlainKeyMatchesPack(t *testing.T) {
 	// Pack quotes a file named 0:30.yml under YAML 1.1, so a plain key 0:30
 	// cannot become that file without changing when the tree is packed back.
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "jobs"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "jobs", "0:30.yml"), []byte("x: 1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "jobs", "ok.yml"), []byte("y: 2\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	packed, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve, YAMLVersion: YAMLVersion11})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(packed), "'0:30':") {
-		t.Fatalf("pack should quote filename key 0:30 under YAML 1.1:\n%s", packed)
+	// Windows does not allow ':' in a file name, so that half runs elsewhere.
+	if runtime.GOOS != "windows" {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "jobs"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "jobs", "0:30.yml"), []byte("x: 1\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "jobs", "ok.yml"), []byte("y: 2\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		packed, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve, YAMLVersion: YAMLVersion11})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(packed), "'0:30':") {
+			t.Fatalf("pack should quote filename key 0:30 under YAML 1.1:\n%s", packed)
+		}
 	}
 
 	file := writeUnpackInput(t, "in.yml", "jobs:\n  0:30:\n    x: 1\n  ok:\n    y: 2\n")
@@ -366,6 +370,17 @@ func TestUnpack_YAML11PlainKeyMatchesPack(t *testing.T) {
 	}
 	if !strings.Contains(result.Summary(), "kept jobs.0:30: a file name would quote this key") {
 		t.Fatalf("unpack should keep plain key 0:30, matching pack:\n%s", result.Summary())
+	}
+}
+
+func TestUnpack_CRLFKeepsComments(t *testing.T) {
+	body := "# CI workflow\r\nname: CI\r\njobs:\r\n  build:\r\n    x: 1\r\n"
+	file := writeUnpackInput(t, "crlf.yml", body)
+	dest := unpackDest(t)
+	unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	packed := packPreserve(t, dest)
+	if !strings.Contains(string(packed), "# CI workflow") {
+		t.Fatalf("CRLF input lost the first comment:\n%s", packed)
 	}
 }
 
