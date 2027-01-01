@@ -29,7 +29,9 @@ Pack then merges both copies without a warning, and the file wins where they ove
 - Changing `A` in the old `jobs/build/env.yml` has no effect.
 - **Deleting `steps` from the new `jobs/build.yml` has no effect either.** The old `jobs/build/steps.yml` puts it back.
 
-So neither copy is safe to edit alone, and `left in place` is the only hint. Any re-run that changes the split, finer or coarser, leaves the folder in this state.
+Whether this re-run succeeds at all depends on key order in the input. With `steps` listed before `env`, the same two commands are refused, naming the old files.
+
+So neither copy is safe to edit alone, and `left in place` is the only hint. A finer re-run leaves the folder in the same state.
 
 ### Why it happens
 
@@ -43,7 +45,7 @@ Without `--force` there is a simple answer for each case: delete the folder and 
 - That copy and the `left in place` list cover the whole destination, including `.git` (M3).
 - An overwritten `0600` file becomes `0644` (M4).
 - Rollback has the same flaw as M1: a failure part-way can remove files this run didn't create.
-- About 330 of the 2,748 non-test lines are only there for `--force`, plus roughly half of `unpack_fs_test.go`.
+- About 330 of the 2,394 non-test lines left after the fixes are only there for `--force`: 305 in functions nothing else uses, and the rest in the option, flag, result fields, summary and branches. Dropping it also removes most of the filesystem tests.
 
 ### What #165 got wrong
 
@@ -80,9 +82,16 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 | Low items and dead code | done | Trailing-slash symlink, `foo` with `foo.yml`, Windows name characters, cancellation errors, quoted folder in the summary, unused helpers. |
 | Docs | done | Usage, API, and reference pages, and the command help. |
 
+Non-test lines in the unpack files: 2,748 before, 2,394 after.
+
+### Known limits after the fixes
+
+- A split is refused when it would make an alias read a different anchor of the same name (C2).
+- A file is refused when pack itself would drop a comment from the top-level `@` file. Nothing can be kept whole above that level.
+
 ### Left alone on purpose
 
-- H1, M3, M4 and all other `--force` behaviour, until the decision above.
+- H1, M3, M4 and all other `--force` behaviour, until the decision above. `checkPlannedDirs` and `checkDestSymlinks` only matter with `--force`, so they stay too.
 - C3 (pack writes `null` for chained cross-file aliases) and duplicate keys in preserve-mode pack. Both go in a separate PR.
 
 ### Interaction with C3
