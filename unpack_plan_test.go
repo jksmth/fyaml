@@ -506,6 +506,16 @@ jobs:
 	}
 	assertPackBack(t, file, dest)
 
+	file = writeUnpackInput(t, "ordered-chain.yml", "jobs:\n  a:\n    def: &p\n      x: 1\n  b:\n    def: &q\n      u: *p\n  c:\n    use: *q\n")
+	dest = unpackDest(t)
+	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	for _, name := range []string{"a.yml", "b.yml", "c.yml"} {
+		if _, err := os.Stat(filepath.Join(dest, "jobs", name)); err != nil {
+			t.Fatalf("chained alias should split into jobs/%s: %v\n%s", name, err, result.Summary())
+		}
+	}
+	assertPackBack(t, file, dest)
+
 	file = writeUnpackInput(t, "root.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\nuse: *perm\n")
 	result, err := Unpack(context.Background(), UnpackOptions{
 		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
