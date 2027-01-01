@@ -30,6 +30,7 @@ func TestDocumentVersions(t *testing.T) {
 }
 
 func TestYAML11PlainKeyChanges(t *testing.T) {
+	// Kept as a check of the quoting rule DerivedKey uses.
 	tests := []struct {
 		in   string
 		want bool
@@ -43,8 +44,8 @@ func TestYAML11PlainKeyChanges(t *testing.T) {
 		{in: "12", want: false},
 	}
 	for _, tt := range tests {
-		if got := YAML11PlainKeyChanges(tt.in); got != tt.want {
-			t.Errorf("YAML11PlainKeyChanges(%q) = %v, want %v", tt.in, got, tt.want)
+		if got := yaml11PlainKeyChanges(tt.in); got != tt.want {
+			t.Errorf("yaml11PlainKeyChanges(%q) = %v, want %v", tt.in, got, tt.want)
 		}
 	}
 }

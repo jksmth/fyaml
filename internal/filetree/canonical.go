@@ -142,10 +142,9 @@ func formatFloat(f float64) string {
 // yaml11Base60Int rejects a leading zero, so quoting uses this wider pattern.
 var yaml11Base60 = regexp.MustCompile(`^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?$`)
 
-// YAML11PlainKeyChanges reports whether a plain scalar s is a YAML 1.1 boolean
-// or base-60 number. Pack quotes a file or folder name with that spelling, so a
-// plain key written that way would change when it is packed back from a name.
-func YAML11PlainKeyChanges(s string) bool {
+// yaml11PlainKeyChanges reports whether a plain scalar s is a YAML 1.1 boolean
+// or base-60 number. Pack quotes a file or folder name with that spelling.
+func yaml11PlainKeyChanges(s string) bool {
 	if _, ok := yaml11Bool(s); ok {
 		return true
 	}
@@ -159,7 +158,7 @@ func stringStyle(s string, opts *Options) yaml.Style {
 	if strings.Contains(s, "\n") {
 		return yaml.DoubleQuotedStyle
 	}
-	if !YAML11PlainKeyChanges(s) {
+	if !yaml11PlainKeyChanges(s) {
 		return 0
 	}
 	if opts != nil && (opts.QuotePreference == "double" || opts.QuotePreference == "legacy") {

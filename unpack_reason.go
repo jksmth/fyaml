@@ -131,14 +131,7 @@ func derivedKeyChanges(key *yaml.Node) bool {
 }
 
 func derivedKeyNode(key *yaml.Node) *yaml.Node {
-	derived := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key.Value}
-	if filetree.YAML11PlainKeyChanges(key.Value) || strings.Contains(key.Value, "\n") {
-		derived.Style = yaml.SingleQuotedStyle
-		if strings.Contains(key.Value, "\n") {
-			derived.Style = yaml.DoubleQuotedStyle
-		}
-	}
-	return derived
+	return filetree.DerivedKey(key.Value, nil)
 }
 
 func dumpKey(key *yaml.Node) (string, error) {
