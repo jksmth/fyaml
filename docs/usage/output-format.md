@@ -16,7 +16,7 @@ quoted: "yes"
 
 `--quote` chooses the quotes fyaml adds. The default is `single`. By default that is only for keys fyaml creates from file names, such as `no.yml`. With `--normalize-values`, `--quote` also styles the quotes written for normalized strings. Quotes already in the input stay as written unless values are normalized. `--quote legacy` and `--quote double` restore the other quote styles.
 
-A file name cannot carry quotes of its own, so canonical mode still quotes a name such as `no` that YAML 1.1 would read as a boolean.
+A file or directory name cannot carry quotes of its own, so both canonical and preserve mode quote a derived key such as `no` that YAML would read as something other than a string. Authored keys inside files stay as written in preserve mode.
 
 Duplicate and merged keys are still compared by resolved value: `0x10` and `16` are the same key, and `1` and `"1"` are different keys. When equal keys written differently merge across files, the first file's spelling stays and the later value wins. When they appear in one file, the later spelling wins. Canonical mode sorts keys by resolved value, so `0x10` sorts as `16`, while the key text stays as written.
 

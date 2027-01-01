@@ -494,8 +494,8 @@ func TestPack_DefaultStyle(t *testing.T) {
 	if !strings.Contains(string(got), "items:\n- name: first\n") {
 		t.Fatalf("preserve default should use compact sequences, got:\n%s", got)
 	}
-	if !strings.Contains(string(got), "  no:\n") {
-		t.Fatalf("preserve default should keep filename keys as written, got:\n%s", got)
+	if !strings.Contains(string(got), "  'no':\n") {
+		t.Fatalf("preserve default should quote filename keys that YAML would misread, got:\n%s", got)
 	}
 }
 

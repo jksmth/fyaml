@@ -136,8 +136,16 @@ func TestCLI_StyleFlagsApplyInPreserveMode(t *testing.T) {
 	if !strings.Contains(stdout, "items:\n- name: first\n") {
 		t.Errorf("preserve mode should use compact sequences by default, got:\n%s", stdout)
 	}
-	if !strings.Contains(stdout, "  no:\n") {
-		t.Errorf("preserve mode should keep filename keys as written, got:\n%s", stdout)
+	if !strings.Contains(stdout, "  'no':\n") {
+		t.Errorf("preserve mode should quote filename keys that YAML would misread, got:\n%s", stdout)
+	}
+
+	stdout, stderr, err = execRoot(t, []string{dir, "--mode", "preserve", "--quote", "legacy"})
+	if err != nil {
+		t.Fatalf("preserve --quote legacy: %v\n%s", err, stderr)
+	}
+	if !strings.Contains(stdout, "  \"no\":\n") {
+		t.Errorf("preserve --quote legacy should double-quote filename keys, got:\n%s", stdout)
 	}
 
 	stdout, stderr, err = execRoot(t, []string{dir, "--mode", "preserve", "--indent-lists"})
