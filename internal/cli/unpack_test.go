@@ -121,7 +121,7 @@ func TestCLI_UnpackListSplitRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("list split should fail")
 	}
-	if !strings.Contains(err.Error(), "list splitting is not supported yet") || !strings.Contains(err.Error(), "#137") {
+	if !strings.Contains(err.Error(), "splitting lists is not supported yet") {
 		t.Errorf("error = %v", err)
 	}
 }

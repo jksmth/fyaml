@@ -27,8 +27,8 @@ func TestUnpack_Errors(t *testing.T) {
 		{name: "unmatched", file: "a.yml", body: "a: 1\n", split: []string{"jobs"}, wantErr: ErrSplitPathUnmatched, substr: "jobs did not match any key"},
 		{name: "nested unmatched", file: "n.yml", body: "jobs:\n  build:\n    x: 1\n", split: []string{"jobs.missing"}, wantErr: ErrSplitPathUnmatched, substr: "jobs.missing"},
 		{name: "star scalar", file: "s.yml", body: "jobs: ci\n", split: []string{"jobs.*"}, wantErr: ErrSplitPathUnmatched, substr: "jobs.*"},
-		{name: "list split", file: "g.yml", body: "groups: []\n", split: []string{"groups[name]"}, wantErr: ErrListSplitUnsupported, substr: "list splitting is not supported yet"},
-		{name: "items", file: "i.yml", body: "items: []\n", split: []string{"items[]"}, wantErr: ErrListSplitUnsupported, substr: "#137"},
+		{name: "list split", file: "g.yml", body: "groups: []\n", split: []string{"groups[name]"}, wantErr: ErrInvalidSplitPath, substr: `invalid split path: "groups[name]": splitting lists is not supported yet`},
+		{name: "items", file: "i.yml", body: "items: []\n", split: []string{"items[]"}, wantErr: ErrInvalidSplitPath, substr: "splitting lists is not supported yet"},
 		{name: "bad path", file: "p.yml", body: "a: 1\n", split: []string{"jobs."}, wantErr: ErrInvalidSplitPath, substr: "invalid split path"},
 	}
 	for _, tt := range tests {

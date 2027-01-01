@@ -61,14 +61,12 @@ var (
 	// is a list or scalar.
 	ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
 
-	// ErrInvalidSplitPath is returned when a --split path is malformed.
+	// ErrInvalidSplitPath is returned when a --split path is malformed, or uses
+	// a list form such as groups[name], which is not supported yet.
 	ErrInvalidSplitPath = errors.New("invalid split path")
 
 	// ErrSplitPathUnmatched is returned when a --split path matches no key.
 	ErrSplitPathUnmatched = errors.New("split path matched no key")
-
-	// ErrListSplitUnsupported is returned when a --split path uses a list form.
-	ErrListSplitUnsupported = errors.New("list splitting is not supported yet")
 
 	// ErrUnpackSelfCheck is returned when packing the planned tree does not match
 	// the preserve-mode rendering of the input.

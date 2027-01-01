@@ -51,7 +51,6 @@
 //   - ErrUnpackUnsupportedInput
 //   - ErrInvalidSplitPath
 //   - ErrSplitPathUnmatched
-//   - ErrListSplitUnsupported
 //   - ErrUnpackSelfCheck
 //
 // Use errors.Is() to check for specific errors:

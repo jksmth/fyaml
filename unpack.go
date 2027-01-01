@@ -349,7 +349,7 @@ func rejectListSplits(specs [][]splitSeg, originals []string) error {
 	for i, spec := range specs {
 		for _, seg := range spec {
 			if seg.kind == segGroupBy || seg.kind == segPositional {
-				return unpackFail(ErrListSplitUnsupported, fmt.Sprintf("%s: %s (needs #137)", ErrListSplitUnsupported, originals[i]))
+				return fmt.Errorf("%w: %q: splitting lists is not supported yet", ErrInvalidSplitPath, originals[i])
 			}
 		}
 	}

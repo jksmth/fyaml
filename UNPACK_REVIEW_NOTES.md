@@ -75,8 +75,8 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 | A1 reported paths | done | `joinPath` writes `config["app.yaml"]`. A test parses the result with the `--split` parser. |
 | A2 reasons | done | New: `scalar`, `list`, `alias`, `no-map-children`, `non-string-key`, `name-collision`, `alias-order`. Removed: `not-a-map`. |
 | A3 top-level map in the result | done | Empty path in `Splits` and `Reordered`. `RootReordered` removed. |
-| A4 list-form errors | in progress | Use `ErrInvalidSplitPath`, and remove `ErrListSplitUnsupported`. |
-| A5 invalid input errors | not started | `ErrUnpackInvalidYAML`, with the cause wrapped. |
+| A4 list-form errors | done | `ErrListSplitUnsupported` removed. The message no longer names an issue number. |
+| A5 invalid input errors | in progress | `ErrUnpackInvalidYAML`, with the cause wrapped. |
 | Low items and dead code | not started | Trailing-slash symlink, `foo` with `foo.yml`, Windows name characters, cancellation errors, quoted summary path, unused helpers. |
 | Docs | not started | `docs/usage/unpack.md`, `docs/api.md`, `docs/reference.md`. Updated with each fix. |
 

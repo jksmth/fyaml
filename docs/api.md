@@ -730,7 +730,6 @@ var (
     ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
     ErrInvalidSplitPath       = errors.New("invalid split path")
     ErrSplitPathUnmatched     = errors.New("split path matched no key")
-    ErrListSplitUnsupported   = errors.New("list splitting is not supported yet")
     ErrUnpackSelfCheck        = errors.New("unpack self-check failed")
 )
 ```
@@ -784,9 +783,8 @@ if err != nil {
 - **ErrFileRequired** - Returned when unpack `File` is empty
 - **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty, and `Force` is false
 - **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, unreadable as YAML, or its top level is a list or scalar
-- **ErrInvalidSplitPath** - Returned when a `--split` path is malformed
+- **ErrInvalidSplitPath** - Returned when a `--split` path is malformed, or uses a list form such as `groups[name]`, which is not supported yet
 - **ErrSplitPathUnmatched** - Returned when a `--split` path matches no key
-- **ErrListSplitUnsupported** - Returned when a `--split` path uses a list form
 - **ErrUnpackSelfCheck** - Returned when packing the planned tree does not match the preserve-mode rendering of the input
 
 ## Examples
