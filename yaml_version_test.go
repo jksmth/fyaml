@@ -132,7 +132,9 @@ func TestPack_YAMLVersion_WarnsUnhonoredForms(t *testing.T) {
 	if !strings.Contains(text, "2001-12-14 21:59:43.10 -5") {
 		t.Fatalf("expected timestamp warning, got %q", text)
 	}
-	if strings.Contains(text, "0755") || strings.Contains(text, "0b1010") {
+	// Debug lines include the temp dir, whose random suffix can contain these digits.
+	warned := strings.ReplaceAll(text, dir, "")
+	if strings.Contains(warned, "0755") || strings.Contains(warned, "0b1010") {
 		t.Fatalf("0755 and 0b1010 are already resolved; unexpected warning %q", text)
 	}
 }
