@@ -535,6 +535,18 @@ func TestJSONNonFinite_ErrorHasNoPrefix(t *testing.T) {
 	}
 }
 
+func TestFolderKey_ErrorHasNoPrefix(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"@a.yml":    "foo: 1\n",
+		"foo/x.yml": "y: 2\n",
+	}, nil)
+	_, _, err := execRoot(t, []string{dir})
+	want := `key "foo" at @a.yml:1:1 is a value, but folder foo/ makes it a map`
+	if err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %s", err, want)
+	}
+}
+
 func TestPreserveMerge_ErrorHasNoPrefix(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"m/@one.yml": "b: one\nc: 3\n",

@@ -557,9 +557,9 @@ func TestMarshalCanonical_KeyIdentityAcrossFiles(t *testing.T) {
 		{"zero and negative zero are one key",
 			map[string]string{"@a.yml": "0.0: 1\n", "@b.yml": "-0.0: 2\n"},
 			"0.0: 2\n", `"0.0": 2`},
-		{"a file replaces a scalar under its name",
-			map[string]string{"@a.yml": "foo: 1\n", "foo/x.yml": "a: 1\n"},
-			"foo:\n  x:\n    a: 1\n", `"x": {`},
+		{"a map file still merges with a folder of the same name",
+			map[string]string{"@a.yml": "foo:\n  from_file: 1\n", "foo/x.yml": "a: 1\n"},
+			"foo:\n  from_file: 1\n  x:\n    a: 1\n", `"from_file": 1`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
