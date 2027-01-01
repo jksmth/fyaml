@@ -1135,12 +1135,15 @@
 <li>File contains non-map top-level value (scalar or array)</li>
 </ul>
 <p><strong>Solution:</strong> Check the error message for the specific file path, then validate that file's YAML/JSON syntax.</p>
-<p><strong>"unknown anchor \"d\" in entities/item1.yml: it is defined in @anchors.yml; cross-file anchors need --enable-anchors"</strong></p>
+<p><strong>"unknown anchor \"d\" in entities/item1.yml:2:8: it is defined in @anchors.yml; use --anchors folder or --anchors global"</strong></p>
 <ul>
-<li>An alias refers to an anchor defined in a different file, and <code>--enable-anchors</code> is off</li>
+<li>An alias refers to an anchor the current <code>--anchors</code> scope cannot see. The default scope is <code>global</code>, so this example is what <code>--anchors document</code> reports</li>
 <li>The message keeps the file, line, and column of the alias</li>
+<li>Under <code>document</code>, the hint names <code>--anchors file</code> when the definition is in another document of the same file, <code>--anchors folder</code> when it is in the same folder or a parent folder, and <code>--anchors global</code> otherwise</li>
+<li>Under <code>file</code> or <code>folder</code>, the hint names the wider scope that can see the definition</li>
+<li>An alias to an anchor in an earlier document of the same file names that definition and suggests <code>--anchors file</code></li>
 </ul>
-<p><strong>Solution:</strong> Re-run with <code>--enable-anchors</code>, or define the anchor in the same document. An anchor that no file defines still reports the ordinary <code>unknown anchor 'd' referenced</code> error.</p>
+<p><strong>Solution:</strong> Re-run with a wider <code>--anchors</code> scope, or define the anchor in the same document. An anchor that no file defines reports <code>unknown anchor "d" in &lt;file&gt;:&lt;line&gt;:&lt;col&gt;: referenced</code>. Two definitions at the nearest level report an ambiguity error that names the alias and every candidate.</p>
 <p><strong>"!include at m.yml:1:4 requires --includes to process it"</strong></p>
 <ul>
 <li>A file contains <code>!include</code>, <code>!include-text</code>, or a <code>&lt;&lt;include(file)&gt;&gt;</code> directive, and includes were turned off with <code>--includes=false</code></li>
@@ -1192,10 +1195,10 @@
 </ul>
 <p><strong>Solution:</strong> Verify you're pointing to the correct directory and that it contains YAML/JSON files.</p>
 <h3 id="invalid-yaml-anchor-ordering-in-preserve-mode">Invalid YAML: Anchor Ordering in Preserve Mode</h3>
-<p><strong>Error:</strong> <code>"output YAML is invalid: yaml: unknown anchor '&lt;anchor_name&gt;' referenced"</code></p>
+<p><strong>Error:</strong> <code>"output YAML is invalid: unknown anchor \"&lt;anchor_name&gt;\": referenced"</code></p>
 <p><strong>When it occurs:</strong></p>
 <ul>
-<li>Using <code>--mode preserve</code> with <code>--enable-anchors</code> and <code>--format yaml</code></li>
+<li>Using <code>--mode preserve</code> with <code>--anchors file</code>, <code>folder</code>, or <code>global</code> and <code>--format yaml</code></li>
 <li>An alias reference (<code>*alias_name</code>) appears in the output before its anchor definition (<code>&amp;anchor_name</code>)</li>
 <li>YAML requires anchors to be defined before they can be referenced</li>
 </ul>

@@ -759,6 +759,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#scopes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scopes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lookup-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lookup order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#preserve-mode-vs-canonical-mode" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1021,6 +1043,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#scopes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scopes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lookup-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lookup order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#preserve-mode-vs-canonical-mode" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1096,7 +1140,7 @@
 
 
 <h1 id="yaml-anchors-and-aliases">YAML Anchors and Aliases</h1>
-<p>With the <code>--enable-anchors</code> flag, anchors defined in one file can be referenced as aliases in another file. This enables patterns like:</p>
+<p><code>--anchors</code> controls how far an anchor is shared. The default is <code>global</code>. Lookup is local-first: an alias uses the nearest level that defines the name.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># shared/templates/common.yml</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">template</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_template</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
@@ -1110,36 +1154,36 @@
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="nt">attributes</span><span class="p">:</span>
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
 </code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>fyaml
+</code></pre></div>
+<h2 id="scopes">Scopes</h2>
+<ul>
+<li><strong><code>document</code></strong> — YAML's own rule. An anchor is visible only in the document that defines it. A later document in the same file cannot alias an earlier document's anchor. That alias fails with a located <code>unknown anchor</code> error that names the earlier definition and suggests <code>--anchors file</code>.</li>
+<li><strong><code>file</code></strong> — Documents of the same file share anchors. Other files are not searched.</li>
+<li><strong><code>folder</code></strong> — After the file's own documents, lookup searches the file's folder, then each parent folder up to the root, nearest first. A folder level is every anchor defined by any file directly in that folder, including regular files, <code>@</code> files, and anchors written on <code>!include</code> values. Sibling folders stay separate.</li>
+<li><strong><code>global</code> (default)</strong> — After the folder chain, lookup searches the rest of the tree.</li>
+</ul>
+<h2 id="lookup-order">Lookup order</h2>
+<p>For each alias, fyaml searches outward and uses the first level that has the name:</p>
+<ol>
+<li>The alias's own document. YAML's rule applies: the most recent preceding definition in that document.</li>
+<li>Other documents of the same file, when the scope is <code>file</code>, <code>folder</code>, or <code>global</code>.</li>
+<li>The file's folder, then each parent folder, nearest first, when the scope is <code>folder</code> or <code>global</code>.</li>
+<li>Anywhere else in the tree, when the scope is <code>global</code>.</li>
+</ol>
+<p>If that level has exactly one definition, the alias uses it. If it has two or more, packing fails with a located error that names the alias and every candidate. Defining the same name in several places is not an error by itself. A local alias still resolves in its own document even when many files reuse <code>&amp;defaults</code>.</p>
+<p>A tree that packs in v1 without shared anchors packs the same way under the new default, because those aliases already resolve inside their own documents.</p>
+<p><code>--enable-anchors</code> is a CLI-only alias: true is <code>--anchors global</code>, false is <code>--anchors document</code>. It is not deprecated. Setting it together with a conflicting <code>--anchors</code> is an error.</p>
+<p>The config key is <code>anchors</code> and the environment variable is <code>FYAML_ANCHORS</code>. Precedence is flag, environment, config file, then the default.</p>
 <h2 id="preserve-mode-vs-canonical-mode">Preserve Mode vs Canonical Mode</h2>
 <p>The behavior differs between modes and output formats:</p>
 <ul>
 <li>
 <p><strong>Canonical Mode</strong> (<code>--mode canonical</code>): Aliases are <strong>expanded</strong> into their full content:
-  <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">shared</span><span class="p">:</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">templates</span><span class="p">:</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">common</span><span class="p">:</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">      </span><span class="nt">template</span><span class="p">:</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">        </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nt">entities</span><span class="p">:</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">        </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">        </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
-</code></pre></div></p>
-</li>
-<li>
-<p><strong>Preserve Mode</strong> (<code>--mode preserve</code>): In YAML output, both anchor definitions and alias references are preserved as written. This maintains the original YAML structure:
   <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">shared</span><span class="p">:</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">templates</span><span class="p">:</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">common</span><span class="p">:</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">template</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_template</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">template</span><span class="p">:</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
@@ -1147,47 +1191,69 @@
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
 <a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_template</span><span class="w"> </span><span class="c1"># Alias reference preserved</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">        </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">        </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
+</code></pre></div></p>
+</li>
+<li>
+<p><strong>Preserve Mode</strong> (<code>--mode preserve</code>): In YAML output, both anchor definitions and alias references are preserved as written. This maintains the original YAML structure:
+  <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">shared</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">templates</span><span class="p">:</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">common</span><span class="p">:</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">template</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_template</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">        </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">        </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nt">entities</span><span class="p">:</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="nt">item1</span><span class="p">:</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_template</span><span class="w"> </span><span class="c1"># Alias reference preserved</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">      </span><span class="nt">attributes</span><span class="p">:</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
 </code></pre></div></p>
 </li>
 </ul>
+<p>Local-first lookup can reuse a name in several files. Preserve YAML writes those <code>&amp;name</code> definitions into one document. A YAML reader binds each alias to the nearest preceding definition in that document, which is not always the value packing chose. If the packed YAML would read back differently from the packed values, fyaml fails instead of writing it. Trees whose aliases only reuse a name inside their own document still preserve unchanged. Use <code>--mode canonical</code>, or give the reused names unique spellings. JSON always expands aliases, so this check does not apply.</p>
 <h2 id="json-output-behavior">JSON Output Behavior</h2>
 <p>When using <code>--format json</code>, aliases are <strong>always expanded</strong> regardless of mode, because JSON doesn't support YAML anchors and aliases natively. Additionally, JSON output always sorts keys alphabetically, so key order is not preserved even in preserve mode:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Both produce the same JSON output (aliases expanded)</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>fyaml<span class="w"> </span>--enable-anchors<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--format<span class="w"> </span>json
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>fyaml<span class="w"> </span>--enable-anchors<span class="w"> </span>--mode<span class="w"> </span>canonical<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Both produce the same JSON output (aliases expanded)</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>fyaml<span class="w"> </span>--anchors<span class="w"> </span>global<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--format<span class="w"> </span>json
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>fyaml<span class="w"> </span>--anchors<span class="w"> </span>global<span class="w"> </span>--mode<span class="w"> </span>canonical<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p><strong>JSON output example:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"entities"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">"item1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">      </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"example1"</span><span class="p">,</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="nt">"config"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">          </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">          </span><span class="nt">"retries"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">          </span><span class="nt">"timeout"</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">        </span><span class="p">},</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">        </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">          </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sample name"</span>
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="p">}</span>
-<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">      </span><span class="p">}</span>
-<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">  </span><span class="nt">"shared"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">    </span><span class="nt">"templates"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">      </span><span class="nt">"common"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">        </span><span class="nt">"template"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">          </span><span class="nt">"timeout"</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
-<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="w">          </span><span class="nt">"retries"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">          </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">        </span><span class="p">}</span>
-<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">      </span><span class="p">}</span>
-<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"entities"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nt">"item1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">      </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">        </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"example1"</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">        </span><span class="nt">"config"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">          </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">          </span><span class="nt">"retries"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">          </span><span class="nt">"timeout"</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">        </span><span class="p">},</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">        </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">          </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sample name"</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">        </span><span class="p">}</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">      </span><span class="p">}</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">  </span><span class="nt">"shared"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="nt">"templates"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">      </span><span class="nt">"common"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">        </span><span class="nt">"template"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">          </span><span class="nt">"timeout"</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
+<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">          </span><span class="nt">"retries"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="w">          </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="w">        </span><span class="p">}</span>
+<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="w">      </span><span class="p">}</span>
+<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="p">}</span>
 </code></pre></div>
 <p>Note that:</p>
 <ul>
@@ -1196,61 +1262,61 @@
 <li>Keys are sorted alphabetically (same in both preserve and canonical modes)</li>
 </ul>
 <h2 id="merge-keys">Merge Keys (<code>&lt;&lt;:</code>)</h2>
-<p>Cross-file anchors work with merge keys in both modes. The merged content is applied correctly:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># shared/defaults.yml</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">defaults</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_defaults</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="c1"># entities/item1.yml</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="nt">entity</span><span class="p">:</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="nt">&lt;&lt;</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_defaults</span><span class="w"> </span><span class="c1"># Merge from cross-file anchor</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Custom Config</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Override with custom values</span>
+<p>Shared anchors work with merge keys in both modes. The merged content is applied correctly:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># shared/defaults.yml</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">defaults</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;common_defaults</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="c1"># entities/item1.yml</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="nt">entity</span><span class="p">:</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example1</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="nt">config</span><span class="p">:</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="nt">&lt;&lt;</span><span class="p">:</span><span class="w"> </span><span class="nv">*common_defaults</span><span class="w"> </span><span class="c1"># Merge from cross-file anchor</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Custom Config</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Override with custom values</span>
 </code></pre></div>
 <h2 id="important-notes">Important Notes</h2>
 <ul>
-<li><strong>Requires <code>--enable-anchors</code> flag</strong> - Cross-file anchor resolution is opt-in. Without the flag, an alias whose anchor is defined in another file fails with an error that names that file (relative to the pack directory) and <code>--enable-anchors</code>. The alias's line and column stay in the message. An alias that no other file defines keeps the ordinary unknown-anchor error. Anchor names are looked up only after an unknown alias is seen</li>
-<li><strong>Files must parse successfully</strong> - If a file fails to parse (invalid YAML or syntax errors), its anchors won't be available to other files</li>
-<li><strong>Anchor resolution order</strong> - Anchors are collected from all files first, then resolved. This means you can reference anchors defined in files that appear later in the directory structure. Within a file, an alias uses an anchor defined earlier in that document, then one from an earlier document in the same file, then the tree-wide definition (last definition wins)</li>
-<li><strong>Included files</strong> - With <code>--enable-anchors</code>, an alias in a file loaded by <code>!include</code> resolves against the same anchors as packed files. Includes are on by default. That includes a fragment reached only through <code>!include</code> (for example under <code>--chroot</code>, outside the pack directory) and aliases inside nested includes. An anchor defined in an included file remains visible to packed files. Without <code>--enable-anchors</code>, an alias whose anchor is not in that included file is an error</li>
-<li><strong>Leading document markers</strong> - A comment, blank line, or <code>%YAML</code> directive before <code>---</code> is valid with <code>--enable-anchors</code>. Cross-file anchors are passed to the parser through a go-yaml alias-data plugin, and the file text is parsed as written</li>
-<li><strong>Preserve mode behavior (YAML only)</strong> - In preserve mode with YAML output, alias references (<code>*alias</code>) are preserved in the output rather than expanded (this is intentional to preserve the original structure). In JSON output, aliases are always expanded regardless of mode</li>
+<li><strong>Default is global scope</strong> — Lookup is local-first. An alias whose name is missing from every level in scope fails with a located <code>unknown anchor</code> error. Under <code>document</code>, <code>file</code>, or <code>folder</code>, the error names a definition the current scope cannot see and the <code>--anchors</code> value that would make it visible. An alias that no file defines keeps the ordinary unknown-anchor error.</li>
+<li><strong>Files must parse successfully</strong> — If a file fails to parse (invalid YAML or syntax errors), its anchors won't be available to other files</li>
+<li><strong>Anchor resolution order</strong> — Shared scopes collect anchors from all files first, then resolve each alias with the lookup order above. You can reference anchors defined in files that appear later in the directory structure.</li>
+<li><strong>Included files</strong> — With file, folder, or global scope, an alias in a file loaded by <code>!include</code> resolves against the same anchors as packed files. Includes are on by default. That includes a fragment reached only through <code>!include</code> (for example under <code>--chroot</code>, outside the pack directory) and aliases inside nested includes. An anchor written on an <code>!include</code> value, such as <code>lint: &amp;lint !include .x.yml</code>, is collected, so <code>*lint</code> in another file resolves to the included content when that definition is in scope. Without shared anchors, an alias whose anchor is not in that included file is an error</li>
+<li><strong>Leading document markers</strong> — A comment, blank line, or <code>%YAML</code> directive before <code>---</code> is valid with file, folder, or global scope. Cross-file anchors are passed to the parser through a go-yaml alias-data plugin, and the file text is parsed as written</li>
+<li><strong>Preserve mode behavior (YAML only)</strong> — In preserve mode with YAML output, alias references (<code>*alias</code>) are preserved in the output rather than expanded (this is intentional to preserve the original structure). In JSON output, aliases are always expanded regardless of mode</li>
 </ul>
 <h2 id="preserve-mode-validation">Preserve Mode Validation</h2>
-<p>When using <code>--mode preserve</code> with <code>--enable-anchors</code> and <code>--format yaml</code>, fyaml validates that the output YAML is valid. If aliases appear before their anchor definitions in the output, fyaml will return an error with guidance on how to fix it.</p>
+<p>When using <code>--mode preserve</code> with <code>--anchors file</code>, <code>folder</code>, or <code>global</code> and <code>--format yaml</code>, fyaml validates that the output YAML is valid. If aliases appear before their anchor definitions in the output, fyaml will return an error with guidance on how to fix it.</p>
 <p><strong>To ensure valid YAML in preserve mode:</strong></p>
 <ol>
 <li>
-<p><strong>Use <code>@</code> files for anchor definitions</strong> - Files starting with <code>@</code> are processed first alphabetically, ensuring anchors appear before aliases:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>config/
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>  @anchors.yml          # Defines all anchors (processed first)
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>  entities/
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    item1.yml           # Uses anchors
-</code></pre></div></p>
-</li>
-<li>
-<p><strong>Organize files alphabetically</strong> - Name directories/files containing anchor definitions to sort before those using them:
+<p><strong>Use <code>@</code> files for anchor definitions</strong> — Files starting with <code>@</code> are processed first alphabetically, ensuring anchors appear before aliases:
    <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>config/
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>  _shared/              # Underscore sorts before letters
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    defaults.yml        # Anchor definitions
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>  entities/
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    item1.yml           # Uses anchors
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>  @anchors.yml          # Defines all anchors (processed first)
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>  entities/
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    item1.yml           # Uses anchors
 </code></pre></div></p>
 </li>
 <li>
-<p><strong>Use canonical mode</strong> - If file organization is difficult, use <code>--mode canonical</code> which expands aliases, avoiding ordering issues</p>
+<p><strong>Organize files alphabetically</strong> — Name directories/files containing anchor definitions to sort before those using them:
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>config/
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>  _shared/              # Underscore sorts before letters
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    defaults.yml        # Anchor definitions
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>  entities/
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    item1.yml           # Uses anchors
+</code></pre></div></p>
+</li>
+<li>
+<p><strong>Use canonical mode</strong> — If file organization is difficult, use <code>--mode canonical</code> which expands aliases, avoiding ordering issues</p>
 </li>
 </ol>
 <p><strong>Example error when anchors appear after aliases:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>$<span class="w"> </span>fyaml<span class="w"> </span>config/<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--enable-anchors
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>Error:<span class="w"> </span>output<span class="w"> </span>YAML<span class="w"> </span>is<span class="w"> </span>invalid:<span class="w"> </span>yaml:<span class="w"> </span>unknown<span class="w"> </span>anchor<span class="w"> </span><span class="s1">'common_defaults'</span><span class="w"> </span>referenced
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>Enable<span class="w"> </span>--verbose<span class="w"> </span>flag<span class="w"> </span>to<span class="w"> </span>see<span class="w"> </span>the<span class="w"> </span>invalid<span class="w"> </span>YAML<span class="w"> </span>content
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>In<span class="w"> </span>preserve<span class="w"> </span>mode<span class="w"> </span>with<span class="w"> </span>--enable-anchors,<span class="w"> </span>anchor<span class="w"> </span>definitions<span class="w"> </span>must<span class="w"> </span>appear<span class="w"> </span>before<span class="w"> </span>their<span class="w"> </span>aliases.
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>Consider<span class="w"> </span>reorganizing<span class="w"> </span>files<span class="w"> </span>or<span class="w"> </span>using<span class="w"> </span>--mode<span class="w"> </span>canonical
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>$<span class="w"> </span>fyaml<span class="w"> </span>config/<span class="w"> </span>--mode<span class="w"> </span>preserve<span class="w"> </span>--anchors<span class="w"> </span>global
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>Error:<span class="w"> </span>output<span class="w"> </span>YAML<span class="w"> </span>is<span class="w"> </span>invalid:<span class="w"> </span>unknown<span class="w"> </span>anchor<span class="w"> </span><span class="s2">"common_defaults"</span>:<span class="w"> </span>referenced
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>Enable<span class="w"> </span>--verbose<span class="w"> </span>flag<span class="w"> </span>to<span class="w"> </span>see<span class="w"> </span>the<span class="w"> </span>invalid<span class="w"> </span>YAML<span class="w"> </span>content
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>In<span class="w"> </span>preserve<span class="w"> </span>mode<span class="w"> </span>with<span class="w"> </span>--anchors<span class="w"> </span>file,<span class="w"> </span>folder,<span class="w"> </span>or<span class="w"> </span>global,<span class="w"> </span>anchor<span class="w"> </span>definitions<span class="w"> </span>must<span class="w"> </span>appear<span class="w"> </span>before<span class="w"> </span>their<span class="w"> </span>aliases.
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>Consider<span class="w"> </span>reorganizing<span class="w"> </span>files<span class="w"> </span>or<span class="w"> </span>using<span class="w"> </span>--mode<span class="w"> </span>canonical
 </code></pre></div>
 
 

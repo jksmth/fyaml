@@ -1036,10 +1036,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#-enable-anchors" class="md-nav__link">
+  <a href="#-anchors" class="md-nav__link">
     <span class="md-ellipsis">
       
-        --enable-anchors
+        --anchors
       
     </span>
   </a>
@@ -1540,10 +1540,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#-enable-anchors" class="md-nav__link">
+  <a href="#-anchors" class="md-nav__link">
     <span class="md-ellipsis">
       
-        --enable-anchors
+        --anchors
       
     </span>
   </a>
@@ -1918,7 +1918,7 @@
 <li><code>--chroot string</code> - Security/confinement boundary for includes (default: same as DIR)</li>
 <li><code>--yaml-version string</code> - YAML version used to read files: <code>auto</code>, <code>1.1</code>, or <code>1.2</code> (default: <code>auto</code>). <code>--convert-booleans</code> is an alias: true is <code>1.1</code>, false is <code>1.2</code>.</li>
 <li><code>--dir string</code> - Explicitly specify directory to pack (avoids subcommand conflicts)</li>
-<li><code>--enable-anchors</code> - Enable anchor references across different files (extension)</li>
+<li><code>--anchors string</code> - How far anchors are shared: <code>document</code>, <code>file</code>, <code>folder</code> or <code>global</code> (default: <code>global</code>). <code>--enable-anchors</code> is an alias: true is <code>global</code>, false is <code>document</code>.</li>
 <li><code>--includes</code> - Process file includes (<code>!include</code>, <code>!include-text</code>, <code>&lt;&lt;include()&gt;&gt;</code>) (default: true; <code>--includes=false</code> leaves them unresolved). <code>--enable-includes</code> is an alias.</li>
 <li><code>--follow-external-symlinks</code> - Pack file symlinks that resolve outside the pack directory (default: false)</li>
 <li><code>-f, --format string</code> - Output format: <code>yaml</code> or <code>json</code> (default: <code>yaml</code>)</li>
@@ -2088,25 +2088,34 @@
 <a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>fyaml<span class="w"> </span>--dir<span class="w"> </span>config/<span class="w"> </span>other/
 </code></pre></div>
 <p><strong>See also:</strong> <a href="../usage/troubleshooting/#subcommand-and-directory-name-conflicts">Usage Guide - Subcommand and Directory Name Conflicts</a> for more details.</p>
-<h3 id="-enable-anchors"><code>--enable-anchors</code></h3>
-<p>Enable cross-file YAML anchor resolution. Allows anchors defined in one file to be referenced as aliases in another file.</p>
+<h3 id="-anchors"><code>--anchors</code></h3>
+<p>How far YAML anchors are shared: <code>document</code>, <code>file</code>, <code>folder</code>, or <code>global</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors<span class="w"> </span>--mode<span class="w"> </span>preserve
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--enable-anchors<span class="w"> </span>-o<span class="w"> </span>output.yml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--anchors<span class="w"> </span>global
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--anchors<span class="w"> </span>folder<span class="w"> </span>--mode<span class="w"> </span>preserve
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>fyaml<span class="w"> </span>config/<span class="w"> </span>--anchors<span class="w"> </span>global<span class="w"> </span>-o<span class="w"> </span>output.yml
 </code></pre></div>
-<p><strong>Default:</strong> <code>false</code> (disabled)</p>
+<p><strong>Default:</strong> <code>global</code></p>
+<p><strong>Values:</strong></p>
+<ul>
+<li><code>document</code> — YAML's own rule. An anchor is visible only inside its own <code>---</code> document.</li>
+<li><code>file</code> — Documents of the same file share anchors.</li>
+<li><code>folder</code> — After the file, lookup searches that folder and each parent folder, nearest first. Any file directly in the folder can define the anchor.</li>
+<li><code>global</code> — After the folder chain, lookup searches the rest of the tree. This is the default.</li>
+</ul>
+<p>Lookup uses the first level that has the name. One definition at that level is used. Two or more are an error that names the alias and every candidate. Reusing a name in several places is not an error unless an alias can see more than one definition at the nearest level.</p>
+<p><code>--enable-anchors</code> is a CLI-only alias, visible in help and not deprecated: true is <code>global</code>, false is <code>document</code>. It accepts <code>--enable-anchors</code>, <code>--enable-anchors=false</code>, and <code>--no-enable-anchors</code>. Setting it together with a conflicting <code>--anchors</code> is an error.</p>
+<p>The config key is <code>anchors</code>. The environment variable is <code>FYAML_ANCHORS</code>. Precedence is flag, environment, config file, then the default. An unknown value is rejected and the error quotes it.</p>
 <p><strong>Behavior:</strong></p>
 <ul>
-<li>Collects anchors from all files and makes them available for cross-file references</li>
-<li>Resolves cross-file alias references during parsing</li>
-<li>Aliases inside <code>!include</code> files use this same anchor table, including nested includes and files outside the pack directory that are loaded only because of the include. Anchors defined in those included files are still collected for packed files. Includes are on by default.</li>
+<li>File, folder, and global scope collect anchors from the tree and resolve aliases during parsing</li>
+<li>Aliases inside <code>!include</code> files use the same scoped table, including nested includes and files outside the pack directory that are loaded only because of the include. An anchor written on an <code>!include</code> value is collected. Includes are on by default.</li>
 <li>Supplies collected anchors to the parser through a go-yaml alias-data plugin. A comment, blank line, or <code>%YAML</code> directive before <code>---</code> keeps its place in the file, so document numbering and error line numbers stay aligned with the source</li>
 <li>Works with both alias references (<code>*alias</code>) and merge keys (<code>&lt;&lt;: *alias</code>)</li>
 <li>Files that fail to parse won't contribute anchors to other files</li>
 </ul>
-<p><strong>When the flag is off:</strong></p>
-<p>An alias resolves only against anchors earlier in the same document. If the name is missing there and another file in the pack defines it, packing fails. The error names the alias, the file that uses it, the file that defines it (relative to the pack directory), and <code>--enable-anchors</code>. The alias's line and column stay in the message. When no other file defines the name, the error stays the ordinary unknown-anchor message. fyaml looks up anchor names across the pack only after an unknown alias is seen.</p>
+<p><strong>When the scope is <code>document</code>:</strong></p>
+<p>An alias resolves only against anchors earlier in the same document. If the name is missing there and another document or file defines it, packing fails. The error names the alias, the file that uses it, the definition (relative to the pack directory), and <code>--anchors file</code>, <code>--anchors folder</code>, or <code>--anchors global</code> as appropriate. The alias's line and column stay in the message. When no other file defines the name, the error stays the ordinary unknown-anchor message.</p>
 <p><strong>Mode Differences:</strong></p>
 <ul>
 <li><strong>Canonical mode</strong>: Aliases are expanded into their full content</li>
@@ -2157,7 +2166,7 @@
 <a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sample name</span>
 </code></pre></div>
 <p><strong>Preserve Mode Validation:</strong></p>
-<p>When using <code>--mode preserve</code> with <code>--enable-anchors</code> and <code>--format yaml</code>, fyaml validates that the output YAML is valid. If the output contains aliases that appear before their anchor definitions, fyaml will return an error. Use the <code>--verbose</code> flag to see the invalid YAML content in the error output.</p>
+<p>When using <code>--mode preserve</code> with <code>--anchors file</code>, <code>folder</code>, or <code>global</code> and <code>--format yaml</code>, fyaml validates that the output YAML is valid. If the output contains aliases that appear before their anchor definitions, fyaml will return an error. Use the <code>--verbose</code> flag to see the invalid YAML content in the error output. If folder-scoped reuse of a name would write YAML that reads back differently, packing fails and asks for canonical mode or unique anchor names.</p>
 <p><strong>To ensure valid YAML in preserve mode:</strong></p>
 <ul>
 <li>Use <code>@</code> files for anchor definitions (processed first alphabetically)</li>
@@ -2169,7 +2178,7 @@
 <li>Files that fail to parse (due to invalid YAML or unresolvable aliases) won't have their anchors available to other files</li>
 <li>Circular anchor dependencies are supported but may require multiple processing passes</li>
 <li>The common pattern (anchors in shared/definition files, aliases in entity/config files) works well, but in preserve mode you may need to reorganize files or use <code>@</code> files to ensure valid YAML</li>
-<li>Requires <code>--enable-anchors</code> flag</li>
+<li>Sharing across documents of one file requires <code>--anchors file</code>, <code>folder</code>, or <code>global</code>. Sharing across files requires <code>folder</code> or <code>global</code>. The default is <code>global</code>.</li>
 <li>In preserve mode with YAML output, invalid YAML (aliases before anchors) will cause an error</li>
 </ul>
 <p><strong>See also:</strong> <a href="../usage/anchors-aliases/">YAML Anchors and Aliases</a> in the Usage Guide for detailed information.</p>

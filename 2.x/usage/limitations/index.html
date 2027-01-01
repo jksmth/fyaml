@@ -1077,8 +1077,8 @@
 </code></pre></div>
 <p><code>&lt;filepath&gt;</code> is the full path to the file. A top-level scalar uses the same message with <code>got 8</code>.</p>
 <h2 id="yaml-anchors-and-aliases">YAML Anchors and Aliases</h2>
-<p>YAML anchors (<code>&amp;anchor</code>) and aliases (<code>*alias</code>) are resolved <strong>within each individual file</strong> during parsing by default. For cross-file anchor support, see the <a href="../anchors-aliases/">YAML Anchors and Aliases</a> section.</p>
-<p><strong>Preserve Mode Constraint:</strong> When using <code>--mode preserve</code> with <code>--enable-anchors</code>, anchor definitions must appear before their aliases in the output. If aliases appear first, fyaml will return an error. See <a href="../anchors-aliases/#preserve-mode-validation">Preserve Mode Validation</a> for details on how to organize files to avoid this issue.</p>
+<p>YAML anchors (<code>&amp;anchor</code>) and aliases (<code>*alias</code>) use local-first lookup by default (<code>--anchors global</code>). <code>--anchors document</code> keeps YAML's rule and resolves them <strong>within each individual document</strong>. See <a href="../anchors-aliases/">YAML Anchors and Aliases</a>.</p>
+<p><strong>Preserve Mode Constraint:</strong> When using <code>--mode preserve</code> with <code>--anchors file</code>, <code>folder</code>, or <code>global</code>, anchor definitions must appear before their aliases in the output. If aliases appear first, fyaml will return an error. Folder-scoped reuse of a name can also fail when the packed YAML would read back differently. See <a href="../anchors-aliases/#preserve-mode-validation">Preserve Mode Validation</a> for details on how to organize files to avoid this issue.</p>
 <h2 id="large-files">Large Files</h2>
 <p>fyaml processes files in memory. For very large files (hundreds of MB), this could consume significant memory. However, for typical configuration files (KB to low MB range), performance is excellent. Keep individual files focused and reasonably sized.</p>
 
