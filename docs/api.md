@@ -399,7 +399,7 @@ The struct fields are the stable contract. `Tree()` and `Summary()` are presenta
 - `not-selected` - the entry was outside the `--split` paths
 - `not-a-map` - a scalar, list, alias, or a map with no map children to split
 - `empty-map` - an empty map that a packed file cannot hold
-- `unsafe-name` - an unsafe name, empty key, non-string key, or case-insensitive collision
+- `unsafe-name` - an unsafe name, empty key, non-string key, case-insensitive collision, or the same name as a sibling after Unicode normalisation
 - `comment` - a comment on the key or value that a file or folder name cannot hold
 - `anchor` - an anchor on the value that a file or folder would drop
 - `key-style` - quoting, a file-name quote, or a key tag that pack would change

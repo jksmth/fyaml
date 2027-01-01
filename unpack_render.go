@@ -12,6 +12,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
 func plannedPath(f plannedFile) string {
@@ -179,7 +180,7 @@ func writeTree(b *strings.Builder, n *treeNode, prefix string) {
 	}
 }
 
-func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[string][]byte, plan *unpackPlan, opts UnpackOptions, log Logger) ([]string, error) {
+func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[string][]byte, plan *unpackPlan, opts UnpackOptions) ([]string, error) {
 	tmp, err := os.MkdirTemp("", "fyaml-unpack-*")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create temp directory: %w", err)
@@ -218,7 +219,7 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 		Mode:        ModePreserve,
 		Includes:    includes,
 		YAMLVersion: version,
-		Logger:      log,
+		Logger:      logger.Nop(),
 	}
 	got, err := Pack(ctx, packOpts)
 	if err != nil {

@@ -145,7 +145,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 		}
 	}
 	if len(extracted) == 0 {
-		if !atRoot {
+		if !atRoot && !childrenAreMaps(m) {
 			st.plan.kept = st.plan.kept[:keptMark]
 		}
 		return nil, nil, false, stayed, nil
@@ -167,7 +167,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	return files, extracted, true, stayed, nil
 }
 
-func (st *planState) planChild(key, val *yaml.Node, path []string, display string, atRoot, splitOne bool, collisions map[string]bool, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
+func (st *planState) planChild(key, val *yaml.Node, path []string, display string, atRoot, splitOne bool, collisions map[string][]string, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {
 	childPath, childDisplay := childPathOf(path, display, key)
 	open, childSplitOne := st.childOpen(childPath, splitOne)
 	if !open {
@@ -178,8 +178,12 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 	if reason, msg := extractBlockReason(key, val, lowerNames); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
-	if collisions[nameFold(key.Value)] {
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, "case-insensitive collision with a sibling"), "", nil
+	if names := collisions[nameFold(key.Value)]; len(names) > 1 {
+		sibling := names[0]
+		if sibling == key.Value {
+			sibling = names[1]
+		}
+		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, collisionMessage(key.Value, sibling)), "", nil
 	}
 	if atRoot || childSplitOne || hasDeeperSplit(childPath, st.specs) {
 		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, childSplitOne, lowerNames, stayed)
@@ -223,7 +227,23 @@ func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, at
 	if !atRoot && splitOne {
 		return st.planFileChild(key, val, childDisplay, lowerNames, stayed)
 	}
+	if childrenAreMaps(val) {
+		appendMap(stayed, key, val)
+		return nil, "", nil
+	}
 	return st.stay(stayed, key, val, childDisplay, UnpackReasonNotAMap, "no map children to split"), "", nil
+}
+
+func childrenAreMaps(m *yaml.Node) bool {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 1; i < len(m.Content); i += 2 {
+		if m.Content[i] != nil && m.Content[i].Kind == yaml.MappingNode {
+			return true
+		}
+	}
+	return false
 }
 
 func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, lowerNames map[string]string, stayed *yaml.Node) ([]plannedFile, string, error) {

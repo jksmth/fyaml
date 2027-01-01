@@ -45,8 +45,7 @@ func collisionReason(name string, lowerNames map[string]string) (UnpackReason, s
 		return "", ""
 	}
 	if prev != name {
-		msg := fmt.Sprintf("case-insensitive collision with %s", prev)
-		return UnpackReasonUnsafeName, msg
+		return UnpackReasonUnsafeName, collisionMessage(name, prev)
 	}
 	return UnpackReasonDuplicateKey, "duplicate key"
 }
@@ -95,7 +94,7 @@ func yaml11BoolKey(s string) bool {
 	return false
 }
 
-func caseCollisions(m *yaml.Node) map[string]bool {
+func caseCollisions(m *yaml.Node) map[string][]string {
 	groups := map[string][]string{}
 	if m == nil || m.Kind != yaml.MappingNode {
 		return nil
@@ -109,17 +108,32 @@ func caseCollisions(m *yaml.Node) map[string]bool {
 		lower := nameFold(key.Value)
 		groups[lower] = append(groups[lower], key.Value)
 	}
-	out := map[string]bool{}
+	out := map[string][]string{}
 	for lower, names := range groups {
 		seen := map[string]bool{}
+		var uniq []string
 		for _, n := range names {
+			if seen[n] {
+				continue
+			}
 			seen[n] = true
+			uniq = append(uniq, n)
 		}
-		if len(seen) > 1 {
-			out[lower] = true
+		if len(uniq) > 1 {
+			out[lower] = uniq
 		}
 	}
 	return out
+}
+
+func collisionMessage(name, sibling string) string {
+	if sibling != "" && nfcName(name) == nfcName(sibling) {
+		return "same name as a sibling after Unicode normalisation"
+	}
+	if sibling != "" && sibling != name {
+		return fmt.Sprintf("case-insensitive collision with %s", sibling)
+	}
+	return "case-insensitive collision with a sibling"
 }
 
 func derivedKeyStay(key *yaml.Node) (UnpackReason, string) {

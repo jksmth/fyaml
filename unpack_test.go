@@ -825,6 +825,13 @@ func TestUnpack_ForceLeftoversAndRollback(t *testing.T) {
 	if err == nil {
 		t.Fatal("planned path that is a directory should fail")
 	}
+	wantDir := "cannot write jobs/build.yml: a directory with that name already exists in " + blocked
+	if err.Error() != wantDir {
+		t.Errorf("error = %q, want %q", err, wantDir)
+	}
+	if strings.Contains(err.Error(), "fyaml-unpack-") {
+		t.Errorf("error leaked a temp path: %v", err)
+	}
 	if _, statErr := os.Stat(filepath.Join(blocked, "@.yml")); statErr == nil {
 		t.Fatal("failed write left a file created in this run")
 	}
@@ -940,6 +947,85 @@ func TestUnpack_MinorFindings(t *testing.T) {
 	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
 	if !strings.Contains(result.Summary(), "unsafe") && !strings.Contains(result.Summary(), "kept jobs.") {
 		t.Fatalf("long name should stay:\n%s", result.Summary())
+	}
+}
+
+func TestUnpack_KeptChildrenWhenParentCannotSplit(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  \"quoted\":\n    a: 1\n  \"q2\":\n    b: 1\n")
+	result, err := Unpack(context.Background(), UnpackOptions{
+		File: file, Dir: filepath.Join(t.TempDir(), "out"), Split: []string{"jobs"}, DryRun: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := result.Summary()
+	if !strings.Contains(summary, "kept jobs.quoted: its quoting can't be kept in a file name") {
+		t.Errorf("summary:\n%s", summary)
+	}
+	if !strings.Contains(summary, "kept jobs.q2: its quoting can't be kept in a file name") {
+		t.Errorf("summary:\n%s", summary)
+	}
+	if strings.Contains(summary, "no map children to split") {
+		t.Errorf("parent should not hide the child reasons:\n%s", summary)
+	}
+	if len(result.Kept) != 2 {
+		t.Fatalf("Kept = %#v", result.Kept)
+	}
+}
+
+func TestUnpack_NormalisationCollisionMessage(t *testing.T) {
+	file := writeUnpackInput(t, "a.yml", "jobs:\n  café:\n    x: 1\n  cafe\u0301:\n    y: 2\n  ok:\n    z: 3\n")
+	result, err := Unpack(context.Background(), UnpackOptions{
+		File: file, Dir: filepath.Join(t.TempDir(), "out"), Split: []string{"jobs"}, DryRun: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := result.Summary()
+	if !strings.Contains(summary, "same name as a sibling after Unicode normalisation") {
+		t.Errorf("summary:\n%s", summary)
+	}
+	if strings.Contains(summary, "case-insensitive collision") {
+		t.Errorf("NFC collision used the case wording:\n%s", summary)
+	}
+}
+
+type captureLogger struct{ b strings.Builder }
+
+func (c *captureLogger) Debugf(string, ...interface{}) {}
+func (c *captureLogger) Warnf(format string, args ...interface{}) {
+	fmt.Fprintf(&c.b, format+"\n", args...)
+}
+
+func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
+	empty := writeUnpackInput(t, "empty.yml", "{}\n")
+	var emptyLog captureLogger
+	if _, err := Unpack(context.Background(), UnpackOptions{
+		File: empty, Dir: filepath.Join(t.TempDir(), "out"), DryRun: true, Logger: &emptyLog,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(emptyLog.b.String(), "fyaml-unpack-") || strings.Contains(emptyLog.b.String(), "no YAML/JSON files found") {
+		t.Errorf("self-check warning leaked:\n%s", emptyLog.b.String())
+	}
+
+	file := writeUnpackInput(t, "v11.yml", "yes: 1\njobs:\n  build:\n    x: 1\n")
+	var log captureLogger
+	if _, err := Unpack(context.Background(), UnpackOptions{
+		File: file, Dir: filepath.Join(t.TempDir(), "out"), Split: []string{"jobs"}, DryRun: true,
+		YAMLVersion: YAMLVersion11, Logger: &log,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := log.b.String()
+	if strings.Count(got, "YAML 1.1") != 1 {
+		t.Errorf("YAML 1.1 warning should appear once, got:\n%s", got)
+	}
+	if !strings.Contains(got, "v11.yml") {
+		t.Errorf("warning should name the input:\n%s", got)
+	}
+	if strings.Contains(got, "@.yml") || strings.Contains(got, "fyaml-unpack-") {
+		t.Errorf("warning leaked a self-check path:\n%s", got)
 	}
 }
 

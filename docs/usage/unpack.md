@@ -83,7 +83,8 @@ Unpack splits only map values. Every key left in a parent `@` file, at the root 
 - comments deeper inside a value survive and do not block a split
 - a key that is unsafe as a file name (`/`, `\`, empty, leading `@` or `.`, `.` or `..`, NUL, longer than 255 bytes, a trailing space or dot, or a Windows reserved name such as `CON` or `COM1`)
 - a non-string key
-- keys that collide case-insensitively with a sibling, including NFC and NFD spellings of the same name
+- keys that collide case-insensitively with a sibling (`case-insensitive collision with a sibling`)
+- keys that are the same as a sibling after Unicode normalisation (`same name as a sibling after Unicode normalisation`)
 - a key whose quoting or style can't be kept in a file name (`kept jobs.quoted: its quoting can't be kept in a file name`)
 - a key whose `!!str` tag can't be kept in a file name (`kept jobs.tagged: its tag can't be kept in a file name`)
 - a plain key that a file name would quote (`kept jobs.on: a file name would quote this key`)

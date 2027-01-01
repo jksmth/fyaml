@@ -252,10 +252,10 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 		return nil, err
 	}
 
-	return finishUnpack(ctx, opts, ext, data, plan, log)
+	return finishUnpack(ctx, opts, ext, data, plan)
 }
 
-func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []byte, plan *unpackPlan, log Logger) (*UnpackResult, error) {
+func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []byte, plan *unpackPlan) (*UnpackResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("context canceled: %w", err)
 	}
@@ -268,7 +268,10 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 	if err != nil {
 		return nil, err
 	}
-	leftovers, err := selfCheckUnpack(ctx, ext, data, rendered, plan, opts, log)
+	if err := checkPlannedDirs(opts.Dir, rendered); err != nil {
+		return nil, err
+	}
+	leftovers, err := selfCheckUnpack(ctx, ext, data, rendered, plan, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -353,6 +356,20 @@ func checkUnpackTopLevel(root *yaml.Node, filename string) error {
 		kind = "a list"
 	}
 	return unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: the top level is %s, and fyaml folders need a map at the top", filename, kind))
+}
+
+func checkPlannedDirs(dir string, files map[string][]byte) error {
+	for _, rel := range sortedKeys(files) {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		info, err := os.Stat(path)
+		if err != nil {
+			continue
+		}
+		if info.IsDir() {
+			return fmt.Errorf("cannot write %s: a directory with that name already exists in %s", rel, dir)
+		}
+	}
+	return nil
 }
 
 func checkDest(dir string, force bool) error {
