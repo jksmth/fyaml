@@ -1135,11 +1135,18 @@
 <li>Sockets, FIFOs, and device files</li>
 </ul>
 <h2 id="file-name-to-key-mapping">File Name to Key Mapping</h2>
-<p>The filename (without extension) becomes the key in the output:</p>
+<p>Only files lose their extension. The filename without that extension becomes the key in the output:</p>
 <ul>
 <li><code>item1.yml</code> → key: <code>item1</code></li>
 <li><code>entity-item.yaml</code> → key: <code>entity-item</code></li>
 <li><code>config.json</code> → key: <code>config</code></li>
+<li><code>h.j.yml</code> → key: <code>h.j</code></li>
+</ul>
+<p>Directory names are kept whole, including any dots:</p>
+<ul>
+<li><code>v1.0/</code> → key: <code>v1.0</code></li>
+<li><code>a.b.c/</code> → key: <code>a.b.c</code></li>
+<li><code>1.0/</code> → key: <code>'1.0'</code></li>
 </ul>
 <p>A name that YAML would read as a boolean, null, or number is quoted in the packed file, so <code>no.yml</code> becomes <code>'no':</code> by default. <code>--quote</code> chooses those quotes. The same rule applies to directory names, in both canonical and preserve mode.</p>
 <p><strong>Exceptions:</strong></p>
