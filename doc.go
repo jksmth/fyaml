@@ -10,6 +10,8 @@
 // Output is deterministic: canonical mode (default) sorts keys and removes comments,
 // while preserve mode maintains authored order and comments.
 //
+// Unpack splits a YAML file into a folder tree that Pack can render back.
+//
 // Example:
 //
 //	package main
@@ -46,6 +48,15 @@
 //   - ErrInvalidAnchors
 //   - ErrInvalidIndent
 //   - ErrCheckMismatch
+//   - ErrFileRequired
+//   - ErrDestinationNotEmpty
+//   - ErrDestinationSymlink
+//   - ErrDestinationNotDir
+//   - ErrUnpackInvalidYAML
+//   - ErrUnpackUnsupportedInput
+//   - ErrInvalidSplitPath
+//   - ErrSplitPathUnmatched
+//   - ErrUnpackSelfCheck
 //
 // Use errors.Is() to check for specific errors:
 //

@@ -137,10 +137,16 @@ func buildTree(absRootPath string, pathNodes PathNodes) *Node {
 	return rootNode
 }
 
+// PathLess reports whether pack walks path a before path b.
+// Pack sorts children by canonical path with forward slashes.
+func PathLess(a, b string) bool {
+	return filepath.ToSlash(a) < filepath.ToSlash(b)
+}
+
 func sortChildren(node *Node) {
 	// Deterministic across OS: compare canonical absolute paths
 	sort.Slice(node.Children, func(i, j int) bool {
-		return filepath.ToSlash(node.Children[i].FullPath) < filepath.ToSlash(node.Children[j].FullPath)
+		return PathLess(node.Children[i].FullPath, node.Children[j].FullPath)
 	})
 	for _, child := range node.Children {
 		sortChildren(child)
@@ -171,7 +177,7 @@ func (n *Node) name() string {
 	if n.Info.IsDir() {
 		return n.basename()
 	}
-	return strings.TrimSuffix(n.basename(), filepath.Ext(n.basename()))
+	return KeyFromFileName(n.basename())
 }
 
 func (n *Node) root() *Node {
@@ -190,8 +196,7 @@ func (n *Node) rootFile() bool {
 }
 
 func (n *Node) specialCase() bool {
-	re := regexp.MustCompile(`^@.*\.(yml|yaml|json)$`)
-	return re.MatchString(n.basename())
+	return IsParentFileName(n.basename())
 }
 
 func (n *Node) specialCaseDirectory() bool {
@@ -201,8 +206,7 @@ func (n *Node) specialCaseDirectory() bool {
 // --- File detection helpers ---
 
 func dotfile(info os.FileInfo) bool {
-	re := regexp.MustCompile(`^\..+`)
-	return re.MatchString(info.Name())
+	return IsDotName(info.Name())
 }
 
 func dotfolder(info os.FileInfo) bool {
@@ -213,6 +217,37 @@ func dotfolder(info os.FileInfo) bool {
 // Note: This project is YAML-first; JSON support is provided as a convenience
 // since JSON is a subset of YAML.
 func isYaml(info os.FileInfo) bool {
-	re := regexp.MustCompile(`.+\.(yml|yaml|json)$`)
-	return re.MatchString(info.Name())
+	return IsYAMLFileName(info.Name())
+}
+
+var (
+	yamlFileName   = regexp.MustCompile(`.+\.(yml|yaml|json)$`)
+	dotName        = regexp.MustCompile(`^\..+`)
+	parentFileName = regexp.MustCompile(`^@.*\.(yml|yaml|json)$`)
+)
+
+// IsYAMLFileName reports whether pack loads name as a YAML or JSON file.
+// The match is case-sensitive, the same rule pack uses when it walks a folder.
+func IsYAMLFileName(name string) bool {
+	return yamlFileName.MatchString(name)
+}
+
+// IsDotName reports whether pack skips name as a dotfile.
+func IsDotName(name string) bool {
+	return dotName.MatchString(name)
+}
+
+// IsParentFileName reports whether pack treats name as a parent @ file.
+func IsParentFileName(name string) bool {
+	return parentFileName.MatchString(name)
+}
+
+// ParentFileName returns the parent @ file pack reads for extension ext.
+func ParentFileName(ext string) string {
+	return "@" + ext
+}
+
+// KeyFromFileName returns the map key pack derives from a file name.
+func KeyFromFileName(name string) string {
+	return strings.TrimSuffix(name, filepath.Ext(name))
 }

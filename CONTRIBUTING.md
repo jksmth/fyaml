@@ -113,7 +113,7 @@ These rules keep the library, command line, config file and environment variable
 14. **Aliases stay visible in help,** described as "Alias for ...". Mark a flag deprecated only when its removal is planned. It then prints a warning, and is removed in the next major version.
 15. **List flags are repeatable,** with one value each time. Don't split on commas. Use a YAML list in the config file and one item per line in the environment variable.
 16. **Register a flag only on the commands that use it.** Only `--verbose`, `--config` and `--no-config` are global. Never accept a flag or argument and silently ignore it. If a flag has no effect for some output formats, document that.
-17. **Some flags are command-line only,** because they apply to one run: `--output`, `--check`, `--dry-run`, `--force`, `--verbose`, `--version`, `--help`, `--config` and `--no-config`. They have no config key or environment variable, except `FYAML_CONFIG`.
+17. **Some flags are command-line only,** because they apply to one run: `--output`, `--check`, `--dry-run`, `--verbose`, `--version`, `--help`, `--config` and `--no-config`. They have no config key or environment variable, except `FYAML_CONFIG`.
 
 ## Submitting Changes
 

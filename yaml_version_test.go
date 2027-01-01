@@ -1,19 +1,10 @@
 package fyaml
 
 import (
-	"bytes"
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 )
-
-type warnBuf struct{ bytes.Buffer }
-
-func (w *warnBuf) Debugf(string, ...interface{}) {}
-func (w *warnBuf) Warnf(format string, args ...interface{}) {
-	fmt.Fprintf(&w.Buffer, format+"\n", args...)
-}
 
 func TestPack_YAMLVersion_AutoHonoursHeader(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
@@ -129,7 +120,7 @@ func TestPack_YAMLVersion_WarnsUnhonoredForms(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"config.yml": "%YAML 1.1\n---\nspan: 1:20\nwhen: 2001-12-14 21:59:43.10 -5\noctal: 0755\nbinary: 0b1010\n",
 	})
-	var warns warnBuf
+	var warns testLogger
 	_, err := Pack(context.Background(), PackOptions{Dir: dir, Logger: &warns})
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +192,7 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var warns warnBuf
+			var warns testLogger
 			opts := tc.opts
 			opts.Logger = &warns
 			got, err := Pack(context.Background(), opts)
@@ -223,7 +214,7 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 	}
 
 	plain := createTestDir(t, map[string]string{"ci.yml": "on:\n  push: {}\n"})
-	var warns warnBuf
+	var warns testLogger
 	if _, err := Pack(context.Background(), PackOptions{Dir: plain, Logger: &warns}); err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +222,7 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 		t.Fatalf("auto without a 1.1 header should not warn: %q", warns.String())
 	}
 
-	var forced warnBuf
+	var forced testLogger
 	if _, err := Pack(context.Background(), PackOptions{Dir: plain, YAMLVersion: YAMLVersion11, Logger: &forced}); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +231,7 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 	}
 
 	ignored := createTestDir(t, map[string]string{"ci.yml": "%YAML 1.1\n---\non:\n  push: {}\n"})
-	var twelve warnBuf
+	var twelve testLogger
 	if _, err := Pack(context.Background(), PackOptions{Dir: ignored, YAMLVersion: YAMLVersion12, Logger: &twelve}); err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +245,7 @@ func TestPack_YAMLVersion_BooleanKeyWarningOnce(t *testing.T) {
 		"app.yml":   "piece: !include piece.yml\nagain: !include piece.yml\nbase: &b\n  off: 1\ncopy: *b\n",
 		"piece.yml": "%YAML 1.1\n---\non: true\n",
 	})
-	var warns warnBuf
+	var warns testLogger
 	_, err := Pack(context.Background(), PackOptions{
 		Dir:         dir,
 		Chroot:      dir,

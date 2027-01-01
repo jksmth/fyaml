@@ -54,6 +54,8 @@ config/
 
 Run `fyaml config/` → produces one `config.yml` with everything merged.
 
+`fyaml unpack FILE DIR` does the reverse first pass: it splits a YAML file into a folder tree that `pack` can render back. See [Unpack a YAML File](docs/usage/unpack.md).
+
 ---
 
 ## Demo

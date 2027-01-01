@@ -4,7 +4,7 @@ Complete reference for using fyaml as a Go library.
 
 ## Overview
 
-Use the `fyaml` package to compile directory-structured YAML/JSON files into a single document from Go code. The API mirrors the CLI functionality: pass a directory path and options, get back the packed document as bytes.
+Use the `fyaml` package to compile directory-structured YAML/JSON files into a single document from Go code. The API mirrors the CLI functionality: pass a directory path and options, get back the packed document as bytes. `Unpack` splits a YAML file into a folder tree that `Pack` can render back.
 
 ## Quick Start
 
@@ -31,6 +31,26 @@ func main() {
 ```
 
 ## Functions
+
+### `Unpack`
+
+```go
+func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error)
+```
+
+Splits a YAML file into a folder tree that `Pack` can render back.
+
+**Parameters:**
+
+- `ctx` - Context for cancellation
+- `opts` - UnpackOptions configuring the unpack operation
+
+**Returns:**
+
+- `*UnpackResult` - Splits, kept entries, reorders, pack-back options, and files
+- `error` - Error if unpacking fails
+
+Unpack is best effort and always verified. It writes nothing if the pack-back self-check fails. `Dir` must be a new or empty folder. A top-level list or scalar is an error: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`). An empty file is an error: `cannot unpack FILE: it is empty`. Invalid YAML, including a map that repeats a key, is `ErrUnpackInvalidYAML`.
 
 ### `Pack`
 
@@ -317,6 +337,82 @@ logger := fyaml.NopLogger()
 ```
 
 ## Types
+
+### `UnpackOptions`
+
+Configures how a YAML file is split into a folder tree.
+
+```go
+type UnpackOptions struct {
+    File   string   // Required: input .yml or .yaml file
+    Dir    string   // Required: destination directory
+    Split  []string // Dotted paths to split; empty splits each top-level map one level
+    DryRun bool     // Plan, run destination checks, and self-check without writing
+    YAMLVersion YAMLVersion // Same type and semantics as PackOptions.YAMLVersion; empty means auto
+    Logger Logger   // Optional logger; same type and semantics as PackOptions.Logger
+}
+```
+
+Unset fields use the documented defaults. `Split` empty means each top-level map is split one level. `DryRun` is off by default. `Dir` must be a new or empty folder. List splitting will be added later.
+
+### `UnpackResult`
+
+```go
+type UnpackResult struct {
+    Files       []string
+    Splits      []UnpackSplit
+    Kept        []UnpackKept
+    Reordered   []string
+    PackBack    UnpackPackBack
+    EmptyRoot   bool
+}
+
+func (r *UnpackResult) Tree() string
+func (r *UnpackResult) Summary() string
+
+type UnpackSplit struct {
+    Path  string
+    Files []string
+    Kind  UnpackSplitKind // UnpackSplitMap today; list splits add another kind later
+}
+
+type UnpackKept struct {
+    Path    string
+    Reason  UnpackReason
+    Message string
+}
+
+type UnpackPackBack struct {
+    Options PackOptions // pass straight to Pack
+    Flags   []string    // equivalent fyaml pack CLI flags
+}
+```
+
+`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is `--split` syntax when the key is a selectable scalar, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`. Otherwise the path is display-only: an alias key, a key that is not a scalar, or a key that contains both kinds of quote. `Reordered` lists the maps whose keys will pack in file name order. In `Splits` and `Reordered`, the top-level map has an empty path. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. Slice fields are never nil; an unused list is an empty slice. `EmptyRoot` is true when the input was an empty map and Unpack wrote a single `@` file.
+
+The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases. `Summary()` prints `kept PATH: reason` for a surprising stay. Expected stays such as `not-selected`, `scalar`, `list`, `alias`, `no-map-children`, and `not-extracted` stay in `Kept` and in debug logging.
+
+`UnpackReason` values are stable machine codes:
+
+- `not-selected` - the entry was outside the `--split` paths
+- `scalar`, `list`, `alias` - the value is not a map
+- `no-map-children` - a map with no map children, so a folder would hold only its `@` file
+- `not-extracted` - a map stayed whole in its parent `@` file because none of its children could be split
+- `empty-map` - an empty map that a packed file or folder cannot hold
+- `non-string-key` - the key is not a string, and a file or folder name packs as one
+- `unsafe-name` - the key is empty or cannot be a file or folder name
+- `name-collision` - a sibling would use the same file or folder name, for example because it differs only in case or is the same name after Unicode normalisation
+- `comment` - a comment on the key or value, or inside it, would be lost in a file or folder
+- `anchor` - an anchor on the value that a file or folder would drop
+- `alias-order` - a file or folder would pack an alias before the anchor it uses
+- `key-style` - quoting, a file-name quote, or a key tag that pack would change
+- `value-style` - flow style or an explicit tag on the value
+
+The human wording is in `UnpackKept.Message`. New reasons may be added in minor releases, for example when list splitting arrives. Callers should handle unknown values.
+
+List splitting will add another `UnpackSplitKind` and `@` files with a numeric order prefix. The result type stays the same.
+
+`UnpackOptions.Logger` has the same type and semantics as `PackOptions.Logger`: optional, nil means no logging, and a nil logger is replaced with a no-op logger.
 
 ### `PackOptions`
 
@@ -628,6 +724,15 @@ var (
     ErrNormalizeValuesPreserve = errors.New("normalize-values cannot be used with preserve mode")
     ErrInvalidIndent        = errors.New("invalid indent")
     ErrCheckMismatch        = errors.New("output mismatch")
+    ErrFileRequired           = errors.New("file is required")
+    ErrDestinationNotEmpty    = errors.New("destination is not empty")
+    ErrDestinationSymlink     = errors.New("destination is a symlink")
+    ErrDestinationNotDir      = errors.New("destination is not a directory")
+    ErrUnpackInvalidYAML      = errors.New("invalid YAML input")
+    ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
+    ErrInvalidSplitPath       = errors.New("invalid split path")
+    ErrSplitPathUnmatched     = errors.New("split path matched no key")
+    ErrUnpackSelfCheck        = errors.New("unpack self-check failed")
 )
 ```
 
@@ -677,6 +782,15 @@ if err != nil {
 - **ErrNormalizeValuesPreserve** - Returned when `NormalizeValues` is true and `Mode` is `ModePreserve`
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
 - **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
+- **ErrFileRequired** - Returned when unpack `File` is empty
+- **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty
+- **ErrDestinationSymlink** - Returned when the unpack destination is a symlink
+- **ErrDestinationNotDir** - Returned when the unpack destination exists and is not a directory
+- **ErrUnpackInvalidYAML** - Returned when unpack input is not valid YAML, including a map that repeats a key
+- **ErrUnpackUnsupportedInput** - Returned when unpack input is empty, JSON, multi-document, or its top level is a list or scalar
+- **ErrInvalidSplitPath** - Returned when a `--split` path is malformed, or uses a list form such as `groups[name]`, which is not supported yet
+- **ErrSplitPathUnmatched** - Returned when a `--split` path matches no key
+- **ErrUnpackSelfCheck** - Returned when packing the planned tree does not match packing the input, in preserve or canonical mode
 
 ## Examples
 

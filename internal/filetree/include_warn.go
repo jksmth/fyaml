@@ -7,6 +7,35 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
+// HasInclude reports whether n contains include syntax that pack would process:
+// an !include or !include-text tag, or a scalar with a <<include(path)>> directive.
+func HasInclude(n *yaml.Node) bool {
+	if n == nil {
+		return false
+	}
+	if includeSyntax(n) {
+		return true
+	}
+	for _, child := range n.Content {
+		if HasInclude(child) {
+			return true
+		}
+	}
+	return false
+}
+
+// includeSyntax reports whether n itself is include syntax pack would process.
+func includeSyntax(n *yaml.Node) bool {
+	if n == nil {
+		return false
+	}
+	switch n.Tag {
+	case "!include", "!include-text":
+		return true
+	}
+	return n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value)
+}
+
 // warnDisabledIncludes logs include syntax that is left untouched because
 // includes are disabled (--includes=false). Nodes are not modified, so
 // the packed bytes stay the same and the command still exits 0.
@@ -18,11 +47,11 @@ func warnDisabledIncludes(n *yaml.Node, file string, opts *Options) {
 	if n == nil || opts == nil {
 		return
 	}
-	switch n.Tag {
-	case "!include", "!include-text":
-		opts.log().Warnf("%s at %s requires --includes to process it", n.Tag, nodeAt(file, n))
-	default:
-		if n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value) {
+	if includeSyntax(n) {
+		switch n.Tag {
+		case "!include", "!include-text":
+			opts.log().Warnf("%s at %s requires --includes to process it", n.Tag, nodeAt(file, n))
+		default:
 			opts.log().Warnf("<<include()>> at %s requires --includes to process it", nodeAt(file, n))
 		}
 	}

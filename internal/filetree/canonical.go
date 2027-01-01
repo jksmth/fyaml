@@ -138,8 +138,18 @@ func formatFloat(f float64) string {
 	return s + ".0"
 }
 
-// yaml11Base60 matches numbers such as 12:30:45 that YAML 1.1 reads as base 60.
+// yaml11Base60 matches numbers such as 12:30:45 and 0:30 that YAML 1.1 reads as base 60.
+// yaml11Base60Int rejects a leading zero, so quoting uses this wider pattern.
 var yaml11Base60 = regexp.MustCompile(`^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?$`)
+
+// yaml11PlainKeyChanges reports whether a plain scalar s is a YAML 1.1 boolean
+// or base-60 number. Pack quotes a file or folder name with that spelling.
+func yaml11PlainKeyChanges(s string) bool {
+	if _, ok := yaml11Bool(s); ok {
+		return true
+	}
+	return yaml11Base60.MatchString(s)
+}
 
 // stringStyle quotes strings the dumper would write plain although YAML 1.1
 // parsers read them as something else. The dumper itself quotes strings that YAML
@@ -148,7 +158,7 @@ func stringStyle(s string, opts *Options) yaml.Style {
 	if strings.Contains(s, "\n") {
 		return yaml.DoubleQuotedStyle
 	}
-	if _, isBool := yaml11Bool(s); !isBool && !yaml11Base60.MatchString(s) {
+	if !yaml11PlainKeyChanges(s) {
 		return 0
 	}
 	if opts != nil && (opts.QuotePreference == "double" || opts.QuotePreference == "legacy") {

@@ -106,8 +106,8 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %q (must be 'on' or 'off')", ErrInvalidIncludes, opts.Includes)
 	}
 
-	if opts.YAMLVersion != YAMLVersionAuto && opts.YAMLVersion != YAMLVersion11 && opts.YAMLVersion != YAMLVersion12 {
-		return nil, fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, opts.YAMLVersion)
+	if err := opts.YAMLVersion.validate(); err != nil {
+		return nil, err
 	}
 
 	if opts.Anchors != AnchorsDocument && opts.Anchors != AnchorsFile && opts.Anchors != AnchorsFolder && opts.Anchors != AnchorsGlobal {

@@ -53,6 +53,7 @@ nav:
   - Installation: installation.md
   - Usage Guide:
       - usage/index.md
+      - usage/unpack.md
       - usage/basic-usage.md
       - usage/common-patterns.md
       - usage/output-modes.md

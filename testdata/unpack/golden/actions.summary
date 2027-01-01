@@ -1,0 +1,4 @@
+split top level into jobs/
+split jobs into build.yml, lint.yml, test.yml
+jobs: keys will be packed in file name order
+pack back with: fyaml pack out -m preserve

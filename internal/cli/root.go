@@ -205,6 +205,7 @@ func Execute() error {
 	}
 	rootCmd.SilenceUsage = true
 	packCmd.SilenceUsage = true
+	unpackCmd.SilenceUsage = true
 	versionCmd.SilenceUsage = true
 	return err
 }
@@ -212,6 +213,7 @@ func Execute() error {
 func init() {
 	rootCmd.SilenceUsage = true
 	packCmd.SilenceUsage = true
+	unpackCmd.SilenceUsage = true
 	versionCmd.SilenceUsage = true
 
 	flagError := func(cmd *cobra.Command, err error) error {
@@ -219,6 +221,7 @@ func init() {
 	}
 	rootCmd.SetFlagErrorFunc(flagError)
 	packCmd.SetFlagErrorFunc(flagError)
+	unpackCmd.SetFlagErrorFunc(flagError)
 	versionCmd.SetFlagErrorFunc(flagError)
 
 	// Global flags (persistent = available to all subcommands)
@@ -228,6 +231,7 @@ func init() {
 
 	registerPackFlags(rootCmd)
 	registerPackFlags(packCmd)
+	registerUnpackFlags(unpackCmd)
 
 	// Version flag
 	rootCmd.Flags().BoolP("version", "V", false,
@@ -236,9 +240,11 @@ func init() {
 
 	setBoolNegationHelp(rootCmd)
 	setBoolNegationHelp(packCmd)
+	setBoolNegationHelp(unpackCmd)
 	setBoolNegationHelp(versionCmd)
 
 	rootCmd.AddCommand(packCmd)
+	rootCmd.AddCommand(unpackCmd)
 	rootCmd.AddCommand(versionCmd)
 }
 

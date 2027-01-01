@@ -1,0 +1,15 @@
+replicaCount: 1
+image:
+  repository: nginx
+  tag: latest
+  pullPolicy: IfNotPresent
+ingress:
+  enabled: false
+  hosts:
+    - host: example.local
+  tls: []
+  annotations:
+    kubernetes.io/ingress.class: nginx
+service:
+  type: ClusterIP
+  port: 80

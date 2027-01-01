@@ -1,0 +1,8 @@
+split top level into services/
+split services into db/, web/
+split services.db into environment/
+split services.db.environment into POSTGRES.yml
+split services.web into environment/
+split services.web.environment into APP_ENV.yml, LOG_LEVEL.yml
+services: keys will be packed in file name order
+pack back with: fyaml pack out -m preserve

@@ -71,6 +71,15 @@ func newScalarKey(s string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
 }
 
+// DerivedKey returns the key node pack writes for a file or folder name.
+// The name cannot carry quoting, so pack quotes spellings a YAML reader would
+// otherwise change.
+func DerivedKey(name string, opts *Options) *yaml.Node {
+	key := newScalarKey(name)
+	key.Style = stringStyle(name, opts)
+	return key
+}
+
 // mergeMapping merges src mapping node into dst mapping node.
 // Later (src) values overwrite earlier (dst) values - "later wins" semantics.
 // A custom tag on a key or a mapping is overwritten only by another custom tag.
@@ -185,12 +194,10 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 		dv, ok := mappingGet(subtree, childName, id)
 		if !ok {
 			dv = newMapping()
-			key := newScalarKey(childName)
 			// A file or directory name cannot be quoted by its author, so no.yml
 			// would become a plain no, which YAML 1.1 parsers read as false.
 			// Canonical and preserve mode both quote these derived keys.
-			key.Style = stringStyle(childName, opts)
-			mappingSet(subtree, key, dv)
+			mappingSet(subtree, DerivedKey(childName, opts), dv)
 		} else if child.Info.IsDir() && isMappingValue(dv) {
 			expandAliasMapping(dv)
 		} else if opts.canonical() && dv.Kind != yaml.MappingNode {

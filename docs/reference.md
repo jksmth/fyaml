@@ -148,6 +148,59 @@ fyaml config/ --format json
 fyaml pack config/ --format json
 ```
 
+### `fyaml unpack FILE DIR`
+
+Split a YAML file into a folder tree that `pack` can render back.
+
+**Synopsis:**
+
+```bash
+fyaml unpack FILE DIR [--split PATH]... [--dry-run] [--yaml-version auto|1.1|1.2]
+```
+
+**Arguments:**
+
+- `FILE` - Input `.yml` or `.yaml` file
+- `DIR` - New or empty destination directory
+
+**Flags:**
+
+- `--split string` - Split this dotted path one level. Repeatable. Each segment is an exact key or `*`. Quote a key that is empty or contains `.`, `[`, `]`, `*`, or a quote: `config["app.yaml"]`. Reported paths use the same form. With no `--split`, each top-level map is split one level.
+- `--dry-run` - Print the planned tree and summary without writing. Runs the same destination checks as a write.
+- `--yaml-version string` - YAML version used to read the input: `auto`, `1.1`, or `1.2` (default: `auto`). Same values as pack.
+
+Unpack flags are registered only on `unpack`. Pack flags are not accepted.
+
+**Behavior:**
+
+- Best effort, always verified. Scalars, lists, anchored maps, unsafe names, and keys with comments stay in the parent `@` file.
+- A comment on a key whose value would become a folder or file stays in the parent and is reported as `kept: has a comment that a file or folder can't hold`. Comments deeper inside the value survive, or the map stays whole if a file or folder would lose one.
+- Reordering is allowed and reported. At every level, pack order is the order pack walks that folder, sorted by path. `@` sorts after digits and `-`, and before letters. A level is reported only when that order differs from the input.
+- Before writing, unpack packs the planned tree and the input in preserve mode and in canonical mode, and compares both. Key order may differ only on the maps it reports. A mismatch writes nothing. Unpack writes lowercase `.yml` or `.yaml`, matching the input's family.
+- `Kept` lists every key left in a parent `@` file, including nested levels that stayed unselected.
+- An empty root map `{}` writes `@.yml` or `@.yaml`, matching the input, and reports that file name.
+- Concurrent unpack runs on the same destination are unsupported.
+- Unpack writes only to a new or empty destination folder. A destination that is not empty is `destination DIR is not empty: choose an empty or new folder`.
+- Unpack refuses a destination that is a symlink. Each file is created exclusively, and a failed write removes only the files and folders that run created.
+- List forms `groups[name]`, `rules[labels.severity]`, and `items[]` are parsed and rejected. List splitting will be added later.
+- JSON input, multi-document input, duplicate keys, and an empty file are errors. An empty file reports `cannot unpack FILE: it is empty`.
+- A `--split` pattern that matches nothing is an error, and the message names the pattern.
+- A top-level list or scalar is an error, and unpack writes nothing: `cannot unpack FILE: the top level is a list, and fyaml folders need a map at the top` (or `a scalar`).
+- `--split 'services.*.environment'` splits one level inside each service environment.
+- `Kept` lists every entry left in a parent `@` file. The summary prints `kept PATH: reason` for a surprising stay. Expected stays such as a scalar, a list, an alias, an unselected key, a map with no map children, or a map whose children could not be split stay in `Kept` and in `--verbose` debug output.
+- A key kept because its quoting, tag, or a file-name quote would change it is reported as `kept PATH: its quoting can't be kept in a file name`, `kept PATH: its tag can't be kept in a file name`, or `kept PATH: a file name would quote this key`.
+- An empty map, a flow-style map, or a map whose explicit tag a file or folder can't hold stays in the parent and is reported as `kept PATH: empty map`, `kept PATH: flow style can't be kept in a file`, `kept PATH: flow style can't be kept in a folder`, `kept PATH: a !!map tag can't be kept in a file`, or `kept PATH: its tag can't be kept in a folder`.
+- `!include` is never reconstructed.
+
+See [Unpack a YAML File](usage/unpack.md).
+
+**Examples:**
+
+```bash
+fyaml unpack ci.yml ci/ --split jobs
+fyaml unpack values.yml values/ --dry-run
+```
+
 ### `fyaml version`
 
 Print version information. Both `fyaml version` (subcommand) and `fyaml --version` or `fyaml -V` (flag) work identically.
@@ -1180,7 +1233,7 @@ A `%YAML 1.x` directive is accepted and does not appear in the packed output. Wi
 
 ### Subcommand and Directory Name Conflicts
 
-If you have a directory named `pack` or `version`, use the `--dir` flag to explicitly specify the directory:
+If you have a directory named `pack`, `unpack`, or `version`, use the `--dir` flag to explicitly specify the directory:
 
 ```bash
 # Pack directory named "pack"

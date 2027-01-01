@@ -223,6 +223,16 @@ func ParseMergeStrategy(s string) (MergeStrategy, error) {
 	}
 }
 
+// validate reports whether v is empty, auto, 1.1, or 1.2. Empty means auto.
+func (v YAMLVersion) validate() error {
+	switch v {
+	case "", YAMLVersionAuto, YAMLVersion11, YAMLVersion12:
+		return nil
+	default:
+		return fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, v)
+	}
+}
+
 // ParseYAMLVersion parses a YAML version string.
 // Accepted values: "auto", "1.1", "1.2". An empty string is rejected.
 func ParseYAMLVersion(s string) (YAMLVersion, error) {

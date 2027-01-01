@@ -56,6 +56,7 @@ entities:
 
 ## Next Steps
 
+- **[Unpack](unpack.md)** - Split an existing YAML file into a folder tree
 - **[Basic Usage](basic-usage.md)** - Learn more about packing directories and output options
 - **[Output Format](output-format.md)** - Output YAML or JSON, customize indentation and line width
 - **[Output Modes](output-modes.md)** - Choose between canonical (sorted) or preserve (authored order)

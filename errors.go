@@ -49,4 +49,36 @@ var (
 	// ErrCheckMismatch is returned when Check() finds differences between
 	// generated output and expected content.
 	ErrCheckMismatch = errors.New("output mismatch")
+
+	// ErrFileRequired is returned when Unpack File is empty.
+	ErrFileRequired = errors.New("file is required")
+
+	// ErrDestinationNotEmpty is returned when the unpack destination exists and is not empty.
+	ErrDestinationNotEmpty = errors.New("destination is not empty")
+
+	// ErrDestinationSymlink is returned when the unpack destination is a symlink.
+	ErrDestinationSymlink = errors.New("destination is a symlink")
+
+	// ErrDestinationNotDir is returned when the unpack destination exists and is not a directory.
+	ErrDestinationNotDir = errors.New("destination is not a directory")
+
+	// ErrUnpackInvalidYAML is returned when the unpack input is not valid YAML,
+	// including a map that repeats a key.
+	ErrUnpackInvalidYAML = errors.New("invalid YAML input")
+
+	// ErrUnpackUnsupportedInput is returned when the input is a form unpack does
+	// not handle: it is empty, JSON, multi-document, or its top level is a list
+	// or scalar.
+	ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
+
+	// ErrInvalidSplitPath is returned when a --split path is malformed, or uses
+	// a list form such as groups[name], which is not supported yet.
+	ErrInvalidSplitPath = errors.New("invalid split path")
+
+	// ErrSplitPathUnmatched is returned when a --split path matches no key.
+	ErrSplitPathUnmatched = errors.New("split path matched no key")
+
+	// ErrUnpackSelfCheck is returned when packing the planned tree does not match
+	// packing the input, in preserve or canonical mode.
+	ErrUnpackSelfCheck = errors.New("unpack self-check failed")
 )

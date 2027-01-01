@@ -366,6 +366,17 @@ func resetPackFlags(t *testing.T) {
 	set("compact-sequences", "true")
 	set("indent-lists", "false")
 	set("follow-external-symlinks", "false")
+	_ = unpackCmd.Flags().Set("dry-run", "false")
+	unpackSplit = nil
+	unpackDryRun = false
+	unpackYAMLVersion = "auto"
+	_ = unpackCmd.Flags().Set("yaml-version", "auto")
+	if flag := unpackCmd.Flags().Lookup("split"); flag != nil {
+		flag.Changed = false
+	}
+	if flag := unpackCmd.Flags().Lookup("dry-run"); flag != nil {
+		flag.Changed = false
+	}
 	set("no-includes", "false")
 	set("no-enable-includes", "false")
 	set("no-check", "false")
@@ -398,6 +409,7 @@ func setCLIFlag(t *testing.T, name, value string) {
 	_ = rootCmd.PersistentFlags().Set(name, value)
 	_ = rootCmd.Flags().Set(name, value)
 	_ = packCmd.Flags().Set(name, value)
+	_ = unpackCmd.Flags().Set(name, value)
 	_ = versionCmd.Flags().Set(name, value)
 }
 
@@ -431,6 +443,12 @@ func clearFlagChanged(name string) {
 		flag.Changed = false
 	}
 	if flag := versionCmd.PersistentFlags().Lookup(name); flag != nil {
+		flag.Changed = false
+	}
+	if flag := unpackCmd.Flags().Lookup(name); flag != nil {
+		flag.Changed = false
+	}
+	if flag := unpackCmd.PersistentFlags().Lookup(name); flag != nil {
 		flag.Changed = false
 	}
 }
