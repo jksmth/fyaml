@@ -130,8 +130,37 @@ func mergeTag(dst, src *yaml.Node, opts *Options) {
 	if customTag(src) == "" {
 		return
 	}
+	warnReplacedTag(dst, src, opts)
 	dst.Tag, dst.Line, dst.Column = src.Tag, src.Line, src.Column
 	origins.copy(dst, src)
+}
+
+// displayTag is the tag as a warning writes it. A tag that does not start with !
+// is shown in the !<...> form.
+func displayTag(tag string) string {
+	if tag != "" && !strings.HasPrefix(tag, "!") {
+		return "!<" + tag + ">"
+	}
+	return tag
+}
+
+// warnReplacedTag logs when two different custom tags meet on a merged map or key.
+// The later tag wins, as before. Core tags, a missing tag, and the same tag on
+// both sides are not a clash.
+func warnReplacedTag(dst, src *yaml.Node, opts *Options) {
+	dstTag, srcTag := customTag(dst), customTag(src)
+	if dstTag == "" || srcTag == "" || dstTag == srcTag {
+		return
+	}
+	origins := opts.origins()
+	dstFile, srcFile := "", ""
+	if origins != nil {
+		dstFile = origins.files[dst]
+		srcFile = origins.files[src]
+	}
+	opts.log().Warnf("tag %s at %s is replaced by %s at %s",
+		displayTag(dstTag), nodeAt(dstFile, dst),
+		displayTag(srcTag), nodeAt(srcFile, src))
 }
 
 // warnDroppedTags logs each custom tag that is lost when a resolved tree is written: the
@@ -149,9 +178,7 @@ func warnDroppedTags(n *yaml.Node, opts *Options, json bool) {
 		if n.Kind == yaml.AliasNode {
 			tag = customTag(n.Alias)
 		}
-		if !strings.HasPrefix(tag, "!") {
-			tag = "!<" + tag + ">"
-		}
+		tag = displayTag(tag)
 		if at := nodeAt(origins.files[n], n); !seen[at] {
 			seen[at] = true
 			opts.log().Warnf("%s at %s was dropped because %s", tag, at, reason)

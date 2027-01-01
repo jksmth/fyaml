@@ -51,7 +51,11 @@ File and directory names can contain hyphens, underscores, numbers, and mixed ca
 
 ## File Name Collisions
 
-If you have files with the same name but different extensions in the same directory (e.g., `item1.yml`, `item1.yaml`, `item1.json`), they all produce the same key. The last one processed will overwrite previous ones. Files are processed in alphabetical order (see [Directory Structure Rules](directory-structure.md) above). **Use a consistent extension throughout your project to avoid collisions.**
+If you have files with the same name but different extensions in the same directory (e.g., `item1.yml`, `item1.yaml`, `item1.json`), they all produce the same key. The last one processed will overwrite previous ones. Files are processed in alphabetical order (see [Directory Structure Rules](directory-structure.md) above). fyaml prints one warning per key that names every file and says that later files win. `@` files and root-level files with the same name and different extensions get the same warning: they merge into the parent map, and the file name is not a key. **Use a consistent extension throughout your project to avoid collisions.**
+
+```
+[WARN] d/item.json, d/item.yaml and d/item.yml all set key "item"; they are merged in that order, later files win
+```
 
 ## Symlinks
 

@@ -187,16 +187,17 @@ func TestPack_PreserveKeepsFileAndMergeTags(t *testing.T) {
 				Dir: dir, Mode: ModePreserve, EnableAnchors: tt.anchors,
 			})
 			assertPack(t, preserve, tt.wantPreserve)
-			if len(warnedPreserve) != 0 {
-				t.Errorf("preserve warnings = %q, want none", warnedPreserve)
+			wantWarn := tagClashWarning(tt.name)
+			if got, want := strings.Join(warnedPreserve, "\n"), wantWarn; got != want {
+				t.Errorf("preserve warnings = %q, want %q", warnedPreserve, wantWarn)
 			}
 
 			canonical, warnedCanonical := packWarnings(t, PackOptions{
 				Dir: dir, Mode: ModeCanonical, EnableAnchors: tt.anchors,
 			})
 			assertPack(t, canonical, tt.wantCanonical)
-			if len(warnedCanonical) != 0 {
-				t.Errorf("canonical warnings = %q, want none", warnedCanonical)
+			if got, want := strings.Join(warnedCanonical, "\n"), wantWarn; got != want {
+				t.Errorf("canonical warnings = %q, want %q", warnedCanonical, wantWarn)
 			}
 
 			assertPack(t, packResolvedPreserve(t, preserve), canonical)
@@ -204,15 +205,27 @@ func TestPack_PreserveKeepsFileAndMergeTags(t *testing.T) {
 	}
 }
 
-func TestPack_TagClashHasNoWarning(t *testing.T) {
+func tagClashWarning(name string) string {
+	switch name {
+	case "later custom tag wins a clash":
+		return "tag !Foo at @one.yml:1:1 is replaced by !Bar at @two.yml:1:1"
+	case "later key tag wins a clash":
+		return "tag !K at @one.yml:1:1 is replaced by !L at @two.yml:1:1"
+	default:
+		return ""
+	}
+}
+
+func TestPack_TagClashWarnsAndLaterTagWins(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"@one.yml": "!Foo\na: 1\n",
 		"@two.yml": "!Bar\nb: 2\n",
 	})
+	want := "tag !Foo at @one.yml:1:1 is replaced by !Bar at @two.yml:1:1"
 	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
 		_, warned := packWarnings(t, PackOptions{Dir: dir, Mode: mode})
-		if len(warned) != 0 {
-			t.Errorf("%s clash warnings = %q, want none", mode, warned)
+		if len(warned) != 1 || warned[0] != want {
+			t.Errorf("%s clash warnings = %q, want %q", mode, warned, want)
 		}
 		got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: mode})
 		if err != nil {

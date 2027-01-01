@@ -118,6 +118,7 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 		}
 
 		if customTag(srcKey) != "" {
+			warnReplacedTag(dst.Content[dstKeyPos], srcKey, opts)
 			dst.Content[dstKeyPos] = srcKey
 		}
 
@@ -149,6 +150,8 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 	// Preserve and canonical compare keys by type and value, so 1 and "1" stay
 	// separate while 1 and 0x1 are the same key.
 	id := keyValue
+
+	warnSameNameFiles(n, opts)
 
 	for _, child := range n.Children {
 		// Use child.Marshal() to ensure anchor registry is available and processing is consistent
