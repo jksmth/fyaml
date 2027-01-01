@@ -51,8 +51,8 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| C2 self-check misses changed values | in progress | Compare canonical packs of both trees. Test helper gets an independent comparison. |
-| C1 Windows | not started | Drop directory fsync. Move unix-only tests to `unpack_fs_unix_test.go`. |
+| C2 self-check misses changed values | done | Compares canonical packs of both trees. The test helper decodes the source directly. |
+| C1 Windows | in progress | Drop directory fsync. Move unix-only tests to `unpack_fs_unix_test.go`. |
 | H2 duplicate keys | not started | Reject up front using pack's key-equality rule. Drop the `duplicate-key` reason. |
 | M1 failed write removes files it didn't create | not started | Exclusive create, track only what this run made. Replaces the hard-link step. |
 | M2 comments cause refusals | not started | Compare with a dump of the source in pack order, not a re-parse of the output. |

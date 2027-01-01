@@ -2,6 +2,7 @@ package fyaml
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -90,7 +91,7 @@ func TestUnpack_StayReasons(t *testing.T) {
 			if !strings.Contains(string(body), tt.present) {
 				t.Errorf("%s missing %q:\n%s", tt.parent, tt.present, body)
 			}
-			assertPackBack(t, file, dest, result)
+			assertPackBack(t, file, dest)
 		})
 	}
 }
@@ -170,7 +171,7 @@ func TestUnpack_KeyAndValueStyles(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(dest, tt.parent)); err != nil {
 				t.Fatal(err)
 			}
-			assertPackBack(t, file, dest, result)
+			assertPackBack(t, file, dest)
 		})
 	}
 }
@@ -182,7 +183,7 @@ func TestUnpack_CustomTagMapFileStillSplits(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dest, "a", "t.yml")); err != nil {
 		t.Fatalf("custom-tagged map should become a file: %v\n%s", err, result.Summary())
 	}
-	assertPackBack(t, file, dest, result)
+	assertPackBack(t, file, dest)
 }
 
 func TestUnpack_DottedAndUnsafeKeys(t *testing.T) {
@@ -336,16 +337,23 @@ func TestUnpack_RoundTripUsesReportedReorders(t *testing.T) {
 	if len(result.Reordered) != 1 || result.Reordered[0] != "jobs" {
 		t.Fatalf("Reordered = %v, want [jobs]", result.Reordered)
 	}
-	got := packPreserve(t, dest)
-	want := preserveRender(t, file)
-	if string(got) == string(want) {
-		t.Fatal("packed order should differ so the reorder report is required")
+	want := "jobs:\n  build:\n    x: 1\n  lint:\n    y: 2\n"
+	if got := string(packPreserve(t, dest)); got != want {
+		t.Fatalf("packed = %q, want %q", got, want)
 	}
-	if !preserveEqualSplitOrder(got, want, allowedReorderPaths(result), YAMLVersionAuto) {
-		t.Fatalf("split-map compare failed\npacked:\n%s\nexpected:\n%s", got, want)
+}
+
+func TestUnpack_RefusesReboundAlias(t *testing.T) {
+	// Pack reads jobs/alpha.yml before jobs/build.yml, so the alias in build would
+	// read the second &env. Preserve output alone looks the same.
+	file := writeUnpackInput(t, "a.yml", "defaults: &env\n  T: 1\njobs:\n  build:\n    env: *env\n  alpha:\n    env: &env\n      T: 2\n")
+	dest := unpackDest(t)
+	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest})
+	if !errors.Is(err, ErrUnpackSelfCheck) || !strings.Contains(err.Error(), "T: 1") {
+		t.Fatalf("err = %v, want ErrUnpackSelfCheck showing T: 1", err)
 	}
-	if preserveEqualSplitOrder(got, want, map[string]bool{}, YAMLVersionAuto) {
-		t.Fatal("strict compare should fail when a reported reorder changed key order")
+	if _, err := os.Stat(dest); !os.IsNotExist(err) {
+		t.Fatalf("destination was written: %v", err)
 	}
 }
 
@@ -367,7 +375,7 @@ jobs:
 	if !strings.Contains(string(got), "*default_permissions") {
 		t.Errorf("packed output lost alias:\n%s", got)
 	}
-	assertPackBack(t, file, dest, result)
+	assertPackBack(t, file, dest)
 
 	file = writeUnpackInput(t, "cross.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\n  aaa:\n    use: *perm\n")
 	dest = unpackDest(t)
@@ -375,7 +383,7 @@ jobs:
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "aaa.yml")); err != nil {
 		t.Fatalf("alias user should still split: %v\n%s", err, result.Summary())
 	}
-	assertPackBack(t, file, dest, result)
+	assertPackBack(t, file, dest)
 
 	var b strings.Builder
 	b.WriteString("jobs:\n")
@@ -394,7 +402,7 @@ jobs:
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "aaa.yml")); err != nil {
 		t.Fatalf("alias user should still split: %v\n%s", err, result.Summary())
 	}
-	assertPackBack(t, file, dest, result)
+	assertPackBack(t, file, dest)
 
 	file = writeUnpackInput(t, "root.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\nuse: *perm\n")
 	result, err := Unpack(context.Background(), UnpackOptions{

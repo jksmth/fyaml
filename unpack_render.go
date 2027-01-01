@@ -279,7 +279,18 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 		return nil, fmt.Errorf("%w: packed output is empty", ErrUnpackSelfCheck)
 	}
 	if bytes.Equal(got, want) || preserveEqualSplitOrder(got, want, plan.splitPaths, version) {
-		return leftovers, nil
+		// Canonical mode expands aliases, so it shows an alias that now reads a
+		// different anchor of the same name.
+		packOpts.Mode, expectedOpts.Mode = ModeCanonical, ModeCanonical
+		if got, err = Pack(ctx, packOpts); err != nil {
+			return nil, fmt.Errorf("%w: packing the planned tree in canonical mode: %v", ErrUnpackSelfCheck, err)
+		}
+		if want, err = Pack(ctx, expectedOpts); err != nil {
+			return nil, fmt.Errorf("%w: canonical-mode rendering of the input: %v", ErrUnpackSelfCheck, err)
+		}
+		if bytes.Equal(got, want) {
+			return leftovers, nil
+		}
 	}
 	if blockers := loadableLeftovers(leftovers); len(blockers) > 0 {
 		return nil, fmt.Errorf("%w: leftover files change the packed result: %s", ErrUnpackSelfCheck, strings.Join(blockers, ", "))

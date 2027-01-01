@@ -6,8 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 )
 
 func writeUnpackInput(t *testing.T, name, body string) string {
@@ -44,40 +49,49 @@ func packPreserve(t *testing.T, dir string) []byte {
 	return got
 }
 
-func preserveRender(t *testing.T, file string) []byte {
+// assertPackBack checks a pack of dest against the source file. It decodes the
+// source itself, so it shares no comparison code with Unpack's self-check.
+func assertPackBack(t *testing.T, file, dest string) {
 	t.Helper()
-	dir := t.TempDir()
-	data, err := os.ReadFile(file)
+	// #nosec G304 -- file is a test fixture path
+	source, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ext := filepath.Ext(file)
-	if err := os.WriteFile(filepath.Join(dir, "@"+ext), data, 0o600); err != nil {
+	packed := packPreserve(t, dest)
+	want, got := decodeValue(t, source), decodeValue(t, packed)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("packed values differ\npacked:\n%s\nsource:\n%s", packed, source)
+	}
+	canonical, err := Pack(context.Background(), PackOptions{Dir: dest, Mode: ModeCanonical})
+	if err != nil {
 		t.Fatal(err)
 	}
-	return packPreserve(t, dir)
+	if got := decodeValue(t, canonical); !reflect.DeepEqual(got, want) {
+		t.Fatalf("canonical values differ\npacked:\n%s\nsource:\n%s", canonical, source)
+	}
+	if got, want := commentTexts(packed), commentTexts(source); !reflect.DeepEqual(got, want) {
+		t.Fatalf("comments differ\npacked: %q\nsource: %q", got, want)
+	}
 }
 
-func assertPackBack(t *testing.T, file, dest string, result *UnpackResult) {
+func decodeValue(t *testing.T, data []byte) any {
 	t.Helper()
-	got := packPreserve(t, dest)
-	want := preserveRender(t, file)
-	if string(got) != string(want) && !preserveEqualSplitOrder(got, want, allowedReorderPaths(result), YAMLVersionAuto) {
-		t.Fatalf("pack-back mismatch\npacked:\n%s\nexpected:\n%s", got, want)
+	var v any
+	if err := yaml.Unmarshal(data, &v); err != nil {
+		t.Fatalf("decode: %v\n%s", err, data)
 	}
+	return v
 }
 
-func allowedReorderPaths(result *UnpackResult) map[string]bool {
-	out := map[string]bool{}
-	if result == nil {
-		return out
+var commentPattern = regexp.MustCompile(`(?m)(?:^|\s)#.*$`)
+
+func commentTexts(data []byte) []string {
+	var out []string
+	for _, c := range commentPattern.FindAllString(string(data), -1) {
+		out = append(out, strings.TrimSpace(c))
 	}
-	if result.RootReordered {
-		out[""] = true
-	}
-	for _, path := range result.Reordered {
-		out[path] = true
-	}
+	sort.Strings(out)
 	return out
 }
 
@@ -105,8 +119,8 @@ func TestUnpack_GoldenRoundTrip(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dest := unpackDest(t)
-			result := unpackTo(t, tt.file, dest, UnpackOptions{Split: tt.split})
-			assertPackBack(t, tt.file, dest, result)
+			unpackTo(t, tt.file, dest, UnpackOptions{Split: tt.split})
+			assertPackBack(t, tt.file, dest)
 		})
 	}
 }
