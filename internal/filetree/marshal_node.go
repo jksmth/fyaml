@@ -169,11 +169,20 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 		}
 
 		if child.rootFile() || child.specialCaseDirectory() || child.specialCase() {
+			if err := checkMergedFolderClash(subtree, c, opts, id); err != nil {
+				return nil, err
+			}
 			mergeMapping(subtree, c, opts, id)
+			copyFolders(opts, subtree, c)
 			continue
 		}
 
 		childName := child.name()
+		if child.Info.IsDir() {
+			if err := checkDirFolderClash(subtree, child, childName, opts, id); err != nil {
+				return nil, err
+			}
+		}
 		dv, ok := mappingGet(subtree, childName, id)
 		if !ok {
 			dv = newMapping()
@@ -183,12 +192,17 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 			// Canonical and preserve mode both quote these derived keys.
 			key.Style = stringStyle(childName, opts)
 			mappingSet(subtree, key, dv)
+		} else if child.Info.IsDir() && isMappingValue(dv) {
+			expandAliasMapping(dv)
 		} else if opts.canonical() && dv.Kind != yaml.MappingNode {
-			// The file or directory replaces a scalar or list that an earlier file set
-			// under its name. Preserve mode keeps the earlier value.
+			// The file replaces a scalar or list that an earlier file set under
+			// its name. Preserve mode keeps the earlier value.
 			*dv = *newMapping()
 		}
 		mergeMapping(dv, c, opts, id)
+		if child.Info.IsDir() {
+			markFolder(opts, subtree, id(newScalarKey(childName)), folderPath(child, opts))
+		}
 	}
 
 	if len(subtree.Content) == 0 {

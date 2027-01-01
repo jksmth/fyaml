@@ -50,6 +50,8 @@ type tagOrigins struct {
 	merges map[*yaml.Node][]mergeContrib
 	// ready is set once a map's own keys and << have been recorded.
 	ready map[*yaml.Node]bool
+	// folders has the pack-relative path of the folder that claimed each key of a map.
+	folders map[*yaml.Node]map[any]string
 }
 
 func newTagOrigins() *tagOrigins {
@@ -60,6 +62,7 @@ func newTagOrigins() *tagOrigins {
 		writers: map[*yaml.Node]map[any]keyWriter{},
 		merges:  map[*yaml.Node][]mergeContrib{},
 		ready:   map[*yaml.Node]bool{},
+		folders: map[*yaml.Node]map[any]string{},
 	}
 }
 

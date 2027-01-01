@@ -65,6 +65,7 @@ Nested maps are merged recursively.
 - Arrays always use "replace" behavior (last wins) even in deep merge mode
 - If both sides are maps, they are merged recursively in deep mode. Otherwise, the source replaces the target (shallow behavior)
 - This behavior applies to all merging scenarios: root-level files, `@` files, and `@` directories
+- A folder and a non-map value from a file cannot claim the same key; packing fails with an error that names both sources
 
 ## Basic Structure
 

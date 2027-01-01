@@ -201,6 +201,10 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		if errors.As(err, &mergeConflict) {
 			return nil, mergeConflict
 		}
+		var folderClash *filetree.FolderKeyError
+		if errors.As(err, &folderClash) {
+			return nil, folderClash
+		}
 		return nil, fmt.Errorf("failed to marshal tree: %w", err)
 	}
 
