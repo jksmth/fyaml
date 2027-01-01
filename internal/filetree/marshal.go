@@ -55,6 +55,10 @@ type Options struct {
 	// dropped tags preserve mode can warn about.
 	JSON bool
 
+	// NormalizeValues rewrites scalars in canonical YAML from their resolved value
+	// instead of keeping them as written. JSON is always written from the value.
+	NormalizeValues bool
+
 	// YAML dump style (used by DumperOptions)
 	Indent           int    // Spaces for indentation (0 or negative defaults to 2 in DumperOptions)
 	CompactSeqIndent *bool  // nil = non-compact (v3-style "  - ", false). true = compact "- "
@@ -125,6 +129,11 @@ func (o *Options) DumperOptions() []yaml.Option {
 // canonical reports whether canonical mode is selected. Safe to call on nil receiver.
 func (o *Options) canonical() bool {
 	return o == nil || o.Mode != ModePreserve
+}
+
+// normalizeValues reports whether canonical YAML rewrites scalars. Safe to call on nil receiver.
+func (o *Options) normalizeValues() bool {
+	return o != nil && o.NormalizeValues
 }
 
 // deepMerge reports whether nested maps are merged. Safe to call on nil receiver.

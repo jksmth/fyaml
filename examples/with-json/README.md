@@ -26,11 +26,11 @@ This processes both YAML and JSON input files and outputs YAML:
 ```yaml
 config:
   settings:
-    database:
-      host: localhost
-      port: 5432
-    logging:
-      level: info
+    "database":
+      "host": "localhost"
+      "port": 5432
+    "logging":
+      "level": "info"
 entities:
   item1:
     entity:
@@ -41,12 +41,14 @@ entities:
           - tag2
       id: example1
   item2:
-    entity:
-      attributes:
-        name: another name
-        tags: []
-      id: example2
+    "entity":
+      "attributes":
+        "name": "another name"
+        "tags": []
+      "id": "example2"
 ```
+
+JSON strings and keys keep the quotes they were written with. `--normalize-values` writes the same values without those quotes when YAML does not need them.
 
 ### Output as JSON
 

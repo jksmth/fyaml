@@ -76,7 +76,7 @@ func TestRootCmd_VerboseFlag_Global(t *testing.T) {
 }
 
 func TestRootCmd_PackFlags(t *testing.T) {
-	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "indent", "line-width", "chroot", "merge", "mode", "quote", "compact-sequences"}
+	flags := []string{"dir", "output", "check", "format", "includes", "enable-includes", "enable-anchors", "follow-external-symlinks", "convert-booleans", "indent", "line-width", "chroot", "merge", "mode", "normalize-values", "quote", "compact-sequences"}
 	for _, flagName := range flags {
 		if flag := rootCmd.Flags().Lookup(flagName); flag == nil {
 			t.Errorf("flag %q should exist on rootCmd", flagName)
@@ -259,6 +259,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	origIncludes := includes
 	origEnableIncludes := enableIncludes
 	origConvertBooleans := convertBooleans
+	origNormalize := normalizeValues
 	origEnableAnchors := enableAnchors
 	origIndent := indent
 	origMode := mode
@@ -276,6 +277,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 		includes = origIncludes
 		enableIncludes = origEnableIncludes
 		convertBooleans = origConvertBooleans
+		normalizeValues = origNormalize
 		enableAnchors = origEnableAnchors
 		indent = origIndent
 		mode = origMode
@@ -310,6 +312,7 @@ func TestRootCmd_IncludeCycle(t *testing.T) {
 	includes = true
 	enableIncludes = true
 	convertBooleans = false
+	normalizeValues = false
 	enableAnchors = false
 	indent = 2
 	mode = "canonical"

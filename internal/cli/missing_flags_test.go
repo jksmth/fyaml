@@ -345,6 +345,7 @@ func resetPackFlags(t *testing.T) {
 	set("enable-includes", "true")
 	set("enable-anchors", "false")
 	set("convert-booleans", "false")
+	set("normalize-values", "false")
 	set("verbose", "false")
 	set("mode", "canonical")
 	set("merge", "shallow")
@@ -358,6 +359,7 @@ func resetPackFlags(t *testing.T) {
 	set("no-enable-includes", "false")
 	set("no-check", "false")
 	set("no-convert-booleans", "false")
+	set("no-normalize-values", "false")
 	set("no-enable-anchors", "false")
 	set("no-follow-external-symlinks", "false")
 	set("no-compact-sequences", "false")
@@ -386,8 +388,8 @@ func setCLIFlag(t *testing.T, name, value string) {
 func clearIncludesFlagChanged() {
 	for _, name := range []string{
 		"includes", "enable-includes", "no-includes", "no-enable-includes",
-		"check", "convert-booleans", "enable-anchors", "follow-external-symlinks",
-		"compact-sequences", "verbose", "no-check", "no-convert-booleans",
+		"check", "convert-booleans", "normalize-values", "enable-anchors", "follow-external-symlinks",
+		"compact-sequences", "verbose", "no-check", "no-convert-booleans", "no-normalize-values",
 		"no-enable-anchors", "no-follow-external-symlinks", "no-compact-sequences",
 		"no-verbose", "dir", "output", "format", "mode", "merge", "chroot",
 		"indent", "line-width", "quote", "version", "no-version",
@@ -424,6 +426,7 @@ func restorePackFlags(t *testing.T) {
 	origEnableIncludes := enableIncludes
 	origAnchors := enableAnchors
 	origBooleans := convertBooleans
+	origNormalize := normalizeValues
 	origCheck := check
 	origCompact := compactSequences
 	origFollow := followExternalSymlinks
@@ -444,6 +447,7 @@ func restorePackFlags(t *testing.T) {
 		enableIncludes = origEnableIncludes
 		enableAnchors = origAnchors
 		convertBooleans = origBooleans
+		normalizeValues = origNormalize
 		check = origCheck
 		compactSequences = origCompact
 		followExternalSymlinks = origFollow
@@ -474,6 +478,7 @@ func restorePackFlags(t *testing.T) {
 		clearIncludesFlagChanged()
 		set("enable-anchors", onOff(origAnchors))
 		set("convert-booleans", onOff(origBooleans))
+		set("normalize-values", onOff(origNormalize))
 		set("check", onOff(origCheck))
 		set("compact-sequences", onOff(origCompact))
 		set("follow-external-symlinks", onOff(origFollow))

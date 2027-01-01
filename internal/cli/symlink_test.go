@@ -81,6 +81,7 @@ func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) er
 	origMerge, origIndent := mergeStrategy, indent
 	origQuote, origCheck := quote, check
 	origIncludes, origEnableIncludes, origBooleans := includes, enableIncludes, convertBooleans
+	origNormalize := normalizeValues
 	origAnchors, origChroot := enableAnchors, chroot
 	origCompact, origFollow := compactSequences, followExternalSymlinks
 	t.Cleanup(func() {
@@ -89,6 +90,7 @@ func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) er
 		mergeStrategy, indent = origMerge, origIndent
 		quote, check = origQuote, origCheck
 		includes, enableIncludes, convertBooleans = origIncludes, origEnableIncludes, origBooleans
+		normalizeValues = origNormalize
 		enableAnchors, chroot = origAnchors, origChroot
 		compactSequences, followExternalSymlinks = origCompact, origFollow
 	})
@@ -104,6 +106,7 @@ func runPackWithFollow(t *testing.T, packDir, outputPath string, follow bool) er
 	includes = true
 	enableIncludes = true
 	convertBooleans = false
+	normalizeValues = false
 	enableAnchors = false
 	chroot = ""
 	compactSequences = false

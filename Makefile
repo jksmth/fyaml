@@ -89,6 +89,8 @@ verify-testdata-canonical: build ## verify canonical mode testdata matches expec
 	@./fyaml testdata/at-directories/input --mode canonical -o testdata/at-directories/expected-canonical.yml --check && echo "✓ testdata/at-directories (canonical)" || (echo "✗ testdata/at-directories (canonical) failed" && exit 2)
 	@./fyaml testdata/binary/input --mode canonical -o testdata/binary/expected-canonical.yml --check && echo "✓ testdata/binary (canonical)" || (echo "✗ testdata/binary (canonical) failed" && exit 2)
 	@./fyaml testdata/custom-tags/input --mode canonical -o testdata/custom-tags/expected-canonical.yml --check && echo "✓ testdata/custom-tags (canonical)" || (echo "✗ testdata/custom-tags (canonical) failed" && exit 2)
+	@./fyaml testdata/values/input --mode canonical -o testdata/values/expected-canonical.yml --check && echo "✓ testdata/values (canonical)" || (echo "✗ testdata/values (canonical) failed" && exit 2)
+	@./fyaml testdata/values/input --normalize-values -o testdata/values/expected-normalized.yml --check && echo "✓ testdata/values (normalized)" || (echo "✗ testdata/values (normalized) failed" && exit 2)
 
 verify-testdata-preserve: build ## verify preserve mode testdata matches expected output
 	@echo "Verifying preserve mode testdata..."
@@ -102,6 +104,7 @@ verify-testdata-preserve: build ## verify preserve mode testdata matches expecte
 	@./fyaml testdata/at-directories/input --mode preserve -o testdata/at-directories/expected-preserve.yml --check && echo "✓ testdata/at-directories (preserve)" || (echo "✗ testdata/at-directories (preserve) failed" && exit 2)
 	@./fyaml testdata/binary/input --mode preserve -o testdata/binary/expected-preserve.yml --check && echo "✓ testdata/binary (preserve)" || (echo "✗ testdata/binary (preserve) failed" && exit 2)
 	@./fyaml testdata/custom-tags/input --mode preserve -o testdata/custom-tags/expected-preserve.yml --check && echo "✓ testdata/custom-tags (preserve)" || (echo "✗ testdata/custom-tags (preserve) failed" && exit 2)
+	@./fyaml testdata/values/input --mode preserve -o testdata/values/expected-preserve.yml --check && echo "✓ testdata/values (preserve)" || (echo "✗ testdata/values (preserve) failed" && exit 2)
 
 format: ## format Markdown, YAML, JSON, and Dockerfiles with dprint
 	@if command -v dprint >/dev/null 2>&1; then \

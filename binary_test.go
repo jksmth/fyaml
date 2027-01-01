@@ -82,7 +82,7 @@ func TestPack_Binary_NestedSequenceAndSiblings(t *testing.T) {
 	// `empty:` is a null value. Canonical sorts keys.
 	yamlWant := "" +
 		"count: 2\n" +
-		"empty: null\n" +
+		"empty:\n" +
 		"enabled: true\n" +
 		"items:\n" +
 		"  - !!binary aGVsbG8=\n" +

@@ -168,7 +168,13 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 		dv, ok := mappingGet(subtree, childName, id)
 		if !ok {
 			dv = newMapping()
-			mappingSet(subtree, newScalarKey(childName), dv)
+			key := newScalarKey(childName)
+			if opts.canonical() {
+				// A file name cannot be quoted by its author, so no.yml would become a
+				// plain no, which YAML 1.1 parsers read as false.
+				key.Style = stringStyle(childName, opts)
+			}
+			mappingSet(subtree, key, dv)
 		} else if opts.canonical() && dv.Kind != yaml.MappingNode {
 			// The file or directory replaces a scalar or list that an earlier file set
 			// under its name. Preserve mode keeps the earlier value.

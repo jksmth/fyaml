@@ -94,6 +94,8 @@ func registerPackFlags(cmd *cobra.Command) {
 		"Wrap long plain YAML scalars at N columns. 0 or a negative value disables wrapping")
 	cmd.Flags().StringVarP(&mode, "mode", "m", "canonical",
 		"Output mode: canonical (sorted keys, no comments) or preserve (authored order and comments)")
+	cmd.Flags().BoolVar(&normalizeValues, "normalize-values", false,
+		"Write canonical YAML values in a standard form (0755 as 493, 1.10 as 1.1) instead of as written")
 	cmd.Flags().StringVar(&mergeStrategy, "merge", "shallow",
 		"Merge strategy: shallow (last wins) or deep (recursive)")
 	cmd.Flags().StringVar(&chroot, "chroot", "",
@@ -101,7 +103,7 @@ func registerPackFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&compactSequences, "compact-sequences", false,
 		"Use compact sequence style (- ) instead of full block (  - )")
 	cmd.Flags().StringVar(&quote, "quote", "legacy",
-		"String quoting style: single, double, or legacy")
+		"Style of quotes added to strings: single, double, or legacy")
 	registerBoolNegations(cmd.Flags())
 }
 

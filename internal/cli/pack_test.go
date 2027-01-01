@@ -230,6 +230,11 @@ func TestPack_Golden_Canonical(t *testing.T) {
 			dir:      "../../testdata/binary/input",
 			expected: "../../testdata/binary/expected-canonical.yml",
 		},
+		{
+			name:     "values",
+			dir:      "../../testdata/values/input",
+			expected: "../../testdata/values/expected-canonical.yml",
+		},
 	}
 
 	for _, tt := range tests {

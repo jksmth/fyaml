@@ -9,8 +9,8 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Canonical output promises go-yaml's spelling of every value, so compare with
-// what go-yaml writes for the same document held in Go maps.
+// Normalized values use go-yaml's spelling, so compare with what go-yaml writes
+// for the same document held in Go maps.
 func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 	scalars := []string{
 		"1", "+1", "0x10", "0755", "0o17", "0b101", "1_000", "-9223372036854775808", "18446744073709551615", "99999999999999999999",
@@ -23,7 +23,7 @@ func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 		strings.Repeat("long words ", 30) + "end",
 	}
 	for _, quote := range []string{"", "single", "double"} {
-		opts := &Options{Indent: 2, QuotePreference: quote}
+		opts := &Options{Indent: 2, QuotePreference: quote, NormalizeValues: true}
 		for _, scalar := range scalars {
 			src := "v: " + scalar + "\nl: [" + scalar + "]\n"
 			var value any
@@ -41,7 +41,8 @@ func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 	}
 }
 
-// Canonical output also promises go-yaml's key order.
+// Canonical output uses go-yaml's key order. Normalized keys also use go-yaml's
+// spelling, so the written document can be compared with go-yaml's dump.
 func TestEncodeYAML_KeyOrderMatchesGoYAML(t *testing.T) {
 	keys := []string{
 		"true", "false", "null", "0", "1", "2", "10", "-5", "1.5", "2.0", "-.inf", ".inf", "1e3",
@@ -58,7 +59,7 @@ func TestEncodeYAML_KeyOrderMatchesGoYAML(t *testing.T) {
 		assertNoError(t, yaml.Load([]byte(src), &value))
 		want, err := yaml.Dump(value, (*Options)(nil).DumperOptions()...)
 		assertNoError(t, err)
-		got, _ := canonicalOf(t, src, nil)
+		got, _ := canonicalOf(t, src, &Options{NormalizeValues: true})
 		if got != string(want) {
 			t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 		}
@@ -69,11 +70,17 @@ func TestEncodeYAML_KeyOrderMatchesGoYAML(t *testing.T) {
 func TestEncodeYAML_OrdersDateAndBinaryKeys(t *testing.T) {
 	src := "!!binary Yg==: 1\n2021-01-01: 2\nz: 3\n!!binary YQ==: 4\n2019-01-01: 5\n10: 6\nnull: 7\n2020-01-01: 8\n"
 	want := "10: 6\nnull: 7\nz: 3\n" +
+		"2019-01-01: 5\n2020-01-01: 8\n2021-01-01: 2\n" +
+		"!!binary YQ==: 4\n!!binary Yg==: 1\n"
+	normalized := "10: 6\nnull: 7\nz: 3\n" +
 		"2019-01-01T00:00:00Z: 5\n2020-01-01T00:00:00Z: 8\n2021-01-01T00:00:00Z: 2\n" +
 		"!!binary YQ==: 4\n!!binary Yg==: 1\n"
 	for range 20 {
 		if got, _ := canonicalOf(t, src, nil); got != want {
 			t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+		}
+		if got, _ := canonicalOf(t, src, &Options{NormalizeValues: true}); got != normalized {
+			t.Fatalf("normalized got:\n%s\nwant:\n%s", got, normalized)
 		}
 	}
 }
@@ -95,8 +102,11 @@ func TestLessKey_AllTypes(t *testing.T) {
 // A plain << that is not a merge key is text. go-yaml's decoder dropped it.
 func TestEncode_MergeTextAsValue(t *testing.T) {
 	got, gotJSON := canonicalOf(t, "a: <<\nb: [1, <<, 2]\n", nil)
-	if want := "a: \"<<\"\nb:\n  - 1\n  - \"<<\"\n  - 2\n"; got != want {
+	if want := "a: <<\nb:\n  - 1\n  - <<\n  - 2\n"; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if got, _ := canonicalOf(t, "a: <<\nb: [1, <<, 2]\n", &Options{NormalizeValues: true}); got != "a: \"<<\"\nb:\n  - 1\n  - \"<<\"\n  - 2\n" {
+		t.Errorf("normalized got:\n%s", got)
 	}
 	if want := "{\n  \"a\": \"\\u003c\\u003c\",\n  \"b\": [\n    1,\n    \"\\u003c\\u003c\",\n    2\n  ]\n}"; gotJSON != want {
 		t.Errorf("got:\n%s\nwant:\n%s", gotJSON, want)

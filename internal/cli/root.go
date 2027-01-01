@@ -37,6 +37,7 @@ var (
 	mergeStrategy          string
 	chroot                 string
 	compactSequences       bool
+	normalizeValues        bool
 	quote                  string
 )
 
@@ -106,6 +107,10 @@ func runPack(cmd *cobra.Command, args []string) error {
 		return markUsage(cmd, err)
 	}
 
+	if normalizeValues && parsedMode == fyaml.ModePreserve {
+		return markUsage(cmd, usageErrorf("--normalize-values cannot be used with --mode preserve"))
+	}
+
 	if parsedFormat == fyaml.FormatJSON {
 		if indent < 1 {
 			return markUsage(cmd, usageErrorf("invalid indent: %d (must be at least 1)", indent))
@@ -137,6 +142,7 @@ func runPack(cmd *cobra.Command, args []string) error {
 		Merge:                  parsedMerge,
 		Includes:               parsedIncludes,
 		ConvertBooleans:        convertBooleans,
+		NormalizeValues:        normalizeValues,
 		EnableAnchors:          enableAnchors,
 		FollowExternalSymlinks: followExternalSymlinks,
 		Indent:                 indent,
