@@ -13,11 +13,7 @@ func HasInclude(n *yaml.Node) bool {
 	if n == nil {
 		return false
 	}
-	switch n.Tag {
-	case "!include", "!include-text":
-		return true
-	}
-	if n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value) {
+	if includeSyntax(n) {
 		return true
 	}
 	for _, child := range n.Content {
@@ -26,6 +22,18 @@ func HasInclude(n *yaml.Node) bool {
 		}
 	}
 	return false
+}
+
+// includeSyntax reports whether n itself is include syntax pack would process.
+func includeSyntax(n *yaml.Node) bool {
+	if n == nil {
+		return false
+	}
+	switch n.Tag {
+	case "!include", "!include-text":
+		return true
+	}
+	return n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value)
 }
 
 // warnDisabledIncludes logs include syntax that is left untouched because
@@ -39,11 +47,11 @@ func warnDisabledIncludes(n *yaml.Node, file string, opts *Options) {
 	if n == nil || opts == nil {
 		return
 	}
-	switch n.Tag {
-	case "!include", "!include-text":
-		opts.log().Warnf("%s at %s requires --includes to process it", n.Tag, nodeAt(file, n))
-	default:
-		if n.Kind == yaml.ScalarNode && include.ContainsIncludeDirective(n.Value) {
+	if includeSyntax(n) {
+		switch n.Tag {
+		case "!include", "!include-text":
+			opts.log().Warnf("%s at %s requires --includes to process it", n.Tag, nodeAt(file, n))
+		default:
 			opts.log().Warnf("<<include()>> at %s requires --includes to process it", nodeAt(file, n))
 		}
 	}
