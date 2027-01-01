@@ -287,11 +287,14 @@ func sortedLines(data []byte) []string {
 
 // redump reads rendered YAML and renders it again, as a second pack would.
 func redump(data []byte) ([]byte, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	docs, err := filetree.DecodeDocuments(data, "unpack.yml", string(YAMLVersionAuto), nil)
+	if err != nil {
 		return nil, err
 	}
-	return dumpPreserve(doc.Content[0])
+	if len(docs) == 0 {
+		return nil, fmt.Errorf("rendered YAML is empty")
+	}
+	return dumpPreserve(docs[0])
 }
 
 func packBoth(ctx context.Context, planned, input PackOptions) (got, want []byte, err error) {
