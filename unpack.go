@@ -296,14 +296,17 @@ func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []by
 }
 
 func unpackExt(file string) (string, error) {
-	ext := filepath.Ext(file)
-	switch strings.ToLower(ext) {
-	case ".yml":
-		return ".yml", nil
-	case ".yaml":
-		return ".yaml", nil
-	case ".json":
+	// The input file may use an uppercase extension. Pack loading is
+	// case-sensitive, so classify the lowercased name, then write lowercase.
+	base := filepath.Base(file)
+	ext := filepath.Ext(base)
+	lowerExt := strings.ToLower(ext)
+	classified := strings.TrimSuffix(base, ext) + lowerExt
+	switch {
+	case lowerExt == ".json" && filetree.IsYAMLFileName(classified):
 		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("%s: JSON input is not supported (unpack reads a .yml or .yaml file)", file))
+	case (lowerExt == ".yml" || lowerExt == ".yaml") && filetree.IsYAMLFileName(classified):
+		return lowerExt, nil
 	default:
 		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("unpack input must be a .yml or .yaml file: %s", file))
 	}

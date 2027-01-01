@@ -177,7 +177,7 @@ func (n *Node) name() string {
 	if n.Info.IsDir() {
 		return n.basename()
 	}
-	return strings.TrimSuffix(n.basename(), filepath.Ext(n.basename()))
+	return KeyFromFileName(n.basename())
 }
 
 func (n *Node) root() *Node {
@@ -196,8 +196,7 @@ func (n *Node) rootFile() bool {
 }
 
 func (n *Node) specialCase() bool {
-	re := regexp.MustCompile(`^@.*\.(yml|yaml|json)$`)
-	return re.MatchString(n.basename())
+	return IsParentFileName(n.basename())
 }
 
 func (n *Node) specialCaseDirectory() bool {
@@ -207,8 +206,7 @@ func (n *Node) specialCaseDirectory() bool {
 // --- File detection helpers ---
 
 func dotfile(info os.FileInfo) bool {
-	re := regexp.MustCompile(`^\..+`)
-	return re.MatchString(info.Name())
+	return IsDotName(info.Name())
 }
 
 func dotfolder(info os.FileInfo) bool {
@@ -219,6 +217,31 @@ func dotfolder(info os.FileInfo) bool {
 // Note: This project is YAML-first; JSON support is provided as a convenience
 // since JSON is a subset of YAML.
 func isYaml(info os.FileInfo) bool {
-	re := regexp.MustCompile(`.+\.(yml|yaml|json)$`)
-	return re.MatchString(info.Name())
+	return IsYAMLFileName(info.Name())
+}
+
+// IsYAMLFileName reports whether pack loads name as a YAML or JSON file.
+// The match is case-sensitive, the same rule pack uses when it walks a folder.
+func IsYAMLFileName(name string) bool {
+	return regexp.MustCompile(`.+\.(yml|yaml|json)$`).MatchString(name)
+}
+
+// IsDotName reports whether pack skips name as a dotfile.
+func IsDotName(name string) bool {
+	return regexp.MustCompile(`^\..+`).MatchString(name)
+}
+
+// IsParentFileName reports whether pack treats name as a parent @ file.
+func IsParentFileName(name string) bool {
+	return regexp.MustCompile(`^@.*\.(yml|yaml|json)$`).MatchString(name)
+}
+
+// ParentFileName returns the parent @ file pack reads for extension ext.
+func ParentFileName(ext string) string {
+	return "@" + ext
+}
+
+// KeyFromFileName returns the map key pack derives from a file name.
+func KeyFromFileName(name string) string {
+	return strings.TrimSuffix(name, filepath.Ext(name))
 }

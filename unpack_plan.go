@@ -90,7 +90,7 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals [
 		},
 	}
 	if root.Kind == yaml.MappingNode && len(root.Content) == 0 && defaultSplit(originals) {
-		st.plan.files = []plannedFile{{Rel: "@" + ext, Node: root}}
+		st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
 		st.plan.emptyRoot = true
 		st.plan.packed = root
 		return st.plan, nil
@@ -103,14 +103,14 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals [
 		return nil, err
 	}
 	if !wrote {
-		st.plan.files = []plannedFile{{Rel: "@" + ext, Node: root}}
+		st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
 		finalizePlan(root, st.plan)
 		return st.plan, nil
 	}
 	files, stayed = keepRootTag(root, files, stayed, extracted, st)
 	st.plan.files = append(st.plan.files, files...)
 	if stayed != nil && (len(stayed.Content) > 0 || stayed.HeadComment != "" || rootTagNeedsParent(root, stayed)) {
-		st.plan.files = append(st.plan.files, plannedFile{Rel: "@" + ext, Node: stayed})
+		st.plan.files = append(st.plan.files, plannedFile{Rel: filetree.ParentFileName(ext), Node: stayed})
 	}
 	finalizePlan(root, st.plan)
 	return st.plan, nil
@@ -190,7 +190,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 		return nil, nil, false, stayed, nil
 	}
 	if !atRoot && len(stayed.Content) > 0 {
-		files = append(files, plannedFile{Rel: "@" + st.ext, Node: stayed})
+		files = append(files, plannedFile{Rel: filetree.ParentFileName(st.ext), Node: stayed})
 	}
 	sort.Strings(extracted)
 	return files, extracted, true, stayed, nil
@@ -408,7 +408,7 @@ type packEntry struct {
 // them. path is m's --split path and prefix is its folder, ending with /.
 func (idx planIndex) entries(m *yaml.Node, path, prefix string) []packEntry {
 	var out []packEntry
-	parent := "@" + idx.ext
+	parent := filetree.ParentFileName(idx.ext)
 	if stayed, ok := idx.files[prefix+parent]; ok {
 		out = append(out, packEntry{packName: parent, node: stayed})
 	}
@@ -420,8 +420,11 @@ func (idx planIndex) entries(m *yaml.Node, path, prefix string) []packEntry {
 		e := packEntry{packName: key.Value, path: joinPath(path, key), key: key, node: val}
 		if idx.folders[prefix+key.Value+"/"] {
 			e.folder = true
-		} else if _, ok := idx.files[prefix+key.Value+idx.ext]; ok {
-			e.packName += idx.ext
+		} else if fileName := key.Value + idx.ext; filetree.KeyFromFileName(fileName) == key.Value {
+			if _, ok := idx.files[prefix+fileName]; !ok {
+				continue
+			}
+			e.packName = fileName
 		} else {
 			continue
 		}
@@ -532,7 +535,7 @@ func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []stayFor
 func (idx planIndex) keepForAlias(owner, user packEntry, name, path string) stayForce {
 	ownerPath := entryPath(owner, path, func(n *yaml.Node) bool { return n.Anchor == name })
 	userPath := entryPath(user, path, func(n *yaml.Node) bool { return n.Kind == yaml.AliasNode && aliasName(n) == name })
-	if owner.key != nil && (user.key == nil || filetree.PathLess("@"+idx.ext, user.packName)) {
+	if owner.key != nil && (user.key == nil || filetree.PathLess(filetree.ParentFileName(idx.ext), user.packName)) {
 		return stayForce{path: ownerPath, message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath)}
 	}
 	return stayForce{path: userPath, message: fmt.Sprintf("its alias would pack before the anchor in %s", ownerPath)}
