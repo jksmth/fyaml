@@ -29,6 +29,26 @@ func TestDocumentVersions(t *testing.T) {
 	}
 }
 
+func TestYAML11PlainKeyChanges(t *testing.T) {
+	tests := []struct {
+		in   string
+		want bool
+	}{
+		{in: "on", want: true},
+		{in: "yes", want: true},
+		{in: "1:20", want: true},
+		{in: "0:30", want: true},
+		{in: "0:30.5", want: true},
+		{in: "ok", want: false},
+		{in: "12", want: false},
+	}
+	for _, tt := range tests {
+		if got := YAML11PlainKeyChanges(tt.in); got != tt.want {
+			t.Errorf("YAML11PlainKeyChanges(%q) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
 func TestYAML11Unhonored(t *testing.T) {
 	if yaml11Unhonored("1:20") == "" {
 		t.Fatal("1:20 should be unhonored")

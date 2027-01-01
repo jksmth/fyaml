@@ -2,11 +2,12 @@ package fyaml
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
+
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 )
 
 func extractBlockReason(key, val *yaml.Node) (UnpackReason, string) {
@@ -67,17 +68,6 @@ func folderMapStayReason(val *yaml.Node) (UnpackReason, string) {
 
 func mapHasExplicitTag(n *yaml.Node) bool {
 	return n != nil && n.Style&yaml.TaggedStyle != 0
-}
-
-var yaml11Base60Key = regexp.MustCompile(`^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?$`)
-
-func yaml11BoolKey(s string) bool {
-	switch s {
-	case "y", "Y", "yes", "Yes", "YES", "on", "On", "ON",
-		"n", "N", "no", "No", "NO", "off", "Off", "OFF":
-		return true
-	}
-	return false
 }
 
 // nameCollisions groups the keys of m that could use the same file or folder
@@ -142,7 +132,7 @@ func derivedKeyChanges(key *yaml.Node) bool {
 
 func derivedKeyNode(key *yaml.Node) *yaml.Node {
 	derived := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key.Value}
-	if yaml11BoolKey(key.Value) || yaml11Base60Key.MatchString(key.Value) || strings.Contains(key.Value, "\n") {
+	if filetree.YAML11PlainKeyChanges(key.Value) || strings.Contains(key.Value, "\n") {
 		derived.Style = yaml.SingleQuotedStyle
 		if strings.Contains(key.Value, "\n") {
 			derived.Style = yaml.DoubleQuotedStyle
