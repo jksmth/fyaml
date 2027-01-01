@@ -138,18 +138,10 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 	}
 }
 
-// marshalLeafNode returns the content of a file. In canonical mode the content is
-// resolved here, so that errors name the file.
+// marshalLeafNode returns the content of a file. Canonical mode resolves each
+// document in parseYAMLFile, before the documents are merged.
 func (n *Node) marshalLeafNode(opts *Options) (*yaml.Node, error) {
-	node, err := n.parseYAMLFile(opts)
-	if err != nil || node == nil || !opts.canonical() {
-		return node, err
-	}
-	resolved, err := resolveNode(node, opts.origins())
-	if err != nil {
-		return nil, formatYAMLError(err, n.FullPath)
-	}
-	return resolved, nil
+	return n.parseYAMLFile(opts)
 }
 
 // marshalParentNode returns the merged content of a directory.
