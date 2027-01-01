@@ -109,11 +109,14 @@ func TestUnpack_StructuredResult(t *testing.T) {
 	if result.Files == nil || result.Splits == nil || result.Kept == nil || result.Reordered == nil || result.Overwritten == nil || result.LeftInPlace == nil {
 		t.Fatalf("nil slice field: %#v", result)
 	}
-	if len(result.Splits) != 1 || result.Splits[0].Path != "jobs" || result.Splits[0].Kind != UnpackSplitMap {
+	if len(result.Splits) != 2 || result.Splits[1].Path != "jobs" || result.Splits[1].Kind != UnpackSplitMap {
 		t.Fatalf("Splits = %#v", result.Splits)
 	}
-	if strings.Join(result.Splits[0].Files, ",") != "jobs/build.yml,jobs/lint.yml,jobs/test.yml" {
-		t.Errorf("split files = %v", result.Splits[0].Files)
+	if top := result.Splits[0]; top.Path != "" || strings.Join(top.Files, ",") != "jobs/" {
+		t.Errorf("top-level split = %#v, want an empty path and jobs/", top)
+	}
+	if strings.Join(result.Splits[1].Files, ",") != "jobs/build.yml,jobs/lint.yml,jobs/test.yml" {
+		t.Errorf("split files = %v", result.Splits[1].Files)
 	}
 	wantKept := map[string]UnpackReason{
 		"name":        UnpackReasonNotSelected,

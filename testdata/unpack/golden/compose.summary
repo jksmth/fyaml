@@ -1,3 +1,4 @@
+split top level into services/
 split services into db/, web/
 split services.db into environment/
 split services.db.environment into POSTGRES.yml

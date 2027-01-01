@@ -208,6 +208,7 @@ func TestUnpack_ComposeEnvironmentTree(t *testing.T) {
 	dest := unpackDest(t)
 	result := unpackTo(t, "testdata/unpack/compose.yml", dest, UnpackOptions{Split: []string{"services.*.environment"}})
 	wantSplits := map[string]string{
+		"":                         "services/",
 		"services":                 "services/db/,services/web/",
 		"services.web":             "services/web/environment/",
 		"services.web.environment": "services/web/environment/APP_ENV.yml,services/web/environment/LOG_LEVEL.yml",

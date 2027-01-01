@@ -74,8 +74,8 @@ One commit per fix. Every pushed commit builds and passes `go test ./...`.
 | M2 comments cause refusals | done | Byte comparison with the input in pack order. A trailing comment may move one level, as pack does to its own output. A map that would lose a comment stays whole with the `comment` reason. In a comment-heavy fuzz run, refusals fell from 340 to 47 of about 3,800, and the samples I checked were comments the parser really drops. |
 | A1 reported paths | done | `joinPath` writes `config["app.yaml"]`. A test parses the result with the `--split` parser. |
 | A2 reasons | done | New: `scalar`, `list`, `alias`, `no-map-children`, `non-string-key`, `name-collision`, `alias-order`. Removed: `not-a-map`. |
-| A3 top-level map in the result | in progress | Report it with an empty path, and remove `RootReordered`. |
-| A4 list-form errors | not started | Use `ErrInvalidSplitPath`, and remove `ErrListSplitUnsupported`. |
+| A3 top-level map in the result | done | Empty path in `Splits` and `Reordered`. `RootReordered` removed. |
+| A4 list-form errors | in progress | Use `ErrInvalidSplitPath`, and remove `ErrListSplitUnsupported`. |
 | A5 invalid input errors | not started | `ErrUnpackInvalidYAML`, with the cause wrapped. |
 | Low items and dead code | not started | Trailing-slash symlink, `foo` with `foo.yml`, Windows name characters, cancellation errors, quoted summary path, unused helpers. |
 | Docs | not started | `docs/usage/unpack.md`, `docs/api.md`, `docs/reference.md`. Updated with each fix. |

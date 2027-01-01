@@ -19,15 +19,14 @@ type plannedFile struct {
 }
 
 type unpackPlan struct {
-	files         []plannedFile
-	kept          []UnpackKept
-	splits        []UnpackSplit
-	reordered     []string
-	rootReordered bool
-	packed        *yaml.Node // the input with its keys in the order pack writes them
-	emptyRoot     bool
-	hasInclude    bool
-	ext           string
+	files      []plannedFile
+	kept       []UnpackKept
+	splits     []UnpackSplit
+	reordered  []string
+	packed     *yaml.Node // the input with its keys in the order pack writes them
+	emptyRoot  bool
+	hasInclude bool
+	ext        string
 }
 
 type planState struct {
@@ -365,16 +364,13 @@ func hasDeeperSplit(path []string, specs [][]splitSeg) bool {
 
 func logPlan(log Logger, plan *unpackPlan) {
 	for _, s := range plan.splits {
-		log.Debugf("split %s into %s", s.Path, strings.Join(s.Files, ", "))
+		log.Debugf("split %s into %s", mapLabel(s.Path), strings.Join(s.Files, ", "))
 	}
 	for _, k := range plan.kept {
 		log.Debugf("kept %s: %s", k.Path, k.Message)
 	}
 	for _, path := range plan.reordered {
-		log.Debugf("reorder %s", path)
-	}
-	if plan.rootReordered {
-		log.Debugf("reorder top-level keys")
+		log.Debugf("reorder %s", mapLabel(path))
 	}
 }
 
@@ -475,16 +471,11 @@ func (idx planIndex) describe(m, packed *yaml.Node, path, prefix string, plan *u
 	if len(names) == 0 {
 		return
 	}
-	reordered := false
+	plan.splits = append(plan.splits, UnpackSplit{Path: path, Files: names, Kind: UnpackSplitMap})
 	for i := 0; i < len(m.Content); i += 2 {
-		reordered = reordered || m.Content[i] != packed.Content[i]
-	}
-	if path == "" {
-		plan.rootReordered = reordered
-	} else {
-		plan.splits = append(plan.splits, UnpackSplit{Path: path, Files: names, Kind: UnpackSplitMap})
-		if reordered {
+		if m.Content[i] != packed.Content[i] {
 			plan.reordered = append(plan.reordered, path)
+			break
 		}
 	}
 	for _, e := range entries {

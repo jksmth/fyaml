@@ -329,6 +329,7 @@ func TestUnpack_PackedOrderUsesPackSort(t *testing.T) {
 		{name: "dash before at", body: "jobs:\n  name: ci\n  -build:\n    x: 1\n  lint:\n    y: 2\n", reordered: []string{"jobs"}},
 		{name: "underscore after at", body: "jobs:\n  _keep: 1\n  lint:\n    y: 2\n"},
 		{name: "already ordered", body: "jobs:\n  build:\n    x: 1\n  lint:\n    y: 2\n"},
+		{name: "top level", body: "name: ci\njobs:\n  lint:\n    y: 2\nenv: {}\n", reordered: []string{""}},
 		{name: "kept scalar then extracted map", body: "alpha: keep\nzeta:\n  x: 1\n"},
 	}
 	for _, tt := range tests {
@@ -343,8 +344,8 @@ func TestUnpack_PackedOrderUsesPackSort(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Join(result.Reordered, ",") != strings.Join(tt.reordered, ",") || result.RootReordered {
-				t.Fatalf("Reordered = %v root=%v, want %v", result.Reordered, result.RootReordered, tt.reordered)
+			if strings.Join(result.Reordered, ",") != strings.Join(tt.reordered, ",") || len(result.Reordered) != len(tt.reordered) {
+				t.Fatalf("Reordered = %q, want %q", result.Reordered, tt.reordered)
 			}
 		})
 	}
@@ -548,8 +549,8 @@ func TestUnpack_RootTagFallbackRebuildsResult(t *testing.T) {
 	if strings.Contains(summary, "split jobs into") {
 		t.Fatalf("fallback left a false split:\n%s", summary)
 	}
-	if result.RootReordered {
-		t.Fatalf("fallback left a false RootReordered:\n%s", summary)
+	if len(result.Reordered) != 0 {
+		t.Fatalf("fallback left a false reorder:\n%s", summary)
 	}
 	if len(result.Splits) != 0 {
 		t.Fatalf("Splits = %#v", result.Splits)
@@ -593,7 +594,7 @@ func TestUnpack_DeeperSplitAndEmptyRoot(t *testing.T) {
 	if !strings.Contains(string(body), "{}") {
 		t.Fatalf("@.yml = %s", body)
 	}
-	if result.RootReordered {
+	if len(result.Reordered) != 0 {
 		t.Fatal("empty root should not be reordered")
 	}
 }

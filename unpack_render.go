@@ -54,14 +54,13 @@ func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, opts Unpack
 		flags = append(flags, "--yaml-version", string(version))
 	}
 	result := &UnpackResult{
-		Files:         nonNilStrings(sortedKeys(rendered)),
-		Splits:        nonNilSplits(plan.splits),
-		Kept:          nonNilKept(plan.kept),
-		RootReordered: plan.rootReordered,
-		Reordered:     nonNilStrings(plan.reordered),
-		Overwritten:   []string{},
-		LeftInPlace:   []string{},
-		emptyRoot:     plan.emptyRoot,
+		Files:       nonNilStrings(sortedKeys(rendered)),
+		Splits:      nonNilSplits(plan.splits),
+		Kept:        nonNilKept(plan.kept),
+		Reordered:   nonNilStrings(plan.reordered),
+		Overwritten: []string{},
+		LeftInPlace: []string{},
+		emptyRoot:   plan.emptyRoot,
 		PackBack: UnpackPackBack{
 			Options: PackOptions{Dir: opts.Dir, Mode: ModePreserve, Includes: includes, YAMLVersion: version},
 			Flags:   nonNilStrings(flags),
@@ -114,7 +113,7 @@ func formatUnpackSummary(result *UnpackResult) string {
 	dir := result.PackBack.Options.Dir
 	var b strings.Builder
 	for _, s := range result.Splits {
-		fmt.Fprintf(&b, "split %s into %s\n", s.Path, strings.Join(splitSummaryNames(s.Files), ", "))
+		fmt.Fprintf(&b, "split %s into %s\n", mapLabel(s.Path), strings.Join(splitSummaryNames(s.Files), ", "))
 	}
 	for _, k := range result.Kept {
 		fmt.Fprintf(&b, "kept %s: %s\n", k.Path, k.Message)
@@ -123,10 +122,7 @@ func formatUnpackSummary(result *UnpackResult) string {
 		fmt.Fprintf(&b, "empty map: wrote %s\n", emptyRootFile(result))
 	}
 	for _, path := range result.Reordered {
-		fmt.Fprintf(&b, "%s: keys will be packed in file name order\n", path)
-	}
-	if result.RootReordered {
-		fmt.Fprintf(&b, "top-level keys will be packed in file name order\n")
+		fmt.Fprintf(&b, "%s: keys will be packed in file name order\n", mapLabel(path))
 	}
 	for _, path := range result.Overwritten {
 		fmt.Fprintf(&b, "overwrote %s\n", path)
@@ -136,6 +132,14 @@ func formatUnpackSummary(result *UnpackResult) string {
 	}
 	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", dir, strings.Join(result.PackBack.Flags, " "))
 	return b.String()
+}
+
+// mapLabel names a map in the summary. The top-level map has an empty path.
+func mapLabel(path string) string {
+	if path == "" {
+		return "top level"
+	}
+	return path
 }
 
 func emptyRootFile(result *UnpackResult) string {
@@ -262,7 +266,7 @@ func comparePacked(ctx context.Context, planned, input PackOptions, plan *unpack
 		return err
 	}
 	if !bytes.Equal(got, want) {
-		if plan.rootReordered || len(plan.reordered) > 0 {
+		if len(plan.reordered) > 0 {
 			if want, err = dumpPreserve(plan.packed); err != nil {
 				return err
 			}

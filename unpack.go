@@ -67,7 +67,7 @@ const (
 
 // UnpackSplit is one map that Unpack split into files or folders.
 type UnpackSplit struct {
-	// Path is the split map, in --split syntax.
+	// Path is the split map, in --split syntax. It is empty for the top-level map.
 	Path string
 	// Files are the files or folders written for this split, relative to Dir,
 	// using forward slashes on every OS. A folder path ends with /.
@@ -152,14 +152,13 @@ type UnpackResult struct {
 	// Files are the paths Unpack wrote, or would write on a dry run.
 	// Each path is relative to Dir and uses forward slashes on every OS.
 	Files []string
-	// Splits are the maps that were split.
+	// Splits are the maps that were split, starting with the top-level map.
 	Splits []UnpackSplit
-	// Kept lists every key left in a parent @ file, at the root and at every
-	// opened nested level. Path is a display path and is not guaranteed unique.
+	// Kept lists every key left in a parent @ file, at the top level and at every
+	// opened nested level.
 	Kept []UnpackKept
-	// RootReordered is true when the top-level keys will pack in file name order.
-	RootReordered bool
-	// Reordered are the non-root paths whose keys will pack in file name order.
+	// Reordered are the paths of the maps whose keys will pack in file name order.
+	// The top-level map is an empty path.
 	Reordered []string
 	// PackBack is what is needed to pack the tree back.
 	PackBack UnpackPackBack

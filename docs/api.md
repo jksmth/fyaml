@@ -360,14 +360,13 @@ Unset fields use the documented defaults. `Split` empty means each top-level map
 
 ```go
 type UnpackResult struct {
-    Files         []string
-    Splits        []UnpackSplit
-    Kept          []UnpackKept
-    RootReordered bool
-    Reordered     []string
-    PackBack      UnpackPackBack
-    Overwritten   []string
-    LeftInPlace   []string
+    Files       []string
+    Splits      []UnpackSplit
+    Kept        []UnpackKept
+    Reordered   []string
+    PackBack    UnpackPackBack
+    Overwritten []string
+    LeftInPlace []string
 }
 
 func (r *UnpackResult) Tree() string
@@ -391,7 +390,7 @@ type UnpackPackBack struct {
 }
 ```
 
-`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is only a description when the key is an alias or not a scalar, because `--split` can't name those. `RootReordered` is true when the top-level keys will pack in file name order. `Reordered` lists only non-root paths whose keys will pack in file name order. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. `Force` fills `Overwritten` with existing files that were replaced and `LeftInPlace` with existing files that stayed. Slice fields are never nil; an unused list is an empty slice. Every reported path uses `--split` syntax, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`.
+`Files` and `UnpackSplit.Files` are relative to `Dir` and use forward slashes on every OS. A folder path in `UnpackSplit.Files` ends with `/`. `Splits` name each split map, the files or folders written, and `Kind`. `Kept` lists every key left in a parent `@` file, at the root and at every opened nested level. `Kept.Path` is only a description when the key is an alias or not a scalar, because `--split` can't name those. `Reordered` lists the maps whose keys will pack in file name order. In `Splits` and `Reordered`, the top-level map has an empty path. `PackBack.Options` can be passed to `Pack`. Future list splitting may set more `PackOptions` fields. `Force` fills `Overwritten` with existing files that were replaced and `LeftInPlace` with existing files that stayed. Slice fields are never nil; an unused list is an empty slice. Every reported path uses `--split` syntax, so a key with a dot or bracket is quoted, for example `config["app.yaml"]`.
 
 The struct fields are the stable contract. `Tree()` and `Summary()` are presentation helpers computed from those fields. Their exact wording may change between releases.
 
