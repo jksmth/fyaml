@@ -436,6 +436,8 @@ func mapsEqualIgnoreOrder(a, b *yaml.Node, path string, splitPaths map[string]bo
 	return true
 }
 
+// writeUnpackTree writes the planned files into dir and returns the existing
+// files it replaced, which only happens with force.
 func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("failed to create destination %s: %w", dir, err)
@@ -445,7 +447,49 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 		return nil, fmt.Errorf("failed to open destination %s: %w", dir, err)
 	}
 	defer func() { _ = root.Close() }()
+	if force {
+		return forceWriteTree(root, files)
+	}
+	return []string{}, createTree(root, files)
+}
 
+// createTree writes files that must not exist yet. A failure removes only the
+// files and folders this call created.
+func createTree(root *os.Root, files map[string][]byte) error {
+	var created, createdDirs []string
+	err := func() error {
+		for _, rel := range sortedKeys(files) {
+			dest := filepath.FromSlash(rel)
+			if err := mkdirTracked(root, filepath.Dir(dest), &createdDirs); err != nil {
+				return err
+			}
+			f, err := root.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+			if err != nil {
+				return fmt.Errorf("failed to write %s: %w", rel, err)
+			}
+			created = append(created, dest)
+			_, err = f.Write(files[rel])
+			if closeErr := f.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil {
+				return fmt.Errorf("failed to write %s: %w", rel, err)
+			}
+		}
+		return nil
+	}()
+	if err != nil {
+		for _, dest := range created {
+			_ = root.Remove(dest)
+		}
+		for i := len(createdDirs) - 1; i >= 0; i-- {
+			_ = root.Remove(createdDirs[i])
+		}
+	}
+	return err
+}
+
+func forceWriteTree(root *os.Root, files map[string][]byte) ([]string, error) {
 	type staged struct {
 		rel, dest, tmp, aside string
 		created               bool
@@ -516,7 +560,7 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 		}
 		overwritten := statErr == nil && info.Mode().IsRegular()
 		aside := ""
-		if overwritten && force {
+		if overwritten {
 			aside, err = uniqueRootName(root, filepath.Dir(dest), ".unpack-")
 			if err != nil {
 				_ = root.Remove(tmp)
@@ -538,7 +582,7 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 	}
 	var overwritten []string
 	for i := range items {
-		if err := placeStagedFile(root, items[i].tmp, items[i].dest, force); err != nil {
+		if err := root.Rename(items[i].tmp, items[i].dest); err != nil {
 			return fail(fmt.Errorf("failed to write %s: %w", items[i].rel, err))
 		}
 		items[i].tmp = ""
@@ -558,52 +602,6 @@ func writeUnpackTree(dir string, files map[string][]byte, force bool) ([]string,
 		overwritten = []string{}
 	}
 	return overwritten, nil
-}
-
-func placeStagedFile(root *os.Root, tmp, dest string, force bool) error {
-	if force {
-		return root.Rename(tmp, dest)
-	}
-	if err := linkStagedFile(root, tmp, dest); err != nil {
-		if os.IsExist(err) {
-			return err
-		}
-		return copyStagedFileExclusive(root, tmp, dest)
-	}
-	return root.Remove(tmp)
-}
-
-func linkStagedFile(root *os.Root, tmp, dest string) error {
-	if unpackLink != nil {
-		return unpackLink(root, tmp, dest)
-	}
-	return root.Link(tmp, dest)
-}
-
-func copyStagedFileExclusive(root *os.Root, tmp, dest string) error {
-	body, err := root.ReadFile(tmp)
-	if err != nil {
-		return err
-	}
-	f, err := root.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(body); err != nil {
-		_ = f.Close()
-		_ = root.Remove(dest)
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = root.Remove(dest)
-		return err
-	}
-	if err := f.Close(); err != nil {
-		_ = root.Remove(dest)
-		return err
-	}
-	return root.Remove(tmp)
 }
 
 func createRootTemp(root *os.Root, dir, prefix string) (string, *os.File, error) {
