@@ -35,9 +35,11 @@ func keyText(key *yaml.Node) any { return key.Value }
 
 // keyValue identifies a key by type and value, so 1 and "1" are different keys and
 // 1 and 0x1 are the same key. A custom tag does not count: !x a and a are the same
-// key. The key must come from a resolved tree, where an unreadable scalar has already
-// been reported.
+// key. An unreadable scalar falls back to its text.
 func keyValue(key *yaml.Node) any {
+	if key != nil && key.Kind == yaml.AliasNode && key.Alias != nil {
+		return keyValue(key.Alias)
+	}
 	value, err := scalarValue(key)
 	if err != nil {
 		return key.Value
@@ -148,10 +150,9 @@ func (n *Node) marshalLeafNode(opts *Options) (*yaml.Node, error) {
 func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 	subtree := newMapping()
 
-	id := keyText
-	if opts.canonical() {
-		id = keyValue
-	}
+	// Preserve and canonical compare keys by type and value, so 1 and "1" stay
+	// separate while 1 and 0x1 are the same key.
+	id := keyValue
 
 	for _, child := range n.Children {
 		// Use child.Marshal() to ensure anchor registry is available and processing is consistent

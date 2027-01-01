@@ -4,7 +4,7 @@
 
 ## Merge Behavior
 
-When multiple files contribute to the same key (e.g., root-level files, `@` files, or `@` directories), fyaml supports two merge strategies:
+When multiple files contribute to the same key (e.g., root-level files, `@` files, or `@` directories), fyaml supports two merge strategies. Keys are the same key when they have the same type and value, so `1` and `"1"` stay separate while `1` and `0x1` merge:
 
 - **Shallow merge** (default): The later file's value completely replaces the earlier one. Nested maps are not merged recursively.
 - **Deep merge**: Nested maps are merged recursively, only replacing values at the leaf level. Non-map values are replaced (shallow behavior).

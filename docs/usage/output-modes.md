@@ -44,6 +44,7 @@ Preserve mode maintains the authored structure where possible:
 - A YAML 1.1 boolean that fyaml read as a boolean is written as `true` or `false`, because the packed file has no `%YAML` header. See [YAML version](output-format.md#yaml-version)
 - Compact block sequences and the `--quote` style for quotes fyaml adds, unless `--indent-lists` or `--quote` is set. `--indent` also applies, as it does in canonical mode
 - Keys fyaml creates from file or directory names are quoted when a plain scalar would be read as something other than a string, the same way canonical mode quotes them. Authored keys inside files stay as written
+- Mapping keys are the same key when they have the same type and value, as in canonical mode. `1` and `"1"` stay separate, while `1` and `0x1` are one key. When two keys are the same, the later value wins and the earlier spelling stays
 - When several files contribute `<<` to the same map, one `<<` list is written with the later file first, keeping each value as written
 
 **What Preserve Mode Does NOT Guarantee:**

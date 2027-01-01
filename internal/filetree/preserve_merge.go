@@ -194,7 +194,7 @@ func checkPreserveMap(m *yaml.Node, opts *Options) error {
 		return nil
 	}
 	origins := opts.origins()
-	id := keyText
+	id := keyValue
 
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		key, val := m.Content[i], m.Content[i+1]
@@ -208,7 +208,7 @@ func checkPreserveMap(m *yaml.Node, opts *Options) error {
 				writer = w
 			}
 		}
-		mergeKey, mergeVal, mergeOrder, ok := latestMergeValue(contribs, key.Value, opts)
+		mergeKey, mergeVal, mergeOrder, ok := latestMergeValue(contribs, key, opts)
 		if !ok || mergeOrder <= writer.order {
 			continue
 		}
@@ -239,7 +239,7 @@ func mergeContribs(m *yaml.Node, opts *Options) []mergeContrib {
 	return contribs
 }
 
-func latestMergeValue(contribs []mergeContrib, key string, opts *Options) (*yaml.Node, *yaml.Node, int, bool) {
+func latestMergeValue(contribs []mergeContrib, key *yaml.Node, opts *Options) (*yaml.Node, *yaml.Node, int, bool) {
 	for i := len(contribs) - 1; i >= 0; i-- {
 		resolved, err := resolveMergeMap(contribs[i].val, opts)
 		if err != nil {
@@ -258,12 +258,13 @@ func resolveMergeMap(val *yaml.Node, opts *Options) (*yaml.Node, error) {
 	return resolveNode(m, opts.origins())
 }
 
-func resolvedKey(m *yaml.Node, key string) (*yaml.Node, bool) {
-	if m == nil || m.Kind != yaml.MappingNode {
+func resolvedKey(m *yaml.Node, key *yaml.Node) (*yaml.Node, bool) {
+	if m == nil || m.Kind != yaml.MappingNode || key == nil {
 		return nil, false
 	}
+	want := keyValue(key)
 	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == key {
+		if keyValue(m.Content[i]) == want {
 			return m.Content[i+1], true
 		}
 	}
@@ -308,7 +309,7 @@ func resolvedEqual(a, b *yaml.Node) bool {
 			return false
 		}
 		for i := 0; i+1 < len(a.Content); i += 2 {
-			other, ok := resolvedKey(b, a.Content[i].Value)
+			other, ok := resolvedKey(b, a.Content[i])
 			if !ok || !resolvedEqual(a.Content[i+1], other) {
 				return false
 			}

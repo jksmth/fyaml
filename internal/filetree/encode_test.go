@@ -213,6 +213,44 @@ func TestEncode_BinaryKeyIsNotStringKey(t *testing.T) {
 	if keyValue(a) == keyValue(b) {
 		t.Error("a !!binary key and a string key with the same text should differ")
 	}
+
+	intKey := parseContent(t, "1: a\n").Content[0]
+	hexKey := parseContent(t, "0x1: a\n").Content[0]
+	strKey := parseContent(t, "\"1\": a\n").Content[0]
+	floatKey := parseContent(t, "1.0: a\n").Content[0]
+	if keyValue(intKey) != keyValue(hexKey) {
+		t.Error("1 and 0x1 should be the same key")
+	}
+	if keyValue(intKey) == keyValue(strKey) {
+		t.Error("1 and \"1\" should be different keys")
+	}
+	if keyValue(intKey) == keyValue(floatKey) {
+		t.Error("1 and 1.0 should be different keys")
+	}
+
+	aliased := parseContent(t, "k: &k 1\n? *k\n: aliased\n")
+	if keyValue(aliased.Content[2]) != keyValue(intKey) {
+		t.Error("an alias key should use the aliased value")
+	}
+
+	if err := CheckPackedYAML([]byte("1: one\n\"1\": quoted\n")); err != nil {
+		t.Errorf("1 and \"1\" should be valid together: %v", err)
+	}
+	if err := CheckPackedYAML([]byte("1: one\n0x1: hex\n")); err == nil {
+		t.Error("1 and 0x1 should be the same key")
+	}
+	if err := CheckPackedYAML([]byte("a: 1\na: 2\n")); err == nil {
+		t.Error("duplicate text keys should still fail")
+	}
+	if err := CheckPackedYAML([]byte("a: *x\nx: &x 1\n")); err == nil {
+		t.Error("an alias before its anchor should fail")
+	}
+	if err := CheckPackedYAML([]byte("blob: !!binary >\n  aGVs\n  bG8=\n")); err == nil {
+		t.Error("folded !!binary should still fail construct validation")
+	}
+	if err := CheckPackedYAML(nil); err != nil {
+		t.Errorf("empty YAML should be valid: %v", err)
+	}
 }
 
 func TestEncodeYAML_InvalidUTF8BecomesBinary(t *testing.T) {
