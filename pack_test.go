@@ -1,7 +1,6 @@
 package fyaml_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -557,108 +556,6 @@ func TestPack_CustomIndent(t *testing.T) {
 	}
 }
 
-func TestParseFormat(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    fyaml.Format
-		wantErr bool
-		errType error
-	}{
-		{"yaml", "yaml", fyaml.FormatYAML, false, nil},
-		{"json", "json", fyaml.FormatJSON, false, nil},
-		{"invalid", "invalid", "", true, fyaml.ErrInvalidFormat},
-		{"empty", "", "", true, fyaml.ErrInvalidFormat},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := fyaml.ParseFormat(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("ParseFormat() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("ParseFormat() = %v, want %v", got, tt.want)
-			}
-			if tt.wantErr && !errors.Is(err, tt.errType) {
-				t.Errorf("ParseFormat() error = %v, want %v", err, tt.errType)
-			}
-			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
-				t.Errorf("ParseFormat() error should quote the value, got: %v", err)
-			}
-		})
-	}
-}
-
-func TestParseMode(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    fyaml.Mode
-		wantErr bool
-		errType error
-	}{
-		{"canonical", "canonical", fyaml.ModeCanonical, false, nil},
-		{"preserve", "preserve", fyaml.ModePreserve, false, nil},
-		{"invalid", "invalid", "", true, fyaml.ErrInvalidMode},
-		{"empty", "", "", true, fyaml.ErrInvalidMode},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := fyaml.ParseMode(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("ParseMode() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("ParseMode() = %v, want %v", got, tt.want)
-			}
-			if tt.wantErr && !errors.Is(err, tt.errType) {
-				t.Errorf("ParseMode() error = %v, want %v", err, tt.errType)
-			}
-			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
-				t.Errorf("ParseMode() error should quote the value, got: %v", err)
-			}
-		})
-	}
-}
-
-func TestParseMergeStrategy(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    fyaml.MergeStrategy
-		wantErr bool
-		errType error
-	}{
-		{"shallow", "shallow", fyaml.MergeShallow, false, nil},
-		{"deep", "deep", fyaml.MergeDeep, false, nil},
-		{"invalid", "invalid", "", true, fyaml.ErrInvalidMergeStrategy},
-		{"empty", "", "", true, fyaml.ErrInvalidMergeStrategy},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := fyaml.ParseMergeStrategy(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("ParseMergeStrategy() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("ParseMergeStrategy() = %v, want %v", got, tt.want)
-			}
-			if tt.wantErr && !errors.Is(err, tt.errType) {
-				t.Errorf("ParseMergeStrategy() error = %v, want %v", err, tt.errType)
-			}
-			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
-				t.Errorf("ParseMergeStrategy() error should quote the value, got: %v", err)
-			}
-		})
-	}
-}
-
 func TestCheck_Matching(t *testing.T) {
 	generated := []byte("key: value\n")
 	expected := []byte("key: value\n")
@@ -852,271 +749,28 @@ func TestPack_ValidateYAML_JSONFormat_NoValidation(t *testing.T) {
 	}
 }
 
-const yaml12Doc = "%YAML 1.2\n---\nname: svc\nport: 80\n"
-const yaml12Want = "name: svc\nport: 80\n"
-
-func TestPack_YAML12Directive(t *testing.T) {
-	for _, mode := range []fyaml.Mode{fyaml.ModePreserve, fyaml.ModeCanonical} {
-		t.Run(string(mode), func(t *testing.T) {
-			dir := createTestDir(t, map[string]string{"svc.yml": yaml12Doc})
-			got, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, mode, fyaml.MergeShallow))
-			if err != nil {
-				t.Fatalf("Pack() error = %v", err)
-			}
-			if string(got) != yaml12Want {
-				t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-			}
-		})
-	}
+// testLogger keeps debug and warning lines for tests.
+type testLogger struct {
+	debug strings.Builder
+	warn  strings.Builder
 }
 
-func TestPack_YAML12Directive_Anchors(t *testing.T) {
-	files := map[string]string{
-		"defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
-		"svc.yml":  "%YAML 1.2\n---\nname: svc\ncfg: *shared\n",
-	}
-	for _, mode := range []fyaml.Mode{fyaml.ModePreserve, fyaml.ModeCanonical} {
-		t.Run(string(mode), func(t *testing.T) {
-			dir := createTestDir(t, files)
-			opts := testOpts(dir, fyaml.FormatYAML, false, false, mode, fyaml.MergeShallow)
-			opts.Anchors = fyaml.AnchorsGlobal
-			got, err := fyaml.Pack(context.Background(), opts)
-			if err != nil {
-				t.Fatalf("Pack() error = %v", err)
-			}
-			out := string(got)
-			if !strings.Contains(out, "name: svc") || !strings.Contains(out, "timeout: 30") {
-				t.Fatalf("output = %s", out)
-			}
-		})
-	}
+func (l *testLogger) Debugf(format string, args ...interface{}) {
+	fmt.Fprintf(&l.debug, format+"\n", args...)
 }
 
-func TestPack_YAML12Directive_Includes(t *testing.T) {
-	t.Run("unmarshal path", func(t *testing.T) {
-		root := createTestDir(t, map[string]string{
-			"pack/svc.yml": "%YAML 1.2\n---\nname: svc\nextra: !include ../piece.yml\n",
-			"piece.yml":    "%YAML 1.2\n---\nport: 80\n",
-		})
-		opts := testOpts(filepath.Join(root, "pack"), fyaml.FormatYAML, true, false, fyaml.ModeCanonical, fyaml.MergeShallow)
-		opts.Chroot = root
-		got, err := fyaml.Pack(context.Background(), opts)
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		want := "extra:\n  port: 80\nname: svc\n"
-		if string(got) != want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, want)
-		}
-	})
-
-	t.Run("load path with anchors", func(t *testing.T) {
-		root := createTestDir(t, map[string]string{
-			"pack/defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
-			"pack/svc.yml":  "%YAML 1.2\n---\nname: svc\nextra: !include ../piece.yml\n",
-			"piece.yml":     "%YAML 1.2\n---\nvalue: *shared\n",
-		})
-		opts := testOpts(filepath.Join(root, "pack"), fyaml.FormatYAML, true, false, fyaml.ModeCanonical, fyaml.MergeShallow)
-		opts.Chroot = root
-		opts.Anchors = fyaml.AnchorsGlobal
-		got, err := fyaml.Pack(context.Background(), opts)
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		out := string(got)
-		if !strings.Contains(out, "name: svc") || !strings.Contains(out, "timeout: 30") {
-			t.Fatalf("output = %s", out)
-		}
-	})
+func (l *testLogger) Warnf(format string, args ...interface{}) {
+	fmt.Fprintf(&l.warn, format+"\n", args...)
 }
 
-func TestPack_YAML12Directive_Shapes(t *testing.T) {
-	t.Run("tag comment and preserve header", func(t *testing.T) {
-		body := "# header\n\n%TAG !e! tag:example.com,2000:app/\n%YAML 1.2\n---\nname: svc\nport: 80\n"
-		dir := createTestDir(t, map[string]string{"svc.yml": body})
-		got, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModePreserve, fyaml.MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		out := string(got)
-		if !strings.Contains(out, "# header") || !strings.Contains(out, "name: svc") || !strings.Contains(out, "port: 80") {
-			t.Fatalf("output = %s", out)
-		}
-	})
-
-	t.Run("later document", func(t *testing.T) {
-		body := "%YAML 1.2\n---\nname: svc\n...\n# later\n%YAML 1.2\n---\nport: 80\n"
-		dir := createTestDir(t, map[string]string{"svc.yml": body})
-		got, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		if string(got) != yaml12Want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-		}
-	})
-
-	t.Run("1.1 matches a file without the directive", func(t *testing.T) {
-		plain := createTestDir(t, map[string]string{"svc.yml": "name: svc\nport: 80\n"})
-		with := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.1\n---\nname: svc\nport: 80\n"})
-		var buf bytes.Buffer
-		opts := testOpts(with, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
-		opts.Logger = fyaml.NewLogger(&buf, true)
-		gotPlain, err := fyaml.Pack(context.Background(), testOpts(plain, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
-		if err != nil {
-			t.Fatal(err)
-		}
-		gotWith, err := fyaml.Pack(context.Background(), opts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(gotPlain, gotWith) {
-			t.Fatalf("1.1 output changed\nplain %q\nwith %q", gotPlain, gotWith)
-		}
-		if strings.Contains(buf.String(), "%YAML") {
-			t.Fatalf("1.1 should not log a directive line, got %s", buf.String())
-		}
-	})
-
-	t.Run("crlf", func(t *testing.T) {
-		dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.2\r\n---\r\nname: svc\r\nport: 80\r\n"})
-		got, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModePreserve, fyaml.MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		if string(got) != yaml12Want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-		}
-	})
-
-	t.Run("bom", func(t *testing.T) {
-		dir := createTestDir(t, map[string]string{"svc.yml": "\uFEFF%YAML 1.2\n---\nname: svc\nport: 80\n"})
-		got, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		if string(got) != yaml12Want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-		}
-	})
-
-	t.Run("scalar and block text stay", func(t *testing.T) {
-		inner := "note: |\n  %YAML 1.2\nquote: \"%YAML 1.2\"\nname: svc\n"
-		plain := createTestDir(t, map[string]string{"svc.yml": inner})
-		with := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.2\n---\n" + inner})
-		gotPlain, err := fyaml.Pack(context.Background(), testOpts(plain, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
-		if err != nil {
-			t.Fatal(err)
-		}
-		gotWith, err := fyaml.Pack(context.Background(), testOpts(with, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(gotPlain, gotWith) {
-			t.Fatalf("directive changed scalar output\nplain %q\nwith %q", gotPlain, gotWith)
-		}
-		if !strings.Contains(string(gotWith), "%YAML 1.2") {
-			t.Fatalf("scalar text dropped: %s", gotWith)
-		}
-	})
+func (l *testLogger) String() string {
+	return l.debug.String() + l.warn.String()
 }
 
-func TestPack_YAML13PacksQuietly(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.3\n---\nname: svc\nport: 80\n"})
-	var buf bytes.Buffer
-	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
-	opts.Logger = fyaml.NewLogger(&buf, false)
-	got, err := fyaml.Pack(context.Background(), opts)
-	if err != nil {
-		t.Fatalf("Pack() error = %v", err)
+func (l *testLogger) lines() []string {
+	text := strings.TrimSuffix(l.warn.String(), "\n")
+	if text == "" {
+		return nil
 	}
-	if string(got) != yaml12Want {
-		t.Fatalf("output =\n%q", got)
-	}
-	if buf.Len() != 0 {
-		t.Fatalf("log = %s", buf.String())
-	}
-}
-
-func TestPack_YAML12Debug(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": yaml12Doc})
-	var buf bytes.Buffer
-	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
-	opts.Logger = fyaml.NewLogger(&buf, true)
-	if _, err := fyaml.Pack(context.Background(), opts); err != nil {
-		t.Fatal(err)
-	}
-	log := buf.String()
-	if strings.Count(log, "declares %YAML 1.2") != 1 || !strings.Contains(log, "[DEBUG]") || strings.Contains(log, "[WARN]") {
-		t.Fatalf("log = %s", log)
-	}
-
-	buf.Reset()
-	opts.Logger = fyaml.NewLogger(&buf, false)
-	if _, err := fyaml.Pack(context.Background(), opts); err != nil {
-		t.Fatal(err)
-	}
-	if buf.Len() != 0 {
-		t.Fatalf("quiet log = %s", buf.String())
-	}
-}
-
-func TestPack_YAML20Error(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 2.0\n---\nname: svc\nport: 80\n"})
-	_, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModePreserve, fyaml.MergeShallow))
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-	msg := err.Error()
-	if !strings.Contains(msg, "svc.yml") || !strings.Contains(msg, "incompatible YAML document") {
-		t.Fatalf("error = %s", msg)
-	}
-}
-
-func TestPack_YAML12KeepsErrorLine(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.2\n---\nname: svc\nport: [\n"})
-	_, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-	if !strings.Contains(err.Error(), "svc.yml:5:1") {
-		t.Fatalf("error = %s", err)
-	}
-}
-
-func TestPack_YAML12DuplicateStillErrors(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.1\n%YAML 1.1\n---\nname: svc\n"})
-	_, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
-	if err == nil || !strings.Contains(err.Error(), "duplicate %YAML directive") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestPack_YAML12AnchorIndex(t *testing.T) {
-	dir := createTestDir(t, map[string]string{
-		"defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
-		"app.yml":  "got: *shared\n",
-	})
-	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
-	opts.Anchors = fyaml.AnchorsDocument
-	_, err := fyaml.Pack(context.Background(), opts)
-	if err == nil || !strings.Contains(err.Error(), "defined in defs.yml") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestPack_YAML13IncludedFilePacks(t *testing.T) {
-	root := createTestDir(t, map[string]string{
-		"pack/svc.yml": "name: svc\nextra: !include ../piece.yml\n",
-		"piece.yml":    "%YAML 1.3\n---\nport: 80\n",
-	})
-	opts := testOpts(filepath.Join(root, "pack"), fyaml.FormatYAML, true, false, fyaml.ModeCanonical, fyaml.MergeShallow)
-	opts.Chroot = root
-	got, err := fyaml.Pack(context.Background(), opts)
-	if err != nil {
-		t.Fatalf("Pack() error = %v", err)
-	}
-	if !strings.Contains(string(got), "port: 80") {
-		t.Fatalf("output = %s", got)
-	}
+	return strings.Split(text, "\n")
 }

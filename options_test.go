@@ -151,3 +151,105 @@ func TestParseYAMLVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestParseFormat(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    fyaml.Format
+		wantErr bool
+		errType error
+	}{
+		{"yaml", "yaml", fyaml.FormatYAML, false, nil},
+		{"json", "json", fyaml.FormatJSON, false, nil},
+		{"invalid", "invalid", "", true, fyaml.ErrInvalidFormat},
+		{"empty", "", "", true, fyaml.ErrInvalidFormat},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := fyaml.ParseFormat(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ParseFormat() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if got != tt.want {
+				t.Errorf("ParseFormat() = %v, want %v", got, tt.want)
+			}
+			if tt.wantErr && !errors.Is(err, tt.errType) {
+				t.Errorf("ParseFormat() error = %v, want %v", err, tt.errType)
+			}
+			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+				t.Errorf("ParseFormat() error should quote the value, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestParseMode(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    fyaml.Mode
+		wantErr bool
+		errType error
+	}{
+		{"canonical", "canonical", fyaml.ModeCanonical, false, nil},
+		{"preserve", "preserve", fyaml.ModePreserve, false, nil},
+		{"invalid", "invalid", "", true, fyaml.ErrInvalidMode},
+		{"empty", "", "", true, fyaml.ErrInvalidMode},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := fyaml.ParseMode(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ParseMode() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if got != tt.want {
+				t.Errorf("ParseMode() = %v, want %v", got, tt.want)
+			}
+			if tt.wantErr && !errors.Is(err, tt.errType) {
+				t.Errorf("ParseMode() error = %v, want %v", err, tt.errType)
+			}
+			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+				t.Errorf("ParseMode() error should quote the value, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestParseMergeStrategy(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    fyaml.MergeStrategy
+		wantErr bool
+		errType error
+	}{
+		{"shallow", "shallow", fyaml.MergeShallow, false, nil},
+		{"deep", "deep", fyaml.MergeDeep, false, nil},
+		{"invalid", "invalid", "", true, fyaml.ErrInvalidMergeStrategy},
+		{"empty", "", "", true, fyaml.ErrInvalidMergeStrategy},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := fyaml.ParseMergeStrategy(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ParseMergeStrategy() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if got != tt.want {
+				t.Errorf("ParseMergeStrategy() = %v, want %v", got, tt.want)
+			}
+			if tt.wantErr && !errors.Is(err, tt.errType) {
+				t.Errorf("ParseMergeStrategy() error = %v, want %v", err, tt.errType)
+			}
+			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
+				t.Errorf("ParseMergeStrategy() error should quote the value, got: %v", err)
+			}
+		})
+	}
+}

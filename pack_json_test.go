@@ -3,6 +3,7 @@ package fyaml_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -508,5 +509,191 @@ func TestPack_BinaryFixture_JSON(t *testing.T) {
 		if string(got) != string(want) {
 			t.Fatalf("%s JSON mismatch\n--- got ---\n%s--- want ---\n%s", mode, got, want)
 		}
+	}
+}
+
+func TestPack_JSONKeysMatchCanonicalYAML(t *testing.T) {
+	cases := []struct {
+		name, src string
+	}{
+		{"example", "~: a\n0x10: b\n1e3: c\n.inf: d\n1.0: e\n"},
+		{"int and float", "1: x\n1.0: y\n"},
+		{"numbers then string", "9: a\n10: b\nb: c\n"},
+	}
+	for _, tt := range cases {
+		for _, norm := range []bool{false, true} {
+			name := tt.name + "/default"
+			if norm {
+				name = tt.name + "/normalize"
+			}
+			t.Run(name, func(t *testing.T) {
+				dir := createTestDir(t, map[string]string{"k.yml": tt.src})
+				yamlOut, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, NormalizeValues: norm})
+				if err != nil {
+					t.Fatal(err)
+				}
+				jsonOut, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, NormalizeValues: norm})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if tt.name == "int and float" && norm {
+					if !strings.Contains(string(yamlOut), "1: x\n1.0: 'y'\n") {
+						t.Fatalf("normalized YAML should keep 1 and 1.0 apart:\n%s", yamlOut)
+					}
+				}
+				if tt.name == "example" && norm {
+					if !strings.Contains(string(yamlOut), "1.0: e\n") || !strings.Contains(string(yamlOut), "1000.0: c\n") {
+						t.Fatalf("normalized YAML should keep float keys as floats:\n%s", yamlOut)
+					}
+				}
+				yamlKeys := topLevelYAMLKeys(string(yamlOut))
+				jsonKeys := jsonObjectKeys(t, jsonOut)
+				if strings.Join(yamlKeys, ",") != strings.Join(jsonKeys, ",") {
+					t.Fatalf("JSON keys %v, canonical YAML keys %v\nYAML:\n%sJSON:\n%s", jsonKeys, yamlKeys, yamlOut, jsonOut)
+				}
+			})
+		}
+	}
+}
+
+func topLevelYAMLKeys(doc string) []string {
+	var keys []string
+	for _, line := range strings.Split(doc, "\n") {
+		if line == "" || strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			continue
+		}
+		key, _, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		keys = append(keys, strings.Trim(key, `"'`))
+	}
+	return keys
+}
+
+func jsonObjectKeys(t *testing.T, doc []byte) []string {
+	t.Helper()
+	dec := json.NewDecoder(strings.NewReader(string(doc)))
+	tok, err := dec.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := tok.(json.Delim); !ok || d != '{' {
+		t.Fatalf("JSON is not an object: %s", doc)
+	}
+	var keys []string
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		key, ok := tok.(string)
+		if !ok {
+			t.Fatalf("JSON key is %T", tok)
+		}
+		keys = append(keys, key)
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return keys
+}
+
+func TestPack_JSON_NonFiniteValues(t *testing.T) {
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"inf", map[string]string{"a/x.yml": "i: .inf\n"},
+			".inf at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"negative inf", map[string]string{"a/x.yml": "i: -.inf\n"},
+			"-.inf at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"nan", map[string]string{"a/x.yml": "i: .nan\n"},
+			".nan at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"plus inf", map[string]string{"a/x.yml": "i: +.inf\n"},
+			"+.inf at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"Inf", map[string]string{"a/x.yml": "i: .Inf\n"},
+			".Inf at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"INF", map[string]string{"a/x.yml": "i: .INF\n"},
+			".INF at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"NaN", map[string]string{"a/x.yml": "i: .NaN\n"},
+			".NaN at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"NAN", map[string]string{"a/x.yml": "i: .NAN\n"},
+			".NAN at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"negative Inf", map[string]string{"a/x.yml": "i: -.Inf\n"},
+			"-.Inf at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"included file", map[string]string{
+			"a.yml":     "x: !include .vals.yml\n",
+			".vals.yml": "n: .nan\n",
+		}, ".nan at .vals.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"nested in a list", map[string]string{"a/x.yml": "items: [1, .inf, 2]\n"},
+			".inf at a/x.yml:1:12 cannot be written as JSON (JSON has no infinity or NaN)"},
+		{"first of two values", map[string]string{"a/x.yml": "a: .nan\nb: .inf\n"},
+			".nan at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
+	}
+	for _, tt := range tests {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+			t.Run(tt.name+"/"+string(mode), func(t *testing.T) {
+				_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
+					Dir: createTestDir(t, tt.files), Format: fyaml.FormatJSON, Mode: mode,
+				})
+				if err == nil || err.Error() != tt.want {
+					t.Fatalf("error = %v, want %s", err, tt.want)
+				}
+			})
+		}
+	}
+}
+
+func TestPack_JSON_NonFiniteKeysBecomeStrings(t *testing.T) {
+	dir := createTestDir(t, map[string]string{"k.yml": ".inf: 1\n.nan: 2\n-.inf: 3\n"})
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, Mode: mode})
+		if err != nil {
+			t.Fatalf("%s: %v", mode, err)
+		}
+		want := "{\n  \".inf\": 1,\n  \".nan\": 2,\n  \"-.inf\": 3\n}"
+		if string(got) != want {
+			t.Errorf("%s JSON got:\n%s\nwant:\n%s", mode, got, want)
+		}
+	}
+}
+
+func TestPack_YAML_NonFiniteValuesUnchanged(t *testing.T) {
+	files := map[string]string{
+		"a/x.yml":   "i: .inf\nn: .nan\nm: -.inf\n",
+		"list.yml":  "items: [1, .inf, .nan]\n",
+		"keys.yml":  ".inf: 1\n.nan: 2\n",
+		"inc.yml":   "x: !include .vals.yml\n",
+		".vals.yml": "n: .NaN\n",
+	}
+	dir := createTestDir(t, files)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatYAML, Mode: mode})
+		if err != nil {
+			t.Fatalf("%s YAML: %v", mode, err)
+		}
+		text := string(got)
+		for _, piece := range []string{".inf", ".nan", "-.inf", ".NaN"} {
+			if !strings.Contains(text, piece) {
+				t.Errorf("%s YAML missing %q:\n%s", mode, piece, text)
+			}
+		}
+	}
+}
+
+func TestPack_JSON_ReplacedNonFiniteValue(t *testing.T) {
+	dir := createTestDir(t, map[string]string{
+		"@a.yml": "i: .inf\n",
+		"@b.yml": "i: 1\n",
+	})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, Mode: fyaml.ModeCanonical})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "{\n  \"i\": 1\n}"; string(got) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
