@@ -291,12 +291,13 @@ Risks:
 Leave for 2.x:
 
 - list splitting
-- any public API change
 - changing golden summary or tree wording
 - relaxing unpack self-check
 - deleting a public contract test because an internal test exists
 - merging `internal/include` into pack
 - rewriting pack merge or anchors
+
+This restructure makes no public API change; that is how it is proven safe. Any API change goes in its own small PR on main before release PR #192.
 
 ## Review notes
 
