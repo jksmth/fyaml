@@ -8,6 +8,9 @@ Use the `--check` flag to verify that the generated output matches an existing f
 # Check against a file
 fyaml -o output.yml --check
 
+# Check against a file and print a unified diff on mismatch
+fyaml -o output.yml --check --diff
+
 # Check against stdin (implicit)
 fyaml --check < expected.yml
 
@@ -23,7 +26,7 @@ This is useful in CI/CD pipelines to ensure configuration hasn't changed unexpec
 **Exit codes:**
 
 - `0` - Output matches the file or stdin (no output printed)
-- `2` - Output differs from the file or stdin (prints "output mismatch" to stderr)
+- `2` - Output differs from the file or stdin (prints `fyaml check: output is not up to date` to stderr). `--diff` also prints a unified diff.
 - `1` - Error occurred during packing
 
 **Note:** When using `--check` without `--output` or with `--output -`, fyaml reads from stdin. If stdin is a terminal (not piped or redirected), an error will be returned to prevent the program from blocking.

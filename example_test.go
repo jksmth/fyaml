@@ -126,10 +126,13 @@ func ExampleParseMergeStrategy() {
 }
 
 func ExampleCheck() {
-	generated := []byte("key: value\n")
-	expected := []byte("key: value\n")
+	opts := fyaml.PackOptions{Dir: "./config"}
+	expected, err := os.ReadFile("config.yml")
+	if err != nil && !os.IsNotExist(err) {
+		log.Fatal(err)
+	}
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
+	err = fyaml.Check(context.Background(), opts, expected)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -137,10 +140,10 @@ func ExampleCheck() {
 }
 
 func ExampleCheck_mismatch() {
-	generated := []byte("key: value\n")
+	opts := fyaml.PackOptions{Dir: "testdata/simple/input"}
 	expected := []byte("key: different\n")
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
+	err := fyaml.Check(context.Background(), opts, expected)
 	if errors.Is(err, fyaml.ErrCheckMismatch) {
 		fmt.Println("Output mismatch detected")
 	}
@@ -149,10 +152,14 @@ func ExampleCheck_mismatch() {
 
 func ExampleCheck_emptyJSON() {
 	// Empty JSON output is normalized to "null\n"
-	generated := []byte("null\n")
-	expected := []byte{} // Empty
+	dir, err := os.MkdirTemp("", "fyaml-empty-*")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatJSON})
+	opts := fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON}
+	err = fyaml.Check(context.Background(), opts, []byte{})
 	if err != nil {
 		log.Fatal(err)
 	}

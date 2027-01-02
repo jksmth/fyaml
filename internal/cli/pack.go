@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/jksmth/fyaml/v2"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 var packCmd = &cobra.Command{
@@ -31,14 +34,23 @@ This is an alias for the root command. Both 'fyaml' and 'fyaml pack' work identi
 	RunE: runPack,
 }
 
-// handleCheck compares the generated output with an existing file or stdin.
+// handleCheck packs opts and compares the result with an existing file or stdin.
 // Returns an error if the file cannot be read (except if it doesn't exist).
-// Returns ErrCheckMismatch if the contents don't match.
-// format is used to normalize empty stdin/file content to match format-specific empty output.
-func handleCheck(output string, result []byte, format string) error {
-	var existing []byte
-	var err error
+// Returns a *fyaml.CheckMismatchError if the contents don't match.
+func handleCheck(output string, opts fyaml.PackOptions) error {
+	existing, err := readCheckExpected(output)
+	if err != nil {
+		return err
+	}
 
+	err = fyaml.Check(context.Background(), opts, existing)
+	if err != nil && !errors.Is(err, fyaml.ErrCheckMismatch) {
+		return wrapPackError(err)
+	}
+	return err
+}
+
+func readCheckExpected(output string) ([]byte, error) {
 	// Determine source: stdin or file
 	if output == "" || output == "-" {
 		// Check if stdin is a terminal (would block)
@@ -46,35 +58,37 @@ func handleCheck(output string, result []byte, format string) error {
 		if statErr == nil && (fi.Mode()&os.ModeCharDevice) != 0 {
 			// Stdin is a terminal
 			if output == "" {
-				return fmt.Errorf("--check without --output requires stdin input (use pipe or redirect)")
+				return nil, fmt.Errorf("--check without --output requires stdin input (use pipe or redirect)")
 			}
 			// output == "-" explicitly requested, but terminal - still error
-			return fmt.Errorf("--output - specified but stdin is a terminal (use pipe or redirect)")
+			return nil, fmt.Errorf("--output - specified but stdin is a terminal (use pipe or redirect)")
 		}
 
 		// Read from stdin (pipe/file, safe even if empty)
-		existing, err = io.ReadAll(os.Stdin)
+		existing, err := io.ReadAll(os.Stdin)
 		if err != nil {
-			return fmt.Errorf("failed to read from stdin: %w", err)
+			return nil, fmt.Errorf("failed to read from stdin: %w", err)
 		}
-	} else {
-		// Read from file (existing behavior)
-		// #nosec G304 - user-controlled paths are expected for CLI tools
-		existing, err = os.ReadFile(output)
-		if err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("failed to read output file: %w", err)
-		}
+		return existing, nil
 	}
 
-	// Parse format and use public API for comparison
-	parsedFormat, err := fyaml.ParseFormat(format)
-	if err != nil {
-		return fmt.Errorf("invalid format: %w", err)
+	// Read from file (existing behavior)
+	// #nosec G304 - user-controlled paths are expected for CLI tools
+	existing, err := os.ReadFile(output)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("failed to read output file: %w", err)
 	}
+	return existing, nil
+}
 
-	return fyaml.Check(result, existing, fyaml.CheckOptions{
-		Format: parsedFormat,
-	})
+func wrapPackError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.As(err, new(*pack.ReservedTagError)) || errors.As(err, new(*pack.JSONValueError)) || errors.As(err, new(*pack.JSONKeyError)) || errors.As(err, new(*pack.PreserveMergeError)) || errors.As(err, new(*pack.FolderKeyError)) {
+		return err
+	}
+	return fmt.Errorf("pack error: %w", err)
 }
 
 // writeOutput writes the result to a file (atomically) or stdout.

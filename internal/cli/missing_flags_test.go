@@ -348,6 +348,7 @@ func resetPackFlags(t *testing.T) {
 	set("dir", "")
 	set("output", "")
 	set("check", "false")
+	set("diff", "false")
 	set("format", "yaml")
 	set("includes", "true")
 	set("enable-includes", "true")
@@ -380,6 +381,7 @@ func resetPackFlags(t *testing.T) {
 	set("no-includes", "false")
 	set("no-enable-includes", "false")
 	set("no-check", "false")
+	set("no-diff", "false")
 	set("no-convert-booleans", "false")
 	set("no-normalize-values", "false")
 	set("no-enable-anchors", "false")
@@ -416,8 +418,8 @@ func setCLIFlag(t *testing.T, name, value string) {
 func clearIncludesFlagChanged() {
 	for _, name := range []string{
 		"includes", "enable-includes", "no-includes", "no-enable-includes",
-		"check", "convert-booleans", "yaml-version", "normalize-values", "anchors", "enable-anchors", "follow-external-symlinks",
-		"compact-sequences", "indent-lists", "verbose", "no-check", "no-convert-booleans", "no-normalize-values",
+		"check", "diff", "convert-booleans", "yaml-version", "normalize-values", "anchors", "enable-anchors", "follow-external-symlinks",
+		"compact-sequences", "indent-lists", "verbose", "no-check", "no-diff", "no-convert-booleans", "no-normalize-values",
 		"no-enable-anchors", "no-follow-external-symlinks", "no-compact-sequences", "no-indent-lists",
 		"no-verbose", "dir", "output", "format", "mode", "merge", "chroot",
 		"indent", "line-width", "quote", "version", "no-version", "help",
@@ -464,6 +466,7 @@ func restorePackFlags(t *testing.T) {
 	origYAMLVersion := yamlVersion
 	origNormalize := normalizeValues
 	origCheck := check
+	origDiff := diff
 	origCompact := compactSequences
 	origIndentLists := indentLists
 	origFollow := followExternalSymlinks
@@ -488,6 +491,7 @@ func restorePackFlags(t *testing.T) {
 		yamlVersion = origYAMLVersion
 		normalizeValues = origNormalize
 		check = origCheck
+		diff = origDiff
 		compactSequences = origCompact
 		indentLists = origIndentLists
 		followExternalSymlinks = origFollow
@@ -522,6 +526,7 @@ func restorePackFlags(t *testing.T) {
 		set("yaml-version", origYAMLVersion)
 		set("normalize-values", onOff(origNormalize))
 		set("check", onOff(origCheck))
+		set("diff", onOff(origDiff))
 		set("compact-sequences", onOff(origCompact))
 		set("indent-lists", onOff(origIndentLists))
 		set("follow-external-symlinks", onOff(origFollow))

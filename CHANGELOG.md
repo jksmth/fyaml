@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+* **Breaking:** `Check` now packs for you: `Check(ctx, PackOptions, expected []byte) error`. `CheckOptions` is removed. A mismatch returns `*CheckMismatchError`, which matches `ErrCheckMismatch` and carries a unified diff in `Diff`. New `--diff` flag prints that diff with `--check`.
+
 ## [1.18.1](https://github.com/jksmth/fyaml/compare/v1.18.0...v1.18.1) (2026-12-21)
 
 

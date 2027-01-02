@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/jksmth/fyaml/v2"
-	"github.com/jksmth/fyaml/v2/internal/pack"
 	"github.com/jksmth/fyaml/v2/internal/logger"
 	"github.com/jksmth/fyaml/v2/internal/version"
 )
@@ -25,6 +24,7 @@ var (
 	dir                    string
 	output                 string
 	check                  bool
+	diff                   bool
 	format                 string
 	includes               bool
 	enableIncludes         bool
@@ -60,6 +60,7 @@ Examples:
   fyaml -o out.yml                  # Pack current directory to file
   fyaml --format json               # Output as JSON
   fyaml -o out.yml --check          # Verify output matches file
+  fyaml -o out.yml --check --diff   # Verify and print a unified diff on mismatch
   fyaml --check < expected.yml      # Verify output matches stdin
   fyaml --check --output - < expected.yml  # Same as above (explicit)
   fyaml config/                     # Pack specific directory
@@ -171,26 +172,29 @@ func runPack(cmd *cobra.Command, args []string) error {
 	}
 	opts.IndentLists = parsedIndentLists
 
-	// Call the public API
-	result, err := fyaml.Pack(context.Background(), opts)
-	if err != nil {
-		if errors.As(err, new(*pack.ReservedTagError)) || errors.As(err, new(*pack.JSONValueError)) || errors.As(err, new(*pack.JSONKeyError)) || errors.As(err, new(*pack.PreserveMergeError)) || errors.As(err, new(*pack.FolderKeyError)) {
-			return err
-		}
-		return fmt.Errorf("pack error: %w", err)
-	}
-
 	if check {
-		err := handleCheck(output, result, format)
+		err := handleCheck(output, opts)
 		// For check mismatches, suppress usage/help output and error message
 		if errors.Is(err, fyaml.ErrCheckMismatch) {
 			cmd.SilenceUsage = true
 			cmd.SilenceErrors = true
 			// Print a clean message to stderr
 			fmt.Fprintf(os.Stderr, "fyaml check: output is not up to date\n")
+			if diff {
+				var mm *fyaml.CheckMismatchError
+				if errors.As(err, &mm) && mm.Diff != "" {
+					fmt.Fprint(os.Stderr, mm.Diff)
+				}
+			}
 			return err
 		}
 		return err
+	}
+
+	// Call the public API
+	result, err := fyaml.Pack(context.Background(), opts)
+	if err != nil {
+		return wrapPackError(err)
 	}
 
 	return writeOutput(output, result)

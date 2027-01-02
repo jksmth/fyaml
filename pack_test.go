@@ -557,20 +557,29 @@ func TestPack_CustomIndent(t *testing.T) {
 }
 
 func TestCheck_Matching(t *testing.T) {
-	generated := []byte("key: value\n")
-	expected := []byte("key: value\n")
+	dir := createTestDir(t, map[string]string{
+		"key.yml": "key: value\n",
+	})
+	opts := fyaml.PackOptions{Dir: dir}
+	packed, err := fyaml.Pack(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("Pack() error = %v", err)
+	}
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
+	err = fyaml.Check(context.Background(), opts, packed)
 	if err != nil {
 		t.Errorf("Check() with matching content should not return error, got: %v", err)
 	}
 }
 
 func TestCheck_Mismatch(t *testing.T) {
-	generated := []byte("key: value\n")
+	dir := createTestDir(t, map[string]string{
+		"key.yml": "key: value\n",
+	})
+	opts := fyaml.PackOptions{Dir: dir}
 	expected := []byte("key: different\n")
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
+	err := fyaml.Check(context.Background(), opts, expected)
 	if err == nil {
 		t.Error("Check() with mismatched content should return error")
 	}
@@ -581,10 +590,10 @@ func TestCheck_Mismatch(t *testing.T) {
 
 func TestCheck_EmptyYAML(t *testing.T) {
 	// Empty YAML output is empty bytes
-	generated := []byte{}
-	expected := []byte{}
+	dir := t.TempDir()
+	opts := fyaml.PackOptions{Dir: dir, Format: fyaml.FormatYAML}
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
+	err := fyaml.Check(context.Background(), opts, []byte{})
 	if err != nil {
 		t.Errorf("Check() with empty YAML should not return error, got: %v", err)
 	}
@@ -592,23 +601,25 @@ func TestCheck_EmptyYAML(t *testing.T) {
 
 func TestCheck_EmptyJSON(t *testing.T) {
 	// Empty JSON output is normalized to "null\n"
-	generated := []byte("null\n")
-	expected := []byte{} // Empty
+	dir := t.TempDir()
+	opts := fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON}
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatJSON})
+	err := fyaml.Check(context.Background(), opts, []byte{})
 	if err != nil {
 		t.Errorf("Check() with empty JSON (normalized) should not return error, got: %v", err)
 	}
 }
 
 func TestCheck_EmptyJSONMismatch(t *testing.T) {
-	// If generated is not "null\n" but expected is empty, should mismatch
-	generated := []byte("key: value\n")
-	expected := []byte{}
+	// If packed output is not "null\n" but expected is empty, should mismatch
+	dir := createTestDir(t, map[string]string{
+		"key.yml": "key: value\n",
+	})
+	opts := fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON}
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatJSON})
+	err := fyaml.Check(context.Background(), opts, []byte{})
 	if err == nil {
-		t.Error("Check() with non-empty generated and empty expected should return error")
+		t.Error("Check() with non-empty packed output and empty expected should return error")
 	}
 	if !errors.Is(err, fyaml.ErrCheckMismatch) {
 		t.Errorf("Check() should return ErrCheckMismatch, got: %v", err)
@@ -616,10 +627,16 @@ func TestCheck_EmptyJSONMismatch(t *testing.T) {
 }
 
 func TestCheck_JSONFormat(t *testing.T) {
-	generated := []byte(`{"key": "value"}`)
-	expected := []byte(`{"key": "value"}`)
+	dir := createTestDir(t, map[string]string{
+		"key.yml": "key: value\n",
+	})
+	opts := fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON}
+	packed, err := fyaml.Pack(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("Pack() error = %v", err)
+	}
 
-	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatJSON})
+	err = fyaml.Check(context.Background(), opts, packed)
 	if err != nil {
 		t.Errorf("Check() with matching JSON should not return error, got: %v", err)
 	}
