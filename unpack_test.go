@@ -2,33 +2,24 @@ package fyaml
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"runtime"
-	"sort"
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v4"
-
-	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/testutil"
 )
 
 func writeUnpackInput(t *testing.T, name, body string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return testutil.WriteInput(t, name, body)
 }
 
 func unpackDest(t *testing.T) string {
 	t.Helper()
-	return filepath.Join(t.TempDir(), "out")
+	return testutil.Dest(t)
 }
 
 func unpackTo(t *testing.T, file, dest string, opts UnpackOptions) *UnpackResult {
@@ -51,17 +42,14 @@ func packPreserve(t *testing.T, dir string) []byte {
 	return got
 }
 
-// assertPackBack checks a pack of dest against the source file. It decodes the
-// source itself, so it shares no comparison code with Unpack's self-check.
 func assertPackBack(t *testing.T, file, dest string) {
 	t.Helper()
-	// #nosec G304 -- file is a test fixture path
 	source, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	packed := packPreserve(t, dest)
-	want, got := decodeValue(t, source), decodeValue(t, packed)
+	want, got := testutil.DecodeValue(t, source), testutil.DecodeValue(t, packed)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("packed values differ\npacked:\n%s\nsource:\n%s", packed, source)
 	}
@@ -69,60 +57,12 @@ func assertPackBack(t *testing.T, file, dest string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := decodeValue(t, canonical); !reflect.DeepEqual(got, want) {
+	if got := testutil.DecodeValue(t, canonical); !reflect.DeepEqual(got, want) {
 		t.Fatalf("canonical values differ\npacked:\n%s\nsource:\n%s", canonical, source)
 	}
-	if got, want := commentTexts(packed), commentTexts(source); !reflect.DeepEqual(got, want) {
+	if got, want := testutil.CommentTexts(packed), testutil.CommentTexts(source); !reflect.DeepEqual(got, want) {
 		t.Fatalf("comments differ\npacked: %q\nsource: %q", got, want)
 	}
-}
-
-func decodeValue(t *testing.T, data []byte) any {
-	t.Helper()
-	docs, err := filetree.DecodeDocuments(data, "test.yml", string(YAMLVersionAuto), nil)
-	if err != nil {
-		t.Fatalf("decode: %v\n%s", err, data)
-	}
-	if len(docs) == 0 {
-		return nil
-	}
-	return nodeValue(docs[0])
-}
-
-func nodeValue(n *yaml.Node) any {
-	if n == nil {
-		return nil
-	}
-	if n.Kind == yaml.AliasNode {
-		return nodeValue(n.Alias)
-	}
-	switch n.Kind {
-	case yaml.MappingNode:
-		out := map[string]any{}
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			out[n.Content[i].Value] = nodeValue(n.Content[i+1])
-		}
-		return out
-	case yaml.SequenceNode:
-		out := make([]any, len(n.Content))
-		for i, child := range n.Content {
-			out[i] = nodeValue(child)
-		}
-		return out
-	default:
-		return n.Value
-	}
-}
-
-var commentPattern = regexp.MustCompile(`(?m)(?:^|\s)#.*$`)
-
-func commentTexts(data []byte) []string {
-	var out []string
-	for _, c := range commentPattern.FindAllString(string(data), -1) {
-		out = append(out, strings.TrimSpace(c))
-	}
-	sort.Strings(out)
-	return out
 }
 
 func TestUnpack_GoldenRoundTrip(t *testing.T) {
@@ -445,37 +385,5 @@ func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 	}
 	if strings.Contains(got, "@.yml") || strings.Contains(got, "fyaml-unpack-") {
 		t.Errorf("warning leaked a self-check path:\n%s", got)
-	}
-}
-
-func TestUnpack_SelfCheckFailureHook(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  test:\n    y: 2\n")
-	dest := unpackDest(t)
-	unpackAfterTempWrite = func(tempDir string) {
-		_ = os.WriteFile(filepath.Join(tempDir, "jobs", "build.yml"), []byte("x: 99\n"), 0o600)
-	}
-	t.Cleanup(func() { unpackAfterTempWrite = nil })
-	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, Split: []string{"jobs"}})
-	if !errors.Is(err, ErrUnpackSelfCheck) {
-		t.Fatalf("error = %v, want ErrUnpackSelfCheck", err)
-	}
-	if !strings.Contains(err.Error(), "first differing line") {
-		t.Errorf("error should name the first differing line: %v", err)
-	}
-	if _, statErr := os.Stat(dest); statErr == nil {
-		t.Fatal("self-check failure wrote the destination")
-	}
-}
-
-func TestUnpack_CanceledDuringSelfCheck(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	unpackAfterTempWrite = func(string) { cancel() }
-	t.Cleanup(func() { unpackAfterTempWrite = nil })
-
-	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
-	_, err := Unpack(ctx, UnpackOptions{File: file, Dir: unpackDest(t)})
-	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrUnpackSelfCheck) {
-		t.Fatalf("err = %v, want only context.Canceled", err)
 	}
 }

@@ -1,23 +1,13 @@
 package fyaml
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 
-	"go.yaml.in/yaml/v4"
-
-	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"github.com/jksmth/fyaml/v2/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/unpack"
 )
-
-// unpackAfterTempWrite is a test seam. When set, it runs after the planned
-// tree is written to the self-check temporary directory.
-var unpackAfterTempWrite func(tempDir string)
 
 // UnpackOptions configures how a YAML file is split into a folder tree.
 // Unset fields use the documented defaults.
@@ -172,7 +162,7 @@ func (r *UnpackResult) Tree() string {
 	if r == nil {
 		return ""
 	}
-	return formatUnpackTree(r.PackBack.Options.Dir, r.Files)
+	return unpackResult(r).Tree()
 }
 
 // Summary returns the CLI summary rendered from the result fields.
@@ -181,28 +171,7 @@ func (r *UnpackResult) Summary() string {
 	if r == nil {
 		return ""
 	}
-	return formatUnpackSummary(r)
-}
-
-// unpackError matches sentinel with errors.Is while showing only msg. cause is
-// the underlying error, if there is one.
-type unpackError struct {
-	sentinel error
-	cause    error
-	msg      string
-}
-
-func (e unpackError) Error() string { return e.msg }
-
-func (e unpackError) Unwrap() []error {
-	if e.cause == nil {
-		return []error{e.sentinel}
-	}
-	return []error{e.sentinel, e.cause}
-}
-
-func unpackFail(sentinel error, msg string) error {
-	return unpackError{sentinel: sentinel, msg: msg}
+	return unpackResult(r).Summary()
 }
 
 // Unpack splits a YAML file into a folder tree that pack can render back.
@@ -238,169 +207,107 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 		log = logger.Nop()
 	}
 
-	ext, err := unpackExt(opts.File)
+	result, err := unpack.Unpack(ctx, unpack.Options{
+		File:        opts.File,
+		Dir:         opts.Dir,
+		Split:       opts.Split,
+		DryRun:      opts.DryRun,
+		YAMLVersion: string(opts.YAMLVersion),
+		Logger:      log,
+	})
 	if err != nil {
-		return nil, err
+		return nil, mapUnpackError(err)
 	}
-
-	// #nosec G304 -- user-controlled input path is expected for unpack
-	data, err := os.ReadFile(opts.File)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read %s: %w", opts.File, err)
-	}
-	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
-	data = bytes.ReplaceAll(data, []byte{'\r'}, []byte{'\n'})
-	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", opts.File))
-	}
-
-	root, err := loadUnpackDocument(data, opts.File, opts.YAMLVersion, log)
-	if err != nil {
-		return nil, err
-	}
-	if err := checkUnpackTopLevel(root, opts.File); err != nil {
-		return nil, err
-	}
-
-	specs, originals, err := parseSplitList(opts.Split)
-	if err != nil {
-		return nil, err
-	}
-	if err := rejectListSplits(specs, originals); err != nil {
-		return nil, err
-	}
-
-	plan, err := planUnpack(root, ext, specs, originals, log)
-	if err != nil {
-		return nil, err
-	}
-
-	return finishUnpack(ctx, opts, ext, data, plan, log)
+	return publicUnpackResult(result), nil
 }
 
-func finishUnpack(ctx context.Context, opts UnpackOptions, ext string, data []byte, plan *unpackPlan, log Logger) (*UnpackResult, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("context canceled: %w", err)
-	}
-	if err := checkDest(opts.Dir); err != nil {
-		return nil, err
-	}
-	rendered, err := renderPlan(plan)
-	if err != nil {
-		return nil, err
-	}
-	if err := selfCheckUnpack(ctx, ext, data, rendered, plan, opts); err != nil {
-		return nil, err
-	}
-	result := buildUnpackResult(plan, rendered, opts)
-	if opts.DryRun {
-		log.Debugf("dry-run: planned %d files", len(result.Files))
-		return result, nil
-	}
-	if err := writeUnpackTree(opts.Dir, rendered); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-func unpackExt(file string) (string, error) {
-	// The input file may use an uppercase extension. Pack loading is
-	// case-sensitive, so classify the lowercased name, then write lowercase.
-	base := filepath.Base(file)
-	ext := filepath.Ext(base)
-	lowerExt := strings.ToLower(ext)
-	classified := strings.TrimSuffix(base, ext) + lowerExt
-	switch {
-	case lowerExt == ".json" && filetree.IsYAMLFileName(classified):
-		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("%s: JSON input is not supported (unpack reads a .yml or .yaml file)", file))
-	case (lowerExt == ".yml" || lowerExt == ".yaml") && filetree.IsYAMLFileName(classified):
-		return lowerExt, nil
-	default:
-		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("unpack input must be a .yml or .yaml file: %s", file))
-	}
-}
-
-func parseSplitList(paths []string) ([][]splitSeg, []string, error) {
-	if len(paths) == 0 {
-		return [][]splitSeg{{{kind: segWild}}}, []string{"*"}, nil
-	}
-	specs := make([][]splitSeg, 0, len(paths))
-	originals := make([]string, 0, len(paths))
-	for _, p := range paths {
-		segs, err := parseSplitPath(p)
-		if err != nil {
-			return nil, nil, err
-		}
-		specs = append(specs, segs)
-		originals = append(originals, p)
-	}
-	return specs, originals, nil
-}
-
-func rejectListSplits(specs [][]splitSeg, originals []string) error {
-	for i, spec := range specs {
-		for _, seg := range spec {
-			if seg.kind == segGroupBy || seg.kind == segPositional {
-				return fmt.Errorf("%w: %q: splitting lists is not supported yet", ErrInvalidSplitPath, originals[i])
-			}
-		}
-	}
-	return nil
-}
-
-func loadUnpackDocument(data []byte, filename string, version YAMLVersion, log Logger) (*yaml.Node, error) {
-	docs, err := filetree.DecodeDocuments(data, filename, string(version), log)
-	if err != nil {
-		var reserved *filetree.ReservedTagError
-		if errors.As(err, &reserved) {
-			return nil, unpackError{sentinel: ErrUnpackUnsupportedInput, cause: err, msg: reserved.Error()}
-		}
-		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: err, msg: err.Error()}
-	}
-	if len(docs) == 0 {
-		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
-	}
-	if len(docs) > 1 {
-		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("multi-document input is not supported: %s", filename))
-	}
-	if key, first := filetree.DuplicateKey(docs[0]); key != nil {
-		return nil, unpackFail(ErrUnpackInvalidYAML, fmt.Sprintf("cannot unpack %s: line %d:%d: mapping key %q already defined at line %d", filename, key.Line, key.Column, key.Value, first.Line))
-	}
-	return docs[0], nil
-}
-
-func checkUnpackTopLevel(root *yaml.Node, filename string) error {
-	if root.Kind == yaml.MappingNode {
+func publicUnpackResult(r *unpack.Result) *UnpackResult {
+	if r == nil {
 		return nil
 	}
-	kind := "a scalar"
-	if root.Kind == yaml.SequenceNode {
-		kind = "a list"
+	splits := make([]UnpackSplit, len(r.Splits))
+	for i, s := range r.Splits {
+		splits[i] = UnpackSplit{Path: s.Path, Files: s.Files, Kind: UnpackSplitKind(s.Kind)}
 	}
-	return unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: the top level is %s, and fyaml folders need a map at the top", filename, kind))
+	kept := make([]UnpackKept, len(r.Kept))
+	for i, k := range r.Kept {
+		kept[i] = UnpackKept{Path: k.Path, Reason: UnpackReason(k.Reason), Message: k.Message}
+	}
+	includes := IncludesOn
+	if r.PackBack.IncludesOff {
+		includes = IncludesOff
+	}
+	return &UnpackResult{
+		Files:     r.Files,
+		Splits:    splits,
+		Kept:      kept,
+		Reordered: r.Reordered,
+		EmptyRoot: r.EmptyRoot,
+		PackBack: UnpackPackBack{
+			Options: PackOptions{
+				Dir:         r.PackBack.Dir,
+				Mode:        ModePreserve,
+				Includes:    includes,
+				YAMLVersion: YAMLVersion(r.PackBack.YAMLVersion),
+			},
+			Flags: r.PackBack.Flags,
+		},
+	}
 }
 
-func checkDest(dir string) error {
-	// Clean drops a trailing slash, which would make Lstat follow a symlink.
-	info, err := os.Lstat(filepath.Clean(dir))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
+func unpackResult(r *UnpackResult) *unpack.Result {
+	splits := make([]unpack.Split, len(r.Splits))
+	for i, s := range r.Splits {
+		splits[i] = unpack.Split{Path: s.Path, Files: s.Files, Kind: unpack.SplitKind(s.Kind)}
+	}
+	kept := make([]unpack.Kept, len(r.Kept))
+	for i, k := range r.Kept {
+		kept[i] = unpack.Kept{Path: k.Path, Reason: unpack.Reason(k.Reason), Message: k.Message}
+	}
+	return &unpack.Result{
+		Files:     r.Files,
+		Splits:    splits,
+		Kept:      kept,
+		Reordered: r.Reordered,
+		EmptyRoot: r.EmptyRoot,
+		PackBack: unpack.PackBack{
+			Dir:         r.PackBack.Options.Dir,
+			IncludesOff: r.PackBack.Options.Includes == IncludesOff,
+			YAMLVersion: string(r.PackBack.Options.YAMLVersion),
+			Flags:       r.PackBack.Flags,
+		},
+	}
+}
+
+type remappedError struct {
+	err error
+	to  error
+}
+
+func (e remappedError) Error() string        { return e.err.Error() }
+func (e remappedError) Unwrap() error        { return e.err }
+func (e remappedError) Is(target error) bool { return target == e.to }
+
+func mapUnpackError(err error) error {
+	if err == nil {
+		return nil
+	}
+	for _, pair := range []struct{ from, to error }{
+		{unpack.ErrFileRequired, ErrFileRequired},
+		{unpack.ErrDirectoryRequired, ErrDirectoryRequired},
+		{unpack.ErrDestinationNotEmpty, ErrDestinationNotEmpty},
+		{unpack.ErrDestinationSymlink, ErrDestinationSymlink},
+		{unpack.ErrDestinationNotDir, ErrDestinationNotDir},
+		{unpack.ErrUnpackInvalidYAML, ErrUnpackInvalidYAML},
+		{unpack.ErrUnpackUnsupportedInput, ErrUnpackUnsupportedInput},
+		{unpack.ErrInvalidSplitPath, ErrInvalidSplitPath},
+		{unpack.ErrSplitPathUnmatched, ErrSplitPathUnmatched},
+		{unpack.ErrUnpackSelfCheck, ErrUnpackSelfCheck},
+		{unpack.ErrInvalidYAMLVersion, ErrInvalidYAMLVersion},
+	} {
+		if errors.Is(err, pair.from) {
+			return remappedError{err: err, to: pair.to}
 		}
-		return fmt.Errorf("failed to stat destination %s: %w", dir, err)
 	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return unpackFail(ErrDestinationSymlink, fmt.Sprintf("destination %s is a symlink", dir))
-	}
-	if !info.IsDir() {
-		return unpackFail(ErrDestinationNotDir, fmt.Sprintf("destination %s is not a directory", dir))
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return fmt.Errorf("failed to read destination %s: %w", dir, err)
-	}
-	if len(entries) > 0 {
-		return unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("destination %s is not empty: choose an empty or new folder", dir))
-	}
-	return nil
+	return err
 }

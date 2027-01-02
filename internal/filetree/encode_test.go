@@ -31,7 +31,7 @@ func TestEncodeYAML_MatchesGoYAML(t *testing.T) {
 			assertNoError(t, yaml.Load([]byte(src), &value))
 			want, err := yaml.Dump(value, opts.DumperOptions()...)
 			assertNoError(t, err)
-			resolved, err := resolveNode(parseContent(t, src), nil)
+			resolved, err := ResolveNode(parseContent(t, src), nil)
 			assertNoError(t, err)
 			got, err := EncodeYAML(resolved, opts)
 			assertNoError(t, err)
@@ -57,7 +57,7 @@ func mappingFloat(t *testing.T, n *yaml.Node, key string) (float64, bool) {
 		if n.Content[i].Value != key {
 			continue
 		}
-		v, err := scalarValue(n.Content[i+1])
+		v, err := ScalarValue(n.Content[i+1])
 		assertNoError(t, err)
 		f, ok := v.(float64)
 		return f, ok
@@ -80,7 +80,7 @@ func TestEncodeYAML_KeyOrderMatchesGoYAML(t *testing.T) {
 	for range 300 {
 		rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
 		src := strings.Join(keys[:12], ": x\n") + ": x\n"
-		resolved, err := resolveNode(parseContent(t, src), nil)
+		resolved, err := ResolveNode(parseContent(t, src), nil)
 		assertNoError(t, err)
 		got, err := EncodeYAML(resolved, &Options{NormalizeValues: true})
 		assertNoError(t, err)
@@ -95,16 +95,16 @@ func assertNormalizedKeysSorted(t *testing.T, got []byte) {
 		t.Fatalf("got %d keys, want 12\n%s", len(keys), got)
 	}
 	for i := 1; i < len(keys); i++ {
-		prev, err := scalarValue(keys[i-1])
+		prev, err := ScalarValue(keys[i-1])
 		assertNoError(t, err)
-		cur, err := scalarValue(keys[i])
+		cur, err := ScalarValue(keys[i])
 		assertNoError(t, err)
 		if lessKey(cur, prev) {
 			t.Fatalf("keys out of order: %#v before %#v\n%s", prev, cur, got)
 		}
 	}
 	for _, key := range keys {
-		id, err := scalarValue(key)
+		id, err := ScalarValue(key)
 		assertNoError(t, err)
 		if f, ok := id.(float64); ok && key.Value != formatFloat(f) {
 			t.Fatalf("float key %q, want %s\n%s", key.Value, formatFloat(f), got)
@@ -277,7 +277,7 @@ func TestEncodeJSON(t *testing.T) {
 				node := parseContent(t, tt.src)
 				if mode == ModeCanonical {
 					var err error
-					node, err = resolveNode(node, nil)
+					node, err = ResolveNode(node, nil)
 					assertNoError(t, err)
 				}
 				got, err := EncodeJSON(node, &Options{Mode: mode})
@@ -300,11 +300,11 @@ func TestEncodeJSON_Errors(t *testing.T) {
 
 func TestEncodeJSON_NonFiniteValues(t *testing.T) {
 	const reason = " cannot be written as JSON (JSON has no infinity or NaN)"
-	resolved, err := resolveNode(parseContent(t, "a: .inf\n"), nil)
+	resolved, err := ResolveNode(parseContent(t, "a: .inf\n"), nil)
 	assertNoError(t, err)
-	origins := newTagOrigins()
-	origins.files[resolved.Content[1]] = "a.yml"
-	_, err = EncodeJSON(resolved, &Options{tagOrigins: origins})
+	origins := NewTagOrigins()
+	origins.Files[resolved.Content[1]] = "a.yml"
+	_, err = EncodeJSON(resolved, &Options{TagOrigins: origins})
 	if err == nil || err.Error() != ".inf at a.yml:1:4"+reason {
 		t.Fatalf("mapping error = %v", err)
 	}
@@ -314,7 +314,7 @@ func TestEncodeJSON_NonFiniteValues(t *testing.T) {
 		t.Fatalf("sequence error = %v", err)
 	}
 
-	nested, err := resolveNode(parseContent(t, "a:\n  b: [.INF]\n"), nil)
+	nested, err := ResolveNode(parseContent(t, "a:\n  b: [.INF]\n"), nil)
 	assertNoError(t, err)
 	_, err = EncodeJSON(nested, &Options{Mode: ModePreserve})
 	if err == nil || err.Error() != ".INF at :2:7"+reason {
@@ -347,7 +347,7 @@ func TestEncodeJSON_KeysAsWritten(t *testing.T) {
 			node := parseContent(t, src)
 			if mode == ModeCanonical {
 				var err error
-				node, err = resolveNode(node, nil)
+				node, err = ResolveNode(node, nil)
 				assertNoError(t, err)
 			}
 			got, err := EncodeJSON(node, &Options{Mode: mode})
@@ -369,7 +369,7 @@ func TestEncodeJSON_KeysAsWritten(t *testing.T) {
 		t.Errorf("string keys got %s", compact)
 	}
 
-	resolvedBool, err := resolveNode(parseContent(t, "true: t\nfalse: f\nTrue: u\n"), nil)
+	resolvedBool, err := ResolveNode(parseContent(t, "true: t\nfalse: f\nTrue: u\n"), nil)
 	assertNoError(t, err)
 	got, err = EncodeJSON(resolvedBool, nil)
 	assertNoError(t, err)
@@ -392,7 +392,7 @@ func TestEncodeJSON_KeysAsWritten(t *testing.T) {
 	if compact := compactJSON(got); compact != `{"1":"a","1.0":"b"}` {
 		t.Errorf("normalized 1 and 1.0 got %s", compact)
 	}
-	resolvedHex, err := resolveNode(parseContent(t, "0x10: a\n16: b\n"), nil)
+	resolvedHex, err := ResolveNode(parseContent(t, "0x10: a\n16: b\n"), nil)
 	assertNoError(t, err)
 	got, err = EncodeJSON(resolvedHex, &Options{NormalizeValues: true})
 	assertNoError(t, err)

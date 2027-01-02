@@ -21,7 +21,7 @@ func canonicalize(n *yaml.Node, opts *Options) error {
 	switch n.Kind {
 	case yaml.MappingNode:
 		n.Style = 0
-		if customTag(n) == "" {
+		if CustomTag(n) == "" {
 			n.Tag = tagMap
 		}
 		// Sort before the keys are rewritten so the order follows the resolved value.
@@ -33,8 +33,8 @@ func canonicalize(n *yaml.Node, opts *Options) error {
 		}
 	case yaml.SequenceNode:
 		n.Style = 0
-		if customTag(n) == "" {
-			n.Tag = tagSeq
+		if CustomTag(n) == "" {
+			n.Tag = TagSeq
 		}
 	case yaml.ScalarNode:
 		return canonicalizeScalar(n, opts)
@@ -55,7 +55,7 @@ func spellEmptyKey(m *yaml.Node) error {
 		if key.Value != "" || key.Style != 0 {
 			continue
 		}
-		id, err := scalarValue(key)
+		id, err := ScalarValue(key)
 		if err != nil {
 			return err
 		}
@@ -71,10 +71,10 @@ func spellEmptyKey(m *yaml.Node) error {
 // are kept only where the value needs them. A scalar with a custom tag is never
 // normalized, because only the reader of the tag knows whether !x 1 and !x "1" differ.
 func canonicalizeScalar(n *yaml.Node, opts *Options) error {
-	if customTag(n) != "" {
+	if CustomTag(n) != "" {
 		return nil
 	}
-	value, err := scalarValue(n)
+	value, err := ScalarValue(n)
 	if err != nil {
 		return err
 	}
@@ -86,14 +86,14 @@ func canonicalizeScalar(n *yaml.Node, opts *Options) error {
 		}
 		return nil
 	}
-	if !opts.normalizeValues() {
+	if !opts.NormalizeValuesOn() {
 		return nil
 	}
 	switch v := value.(type) {
 	case string:
 		n.Style = 0
 		if utf8.ValidString(v) {
-			n.Style = stringStyle(v, opts)
+			n.Style = StringStyle(v, opts)
 		}
 		// SetString picks a literal block for multi-line text, and !!binary for
 		// text that is not valid UTF-8 (possible through !include-text).
@@ -154,7 +154,7 @@ func yaml11PlainKeyChanges(s string) bool {
 // stringStyle quotes strings the dumper would write plain although YAML 1.1
 // parsers read them as something else. The dumper itself quotes strings that YAML
 // 1.2 would misread.
-func stringStyle(s string, opts *Options) yaml.Style {
+func StringStyle(s string, opts *Options) yaml.Style {
 	if strings.Contains(s, "\n") {
 		return yaml.DoubleQuotedStyle
 	}
@@ -175,7 +175,7 @@ func sortKeys(m *yaml.Node) error {
 	}
 	pairs := make([]pair, 0, len(m.Content)/2)
 	for i := 0; i+1 < len(m.Content); i += 2 {
-		id, err := scalarValue(m.Content[i])
+		id, err := ScalarValue(m.Content[i])
 		if err != nil {
 			return err
 		}
