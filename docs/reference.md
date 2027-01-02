@@ -64,7 +64,7 @@ fyaml [global flags] [DIR] [flags]
 **Flags:**
 
 - `-c, --check` - Compare generated output to `--output` file or stdin (if `--output` omitted or set to `-`), exit non-zero if different
-- `--diff` - Print a unified diff on `--check` mismatch (default: false). `--diff=false` and `--no-diff` turn it off. The config key is `diff`. The environment variable is `FYAML_DIFF`.
+- `--diff` - Print a unified diff on `--check` mismatch (default: false). `--diff=false` and `--no-diff` turn it off.
 - `--chroot string` - Security/confinement boundary for includes (default: same as DIR)
 - `--yaml-version string` - YAML version used to read files: `auto`, `1.1`, or `1.2` (default: `auto`). `--convert-booleans` is an alias: true is `1.1`, false is `1.2`.
 - `--dir string` - Explicitly specify directory to pack (avoids subcommand conflicts)
@@ -313,7 +313,7 @@ fyaml -o output.yml --check --diff
 
 **Default:** `false`
 
-`--diff=false` and `--no-diff` turn the flag off. The config key is `diff`. The environment variable is `FYAML_DIFF`. Precedence is flag, environment, config file, then the default.
+`--diff=false` and `--no-diff` turn the flag off.
 
 The diff is from the expected content to the packed output. Pack writes LF line endings.
 

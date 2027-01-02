@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -139,72 +140,12 @@ func TestCLI_CheckDiffHelpAndNegation(t *testing.T) {
 	}
 }
 
-func TestCLI_CheckDiffEnvAndConfig(t *testing.T) {
-	restorePackFlags(t)
-	work := t.TempDir()
-	packDir := filepath.Join(work, "pack")
-	if err := os.Mkdir(packDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(packDir, "test.yml"), []byte("test: value\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	outFile := filepath.Join(work, "out.yml")
-	if err := os.WriteFile(outFile, []byte("test: different\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(work); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(cwd) })
-
-	t.Setenv("FYAML_DIFF", "true")
-	resetPackFlags(t)
-	_, stderr, err := execRoot(t, []string{packDir, "-o", outFile, "--check"})
-	if !errors.Is(err, fyaml.ErrCheckMismatch) {
-		t.Fatalf("env mismatch error = %v", err)
-	}
-	if !strings.Contains(stderr, "--- expected\n") {
-		t.Fatalf("FYAML_DIFF=true should print a diff:\n%s", stderr)
-	}
-
-	t.Setenv("FYAML_DIFF", "nope")
-	resetPackFlags(t)
-	_, _, err = execRoot(t, []string{packDir, "-o", outFile, "--check"})
-	if err == nil || !strings.Contains(err.Error(), "FYAML_DIFF") {
-		t.Fatalf("invalid FYAML_DIFF error = %v", err)
-	}
-
-	t.Setenv("FYAML_DIFF", "")
-	if err := os.WriteFile(filepath.Join(work, ".fyaml.yml"), []byte("diff: true\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	resetPackFlags(t)
-	_, stderr, err = execRoot(t, []string{packDir, "-o", outFile, "--check"})
-	if !errors.Is(err, fyaml.ErrCheckMismatch) {
-		t.Fatalf("config mismatch error = %v", err)
-	}
-	if !strings.Contains(stderr, "--- expected\n") {
-		t.Fatalf("config diff: true should print a diff:\n%s", stderr)
-	}
-
-	resetPackFlags(t)
-	_, stderr, err = execRoot(t, []string{packDir, "-o", outFile, "--check", "--no-diff"})
-	if !errors.Is(err, fyaml.ErrCheckMismatch) {
-		t.Fatalf("flag override error = %v", err)
-	}
-	if stderr != "fyaml check: output is not up to date\n" {
-		t.Fatalf("--no-diff should override config, stderr = %q", stderr)
-	}
-}
-
 func TestCLI_CheckExitCodes(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "fyaml")
+	binName := "fyaml"
+	if runtime.GOOS == "windows" {
+		binName += ".exe"
+	}
+	bin := filepath.Join(t.TempDir(), binName)
 	build := exec.Command("go", "build", "-o", bin, "github.com/jksmth/fyaml/v2/cmd/fyaml")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)

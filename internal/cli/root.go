@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -173,11 +172,6 @@ func runPack(cmd *cobra.Command, args []string) error {
 	}
 	opts.IndentLists = parsedIndentLists
 
-	showDiff, err := resolveDiff(cmd)
-	if err != nil {
-		return markUsage(cmd, err)
-	}
-
 	if check {
 		err := handleCheck(output, opts)
 		// For check mismatches, suppress usage/help output and error message
@@ -186,7 +180,7 @@ func runPack(cmd *cobra.Command, args []string) error {
 			cmd.SilenceErrors = true
 			// Print a clean message to stderr
 			fmt.Fprintf(os.Stderr, "fyaml check: output is not up to date\n")
-			if showDiff {
+			if diff {
 				var mm *fyaml.CheckMismatchError
 				if errors.As(err, &mm) && mm.Diff != "" {
 					fmt.Fprint(os.Stderr, mm.Diff)
@@ -391,31 +385,4 @@ func resolveIncludes(cmd *cobra.Command) (fyaml.Includes, error) {
 		return fyaml.IncludesOn, nil
 	}
 	return fyaml.IncludesOff, nil
-}
-
-// resolveDiff maps --diff, FYAML_DIFF, and a config file key onto whether a
-// --check mismatch prints a unified diff. Precedence is flag, environment,
-// config file, then the default (false).
-func resolveDiff(cmd *cobra.Command) (bool, error) {
-	flags := cmd.Flags()
-	if flags.Changed("diff") || flags.Changed("no-diff") {
-		return diff, nil
-	}
-
-	if env, ok := os.LookupEnv("FYAML_DIFF"); ok && env != "" {
-		parsed, err := strconv.ParseBool(env)
-		if err != nil {
-			return false, fmt.Errorf("FYAML_DIFF: invalid value %q (must be true or false)", env)
-		}
-		return parsed, nil
-	}
-
-	cfg, found, err := configDiff()
-	if err != nil {
-		return false, err
-	}
-	if found {
-		return cfg, nil
-	}
-	return false, nil
 }
