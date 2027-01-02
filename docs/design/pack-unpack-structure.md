@@ -4,7 +4,13 @@ This is a plan for review. It does not change behaviour, tests, goldens, or the 
 
 Pack and unpack should be peers. Today pack lives inside `internal/filetree`, and unpack lives in the root package as `unpack_*.go`. The target is two pipeline packages, one slim shared YAML core, and a thin root API.
 
-This plan is against `main` at `d340763`, after #241.
+This plan is against `main` at `6c765ee`, after #241 and #242.
+
+Jake approved the plan with these decisions:
+
+1. Keep the shared package name `internal/filetree`, slimmed to the shared core. Do not rename it to `internal/yaml`.
+2. `internal/unpack` imports `internal/pack` directly for the self-check. Pack must never import unpack.
+3. Keep a handful of files per package, grouped by job, and keep each source file at or under about 700 lines. Split pack resolve from marshal. Split pack anchors if that file lands well over 700 lines. Unpack planning may split into `plan.go` and `names.go` if that reads better.
 
 ## Target layout
 
@@ -19,11 +25,7 @@ Unpack still has the stages decode, plan, render, self-check, write, and views. 
 
 ### Shared package name
 
-After the tree walk moves to pack, `filetree` is the wrong name. The slim package no longer walks a folder.
-
-Proposed name: `internal/yaml`. It is short, and it says what remains: read and write YAML the way fyaml does.
-
-Keep `filetree` only if the rename commit is not worth the churn. The rest of this plan uses `internal/yaml`.
+The shared core stays `internal/filetree`. The name is older than the slim package, but a rename would churn every import for no behaviour gain. After the move, `filetree` means decode, encode, canonical rewrite, tags, YAML version, derived keys, path sort, YAML and `@` and dot names, and include detection.
 
 ### Self-check and imports
 
@@ -33,7 +35,7 @@ Unpack self-check must pack through the real pack path.
 
 That import is one way: unpack to pack. Pack must not import unpack. There is no cycle.
 
-A function passed in from the root would also work. Direct import is simpler, and it keeps the self-check on the real pack path even if a test calls unpack internals.
+The approved choice is the direct import. Unpack does not take a pack function from the root.
 
 ## Import graph
 
@@ -41,19 +43,19 @@ A function passed in from the root would also work. Direct import is simpler, an
 root
   -> internal/pack
   -> internal/unpack
-  -> internal/yaml
+  -> internal/filetree
 
 internal/unpack
   -> internal/pack
-  -> internal/yaml
+  -> internal/filetree
   -> internal/logger
 
 internal/pack
-  -> internal/yaml
+  -> internal/filetree
   -> internal/include
   -> internal/logger
 
-internal/yaml
+internal/filetree
   -> internal/logger
   -> internal/yamldirective
 
@@ -149,42 +151,48 @@ Public API stays exactly as it is. After the move, `go doc -all .` must match to
 
 ### `internal/pack`
 
-Five source files.
+Six or seven source files. No source file much over 700 lines.
 
 | File | Lines | Job |
 | --- | ---: | --- |
 | `pack.go` | ~280 | pack pipeline: options in, bytes out, empty output, preserve read-back check |
 | `tree.go` | ~530 | load the folder tree, symlinks, same-name warnings |
 | `parse.go` | ~450 | parse files, includes, disabled-include warnings |
-| `anchors.go` | ~950 | anchor scopes, cross-file anchors, alias hints |
-| `merge.go` | ~1,280 | resolve, merge, folder keys, marshal |
+| `anchors.go` | ~500 | cross-file anchors |
+| `anchor_scope.go` | ~450 | anchor scopes and alias hints, if the combined anchors file would pass about 700 lines |
+| `resolve.go` | ~660 | resolve aliases and `<<`, preserve merge |
+| `marshal.go` | ~620 | folder marshal, merge, folder keys |
 
 `internal/include` stays its own package. Pack calls it. It is not merged into pack in this plan.
 
 ### `internal/unpack`
 
-Four source files. Stages stay visible inside those files.
+Five source files. Stages stay visible inside those files. No source file much over 700 lines.
 
 | File | Lines | Job |
 | --- | ---: | --- |
 | `unpack.go` | ~220 | decode the input, then run plan, render, self-check, write |
-| `plan.go` | ~950 | `--split` paths, name rules, stay reasons, plan, alias retry |
+| `plan.go` | ~560 | `--split` paths, plan, alias retry |
+| `names.go` | ~400 | name rules, stay reasons, Unicode folding |
 | `render.go` | ~400 | render planned files, self-check through pack, summary and tree views |
 | `write.go` | ~160 | destination checks and safe write |
 
-Decode lives in `unpack.go` because it is the front of the pipeline, not a separate package concern. Views live with render because they print the plan and do not decide it.
+Decode lives in `unpack.go` because it is the front of the pipeline, not a separate package concern. Views live with render because they print the plan and do not decide it. Planning is split from name rules because one `plan.go` would land near 950 lines.
 
-### `internal/yaml`
+### `internal/filetree`
 
-Three source files.
+The slim shared core. Existing shared files stay. Mixed helpers move into this package. No rename.
 
 | File | Lines | Job |
 | --- | ---: | --- |
-| `decode.go` | ~280 | decode documents, YAML version, reserved tags |
-| `encode.go` | ~880 | encode YAML and JSON, canonical rewrite, tags, duplicate keys |
-| `names.go` | ~160 | derived keys, path sort, YAML and `@` names, include detection |
+| `decode.go` | ~80 | decode documents |
+| `yamlversion.go` | ~200 | YAML 1.1 and 1.2 reading |
+| `encode.go` | ~370 | encode YAML and JSON, duplicate keys, packed YAML check |
+| `canonical.go` | ~310 | canonical rewrite used by encode |
+| `tags.go` | ~200 | custom tags on encode |
+| `names.go` | ~160 | derived keys, path sort, YAML and `@` and dot names, include detection |
 
-`Options` used by encode and pack can live in `internal/yaml` if both pack and unpack need the encode settings. Pack pipeline options stay in `internal/pack`.
+`Options` used by encode stay in `internal/filetree` if both pack and unpack need the encode settings. Pack pipeline options stay in `internal/pack`.
 
 ## 3. Where tests go
 
@@ -226,9 +234,9 @@ Keep `//go:build unix` on any test that already has it. Today’s unpack fs test
 - `folder_key_test.go`, `preserve_merge_test.go`, `resolve_test.go`
 - `anchors_test.go`, `anchors_scope_test.go`, `anchor_plugin_test.go`, `anchor_hint_test.go`
 - `include_anchors_test.go`, `include_warn_test.go`
-- `canonical_test.go` stays with pack if those tests marshal a folder tree. Pure encode cases can move to yaml later, in a tidy commit, not in the move.
+- `canonical_test.go` stays with pack if those tests marshal a folder tree. Pure encode cases can stay in filetree, in a tidy commit, not in the move.
 
-### Move to `internal/yaml`
+### Stay in `internal/filetree`
 
 - `encode_test.go`, `float_test.go`, `tags_test.go`
 - `yamlversion_test.go`, `derived_key_test.go`
@@ -245,13 +253,13 @@ Each commit keeps `go test ./...` green. No behaviour change. Pure moves are sep
 3. Move unpack internal tests with that code. Keep goldens and `errors.Is` tests at the root.
 4. Move pack-only filetree source into `internal/pack`. Pack still calls the remaining shared filetree package. Root `Pack` still wraps the same pipeline.
 5. Move pack-only filetree tests into `internal/pack`.
-6. Move the shared remainder into `internal/yaml`, or rename `filetree` to `yaml` if the slim package is already only shared code. Update imports. No logic change.
-7. Thin root `fyaml.go` so it only converts public options and calls `internal/pack`.
-8. Group unpack into the four target files. Same functions, fewer files.
-9. Group pack into the five target files. Same functions, fewer files.
+6. Slim `internal/filetree` to the shared core. Move mixed helpers into it. Update imports. No logic change. Do not rename the package.
+7. Thin root `fyaml.go` so it only converts public options and calls `internal/pack`. Point unpack self-check at `internal/pack`.
+8. Group unpack into the five target files. Same functions, fewer files.
+9. Group pack into the target files, with resolve split from marshal and anchors split if needed. Same functions, fewer files.
 10. Only after that, tidy names or split a mixed function. Do not tidy in a move commit.
 
-Self-check starts calling `internal/pack` in commit 2 or 4, whichever first makes both packages exist. Until pack has moved, unpack may keep a pack function passed in from the root. After both peers exist, unpack imports pack.
+Until pack exists, unpack self-check may call pack through a function passed in from the root, so commit 2 stays green. After both peers exist, unpack imports `internal/pack` directly.
 
 ## 5. Problems this move fixes
 
@@ -262,7 +270,7 @@ Self-check starts calling `internal/pack` in commit 2 or 4, whichever first make
 3. Planning calls render helpers, and `planUnpack` re-plans in an alias loop. The move does not fix this. Follow-up.
 4. `Unpack`, `finishUnpack`, `planMap`, `planChild`, and `loadUnpackDocument` each do several jobs. Follow-up.
 5. Empty root, root-tag fallback, and folder fallback were patched onto the planner. Follow-up. Behaviour stays.
-6. Unpack uses filetree helpers, then calls root `Pack` for the self-check. The peer layout fixes ownership: unpack calls pack, both call yaml.
+6. Unpack uses filetree helpers, then calls root `Pack` for the self-check. The peer layout fixes ownership: unpack calls pack, both call filetree.
 7. Public unpack types are also the planner’s types. The thin wrapper can convert. That conversion can land with the move.
 8. `unpack_` prefixes, `writeTree` versus `writeUnpackTree`, and `unpack_nfc.go` as a 70-line file. Grouping fixes this.
 9. List-form paths parse and then always fail. Near-dead fallbacks stay until a later commit proves a replacement test. Not deleted in the move.
@@ -272,10 +280,10 @@ Self-check starts calling `internal/pack` in commit 2 or 4, whichever first make
 
 1. `internal/filetree` is the pack pipeline and the YAML core in one package. The peer layout fixes this.
 2. Root `fyaml.go` still owns pack post-checks: preserve read-back, duplicate anchors, empty output. Those belong in `internal/pack`. The thin wrapper commit fixes this.
-3. Filetree has 18 source files. Grouping to five pack files and three yaml files fixes this, in tidy commits after the move.
-4. `marshal_node.go`, `filetree.go`, and `include_warn.go` mix shared helpers with pack work. The move must split those helpers into yaml. That split is part of making the shared core, and it should be its own commit.
-5. CLI matches pack errors by importing `filetree`. After the move those types live in pack or yaml. Follow-up only if CLI imports need a tidy.
-6. Package comments still say filetree is filesystem traversal for packing. The rename and pack package fix this.
+3. Filetree has 18 source files. Grouping pack into its target files and slimming filetree fixes this, in tidy commits after the move.
+4. `marshal_node.go`, `filetree.go`, and `include_warn.go` mix shared helpers with pack work. The move must split those helpers into the slim filetree core. That split is part of making the shared core, and it should be its own commit.
+5. CLI matches pack errors by importing `filetree`. After the move those types live in pack or filetree. Follow-up only if CLI imports need a tidy.
+6. Package comments still say filetree is filesystem traversal for packing. Slimming filetree and adding the pack package fix the comment. The package name stays `filetree`.
 
 ## 6. Risks and 2.x
 
@@ -301,8 +309,9 @@ This restructure makes no public API change; that is how it is proven safe. Any 
 
 ## Review notes
 
-Please confirm:
+Approved:
 
-1. Shared package name `internal/yaml`, or keep `filetree`.
+1. Keep the shared package name `internal/filetree`.
 2. Unpack self-check imports `internal/pack` and calls the real pack path.
-3. Move commits stay separate from grouping and tidy-up.
+3. Keep files grouped by job, and keep each source file at or under about 700 lines.
+4. Move commits stay separate from grouping and tidy-up.
