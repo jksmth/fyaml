@@ -217,43 +217,14 @@ func unpackFail(sentinel error, msg string) error {
 // empty folder. An empty Split splits each top-level map one level. DryRun
 // runs the same destination checks as a write and skips writing.
 func Unpack(ctx context.Context, opts Options) (*Result, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("context canceled: %w", err)
-	}
-	if opts.File == "" {
-		return nil, fmt.Errorf("%w", ErrFileRequired)
-	}
-	if opts.Dir == "" {
-		return nil, fmt.Errorf("%w", ErrDirectoryRequired)
-	}
-	if opts.YAMLVersion == "" {
-		opts.YAMLVersion = "auto"
-	}
-	if err := validateYAMLVersion(opts.YAMLVersion); err != nil {
-		return nil, err
-	}
-
-	log := opts.Logger
-	if log == nil {
-		log = logger.Nop()
-	}
-
-	ext, err := unpackExt(opts.File)
+	opts, log, err := prepareUnpack(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-
-	// #nosec G304 -- user-controlled input path is expected for unpack
-	data, err := os.ReadFile(opts.File)
+	data, ext, err := readUnpackInput(opts.File)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read %s: %w", opts.File, err)
+		return nil, err
 	}
-	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
-	data = bytes.ReplaceAll(data, []byte{'\r'}, []byte{'\n'})
-	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", opts.File))
-	}
-
 	root, err := loadUnpackDocument(data, opts.File, opts.YAMLVersion, log)
 	if err != nil {
 		return nil, err
@@ -261,21 +232,69 @@ func Unpack(ctx context.Context, opts Options) (*Result, error) {
 	if err := checkUnpackTopLevel(root, opts.File); err != nil {
 		return nil, err
 	}
-
-	specs, originals, err := parseSplitList(opts.Split)
+	specs, originals, err := parseUnpackSplits(opts.Split)
 	if err != nil {
 		return nil, err
 	}
-	if err := rejectListSplits(specs, originals); err != nil {
-		return nil, err
-	}
-
 	plan, err := planUnpack(root, ext, specs, originals, log)
 	if err != nil {
 		return nil, err
 	}
-
 	return finishUnpack(ctx, opts, ext, data, plan, log)
+}
+
+// prepareUnpack checks the request and fills defaults. It does not read the file.
+func prepareUnpack(ctx context.Context, opts Options) (Options, logger.Logger, error) {
+	if err := ctx.Err(); err != nil {
+		return opts, nil, fmt.Errorf("context canceled: %w", err)
+	}
+	if opts.File == "" {
+		return opts, nil, fmt.Errorf("%w", ErrFileRequired)
+	}
+	if opts.Dir == "" {
+		return opts, nil, fmt.Errorf("%w", ErrDirectoryRequired)
+	}
+	if opts.YAMLVersion == "" {
+		opts.YAMLVersion = "auto"
+	}
+	if err := validateYAMLVersion(opts.YAMLVersion); err != nil {
+		return opts, nil, err
+	}
+	log := opts.Logger
+	if log == nil {
+		log = logger.Nop()
+	}
+	return opts, log, nil
+}
+
+// readUnpackInput reads the YAML file, normalises newlines, and rejects empty input.
+func readUnpackInput(file string) ([]byte, string, error) {
+	ext, err := unpackExt(file)
+	if err != nil {
+		return nil, "", err
+	}
+	// #nosec G304 -- user-controlled input path is expected for unpack
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to read %s: %w", file, err)
+	}
+	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	data = bytes.ReplaceAll(data, []byte{'\r'}, []byte{'\n'})
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", file))
+	}
+	return data, ext, nil
+}
+
+func parseUnpackSplits(paths []string) ([][]SplitSeg, []string, error) {
+	specs, originals, err := parseSplitList(paths)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := rejectListSplits(specs, originals); err != nil {
+		return nil, nil, err
+	}
+	return specs, originals, nil
 }
 
 func finishUnpack(ctx context.Context, opts Options, ext string, data []byte, plan *unpackPlan, log logger.Logger) (*Result, error) {
@@ -293,6 +312,11 @@ func finishUnpack(ctx context.Context, opts Options, ext string, data []byte, pl
 		return nil, err
 	}
 	result := buildResult(plan, rendered, opts)
+	return writeUnpackResult(opts, rendered, result, log)
+}
+
+// writeUnpackResult returns the dry-run result, or writes the rendered tree.
+func writeUnpackResult(opts Options, rendered map[string][]byte, result *Result, log logger.Logger) (*Result, error) {
 	if opts.DryRun {
 		log.Debugf("dry-run: planned %d files", len(result.Files))
 		return result, nil
@@ -349,6 +373,21 @@ func rejectListSplits(specs [][]SplitSeg, originals []string) error {
 }
 
 func loadUnpackDocument(data []byte, filename string, version string, log logger.Logger) (*yaml.Node, error) {
+	docs, err := decodeUnpackDocuments(data, filename, version, log)
+	if err != nil {
+		return nil, err
+	}
+	root, err := oneUnpackDocument(docs, filename)
+	if err != nil {
+		return nil, err
+	}
+	if err := rejectUnpackDuplicateKeys(root, filename); err != nil {
+		return nil, err
+	}
+	return root, nil
+}
+
+func decodeUnpackDocuments(data []byte, filename string, version string, log logger.Logger) ([]*yaml.Node, error) {
 	docs, err := pack.DecodeDocuments(data, filename, version, log)
 	if err != nil {
 		var reserved *pack.ReservedTagError
@@ -357,16 +396,24 @@ func loadUnpackDocument(data []byte, filename string, version string, log logger
 		}
 		return nil, unpackError{sentinel: ErrUnpackInvalidYAML, cause: err, msg: err.Error()}
 	}
+	return docs, nil
+}
+
+func oneUnpackDocument(docs []*yaml.Node, filename string) (*yaml.Node, error) {
 	if len(docs) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
 	}
 	if len(docs) > 1 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("multi-document input is not supported: %s", filename))
 	}
-	if key, first := pack.DuplicateKey(docs[0]); key != nil {
-		return nil, unpackFail(ErrUnpackInvalidYAML, fmt.Sprintf("cannot unpack %s: line %d:%d: mapping key %q already defined at line %d", filename, key.Line, key.Column, key.Value, first.Line))
-	}
 	return docs[0], nil
+}
+
+func rejectUnpackDuplicateKeys(root *yaml.Node, filename string) error {
+	if key, first := pack.DuplicateKey(root); key != nil {
+		return unpackFail(ErrUnpackInvalidYAML, fmt.Sprintf("cannot unpack %s: line %d:%d: mapping key %q already defined at line %d", filename, key.Line, key.Column, key.Value, first.Line))
+	}
+	return nil
 }
 
 func checkUnpackTopLevel(root *yaml.Node, filename string) error {

@@ -105,19 +105,19 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals [
 		st.plan.packed = root
 		return st.plan, nil
 	}
-	files, extracted, wrote, stayed, err := st.planMap(root, nil, "", true, false)
+	mapped, err := st.planMap(root, nil, "", true, false)
 	if err != nil {
 		return nil, err
 	}
 	if err := unmatchedSplit(st.matched, originals); err != nil {
 		return nil, err
 	}
-	if !wrote {
+	if !mapped.wrote {
 		st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
 		finalizePlan(root, st.plan)
 		return st.plan, nil
 	}
-	files, stayed = keepRootTag(root, files, stayed, extracted, st)
+	files, stayed := keepRootTag(root, mapped.files, mapped.stayed, mapped.extracted, st)
 	st.plan.files = append(st.plan.files, files...)
 	if stayed != nil && (len(stayed.Content) > 0 || stayed.HeadComment != "" || rootTagNeedsParent(root, stayed)) {
 		st.plan.files = append(st.plan.files, plannedFile{Rel: filetree.ParentFileName(ext), Node: stayed})
@@ -175,7 +175,16 @@ func unmatchedSplit(matched []bool, originals []string) error {
 	return nil
 }
 
-func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot, splitOne bool) ([]plannedFile, []string, bool, *yaml.Node, error) {
+// mapPlan is the outcome of planning one map: the files it produced, the names
+// it extracted, whether anything was written, and the parent map of keys that stayed.
+type mapPlan struct {
+	files     []plannedFile
+	extracted []string
+	wrote     bool
+	stayed    *yaml.Node
+}
+
+func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot, splitOne bool) (mapPlan, error) {
 	stayed := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	copyMapMeta(stayed, m)
 	var files []plannedFile
@@ -186,7 +195,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		childFiles, name, err := st.planChild(m.Content[i], m.Content[i+1], path, display, atRoot, splitOne, collisions, stayed)
 		if err != nil {
-			return nil, nil, false, nil, err
+			return mapPlan{}, err
 		}
 		files = append(files, childFiles...)
 		if name != "" {
@@ -197,40 +206,49 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 		if !atRoot && !childrenAreMaps(m) {
 			st.plan.kept = st.plan.kept[:keptMark]
 		}
-		return nil, nil, false, stayed, nil
+		return mapPlan{stayed: stayed}, nil
 	}
 	if !atRoot && len(stayed.Content) > 0 {
 		files = append(files, plannedFile{Rel: filetree.ParentFileName(st.ext), Node: stayed})
 	}
 	sort.Strings(extracted)
-	return files, extracted, true, stayed, nil
+	return mapPlan{files: files, extracted: extracted, wrote: true, stayed: stayed}, nil
 }
 
 func (st *planState) planChild(key, val *yaml.Node, path []string, display string, atRoot, splitOne bool, collisions map[string][]string, stayed *yaml.Node) ([]plannedFile, string, error) {
 	childPath, childDisplay := childPathOf(path, display, key)
 	match := st.matchSplit(childPath, splitOne)
+	if files, name, kept := st.keepBlockedChild(key, val, childDisplay, match, collisions, stayed); kept {
+		return files, name, nil
+	}
+	if atRoot || match.splitOne || match.deeper {
+		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, match.splitOne, stayed)
+	}
+	return st.planFileChild(key, val, childDisplay, stayed)
+}
+
+// keepBlockedChild keeps a child that --split did not open, or that cannot
+// become a file or folder. kept is false when planning should extract it.
+func (st *planState) keepBlockedChild(key, val *yaml.Node, childDisplay string, match splitMatch, collisions map[string][]string, stayed *yaml.Node) ([]plannedFile, string, bool) {
 	if !match.open {
 		appendMap(stayed, key, val)
 		st.keep(childDisplay, ReasonNotSelected, "not selected by --split")
-		return nil, "", nil
+		return nil, "", true
 	}
 	if msg, ok := st.aliasStay[childDisplay]; ok {
-		return st.stay(stayed, key, val, childDisplay, ReasonAliasOrder, msg), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonAliasOrder, msg), "", true
 	}
 	if reason, msg := extractBlockReason(key, val); reason != "" {
-		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
+		return st.stay(stayed, key, val, childDisplay, reason, msg), "", true
 	}
 	if names := collisions[nameFold(key.Value)]; len(names) > 1 {
 		sibling := names[0]
 		if sibling == key.Value {
 			sibling = names[1]
 		}
-		return st.stay(stayed, key, val, childDisplay, ReasonNameCollision, collisionMessage(key.Value, sibling)), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonNameCollision, collisionMessage(key.Value, sibling)), "", true
 	}
-	if atRoot || match.splitOne || match.deeper {
-		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, match.splitOne, stayed)
-	}
-	return st.planFileChild(key, val, childDisplay, stayed)
+	return nil, "", false
 }
 
 type splitMatch struct {
@@ -270,14 +288,14 @@ func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, ch
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
 	keptMark := len(st.plan.kept)
-	childFiles, _, wrote, childStayed, err := st.planMap(val, childPath, childDisplay, false, childSplitOne)
+	child, err := st.planMap(val, childPath, childDisplay, false, childSplitOne)
 	if err != nil {
 		return nil, "", err
 	}
-	if !wrote {
+	if !child.wrote {
 		return st.folderFallback(key, val, childDisplay, atRoot, splitOne, stayed)
 	}
-	lost, err := losesComment(childStayed)
+	lost, err := losesComment(child.stayed)
 	if err != nil {
 		return nil, "", err
 	}
@@ -285,7 +303,7 @@ func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, ch
 		st.plan.kept = st.plan.kept[:keptMark]
 		return st.stay(stayed, key, val, childDisplay, ReasonComment, "a folder would lose a comment inside it"), "", nil
 	}
-	return prefixFiles(key.Value, childFiles), key.Value + "/", nil
+	return prefixFiles(key.Value, child.files), key.Value + "/", nil
 }
 
 func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, atRoot, splitOne bool, stayed *yaml.Node) ([]plannedFile, string, error) {
