@@ -1,0 +1,1925 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Compile directory-structured YAML/JSON into a single document">
+      
+      
+      
+        <link rel="canonical" href="https://jksmth.github.io/fyaml/2.x/design/pack-unpack-structure/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Pack and unpack structure plan - fyaml Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#pack-and-unpack-structure-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="fyaml Documentation" class="md-header__button md-logo" aria-label="fyaml Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            fyaml Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Pack and unpack structure plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/jksmth/fyaml" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    jksmth/fyaml
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../usage/" class="md-tabs__link">
+          
+  
+  
+  Usage Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../reference/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Command Reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API Reference
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="fyaml Documentation" class="md-nav__button md-logo" aria-label="fyaml Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    fyaml Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/jksmth/fyaml" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    jksmth/fyaml
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Usage Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Usage Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/unpack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unpack a YAML File
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/basic-usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Basic Usage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/common-patterns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common Patterns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/output-modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Output Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/directory-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Directory Structure Rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/file-naming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File Naming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/output-format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Output Format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/anchors-aliases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    YAML Anchors and Aliases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/file-includes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File Includes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#target-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Target layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Target layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shared-package-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared package name
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#self-check-and-imports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Self-check and imports
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#import-graph" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Import graph
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-inventory-today" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Inventory today
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Inventory today">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#root-pack-and-shared-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Root pack and shared API
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#root-unpack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Root unpack
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internalfiletree-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        internal/filetree source
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-pack-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other pack modules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-target-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Target files
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Target files">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#root" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Root
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internalpack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        internal/pack
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internalunpack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        internal/unpack
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internalfiletree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        internal/filetree
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-where-tests-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Where tests go
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Where tests go">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#stay-at-the-root" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stay at the root
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#move-to-internalunpack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move to internal/unpack
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#move-to-internalpack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move to internal/pack
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stay-in-internalfiletree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stay in internal/filetree
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-migration-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Migration order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-problems-this-move-fixes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Problems this move fixes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Problems this move fixes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#unpack-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unpack, short
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pack-similar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pack, similar
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-risks-and-2x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Risks and 2.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="pack-and-unpack-structure-plan">Pack and unpack structure plan</h1>
+<p>This is a plan for review. It does not change behaviour, tests, goldens, or the public API.</p>
+<p>Pack and unpack should be peers. Today pack lives inside <code>internal/filetree</code>, and unpack lives in the root package as <code>unpack_*.go</code>. The target is two pipeline packages, one slim shared YAML core, and a thin root API.</p>
+<p>This plan is against <code>main</code> at <code>6c765ee</code>, after #241 and #242.</p>
+<p>Jake approved the plan with these decisions:</p>
+<ol>
+<li>Keep the shared package name <code>internal/filetree</code>, slimmed to the shared core. Do not rename it to <code>internal/yaml</code>.</li>
+<li><code>internal/unpack</code> imports <code>internal/pack</code> directly for the self-check. Pack must never import unpack.</li>
+<li>Keep a handful of files per package, grouped by job, and keep each source file at or under about 700 lines. Split pack resolve from marshal. Split pack anchors if that file lands well over 700 lines. Unpack planning may split into <code>plan.go</code> and <code>names.go</code> if that reads better.</li>
+</ol>
+<h2 id="target-layout">Target layout</h2>
+<ul>
+<li><code>internal/pack</code>: load the folder tree, resolve includes and anchors, merge, marshal, output modes.</li>
+<li><code>internal/unpack</code>: decode one file, plan the split, render, self-check, write, and the dry-run views.</li>
+<li>Shared core: YAML decode and encode, version handling, derived keys, name rules, include detection, path sort.</li>
+<li>Root package: thin public API over pack and unpack, like <code>fyaml.go</code> today.</li>
+</ul>
+<p>Few files per package, grouped by job. About 3 to 6 source files, not one file per tiny concern.</p>
+<p>Unpack still has the stages decode, plan, render, self-check, write, and views. Those stages live in a few files, not one file each. Pack is grouped the same way.</p>
+<h3 id="shared-package-name">Shared package name</h3>
+<p>The shared core stays <code>internal/filetree</code>. The name is older than the slim package, but a rename would churn every import for no behaviour gain. After the move, <code>filetree</code> means decode, encode, canonical rewrite, tags, YAML version, derived keys, path sort, YAML and <code>@</code> and dot names, and include detection.</p>
+<h3 id="self-check-and-imports">Self-check and imports</h3>
+<p>Unpack self-check must pack through the real pack path.</p>
+<p><code>internal/unpack</code> will import <code>internal/pack</code> and call pack’s internal pack function. The root <code>Pack</code> wrapper calls the same function. Unpack does not copy pack, and it does not call root <code>Pack</code>.</p>
+<p>That import is one way: unpack to pack. Pack must not import unpack. There is no cycle.</p>
+<p>The approved choice is the direct import. Unpack does not take a pack function from the root.</p>
+<h2 id="import-graph">Import graph</h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>root
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  -&gt; internal/pack
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  -&gt; internal/unpack
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  -&gt; internal/filetree
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>internal/unpack
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  -&gt; internal/pack
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  -&gt; internal/filetree
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  -&gt; internal/logger
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>internal/pack
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  -&gt; internal/filetree
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  -&gt; internal/include
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>  -&gt; internal/logger
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>internal/filetree
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  -&gt; internal/logger
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  -&gt; internal/yamldirective
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>internal/include
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>  -&gt; internal/yamldirective
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>internal/cli
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>  -&gt; root
+</code></pre></div>
+<p><code>internal/cli</code> keeps calling the public <code>Pack</code> and <code>Unpack</code>. Pack error types that CLI matches today, such as <code>ReservedTagError</code>, move with their code. CLI can keep matching them through the root if the root re-exports nothing new: those types are already returned from <code>Pack</code>. CLI may import <code>internal/pack</code> for <code>errors.As</code>, the same way it imports <code>filetree</code> today. That is not a public API change.</p>
+<p>No package imports the root except CLI and tests.</p>
+<h2 id="1-inventory-today">1. Inventory today</h2>
+<p>Line counts are from <code>main</code> at <code>d340763</code>. Tests are listed in section 3.</p>
+<h3 id="root-pack-and-shared-api">Root pack and shared API</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Mark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fyaml.go</code></td>
+<td style="text-align: right;">418</td>
+<td>pack-only pipeline wrapper, plus <code>Check</code></td>
+</tr>
+<tr>
+<td><code>options.go</code></td>
+<td style="text-align: right;">293</td>
+<td>pack-only public options</td>
+</tr>
+<tr>
+<td><code>errors.go</code></td>
+<td style="text-align: right;">84</td>
+<td>shared sentinels for pack and unpack</td>
+</tr>
+<tr>
+<td><code>logger.go</code></td>
+<td style="text-align: right;">28</td>
+<td>shared</td>
+</tr>
+<tr>
+<td><code>doc.go</code></td>
+<td style="text-align: right;">78</td>
+<td>shared public docs</td>
+</tr>
+</tbody>
+</table>
+<h3 id="root-unpack">Root unpack</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Mark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unpack.go</code></td>
+<td style="text-align: right;">406</td>
+<td>unpack-only, mixed with the public API</td>
+</tr>
+<tr>
+<td><code>unpack_plan.go</code></td>
+<td style="text-align: right;">556</td>
+<td>unpack-only</td>
+</tr>
+<tr>
+<td><code>unpack_render.go</code></td>
+<td style="text-align: right;">463</td>
+<td>unpack-only</td>
+</tr>
+<tr>
+<td><code>unpack_reason.go</code></td>
+<td style="text-align: right;">225</td>
+<td>unpack-only</td>
+</tr>
+<tr>
+<td><code>unpack_path.go</code></td>
+<td style="text-align: right;">156</td>
+<td>unpack-only</td>
+</tr>
+<tr>
+<td><code>unpack_nfc.go</code></td>
+<td style="text-align: right;">70</td>
+<td>unpack-only</td>
+</tr>
+</tbody>
+</table>
+<p>Root unpack total: 1,876 lines.</p>
+<h3 id="internalfiletree-source"><code>internal/filetree</code> source</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Mark</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>filetree.go</code></td>
+<td style="text-align: right;">253</td>
+<td>mixed</td>
+<td>folder walk is pack-only; <code>PathLess</code>, YAML names, <code>@</code> names, <code>KeyFromFileName</code> are shared</td>
+</tr>
+<tr>
+<td><code>symlink.go</code></td>
+<td style="text-align: right;">219</td>
+<td>pack-only</td>
+<td>pack symlink rules</td>
+</tr>
+<tr>
+<td><code>same_name.go</code></td>
+<td style="text-align: right;">58</td>
+<td>pack-only</td>
+<td>same-name file warnings</td>
+</tr>
+<tr>
+<td><code>parse.go</code></td>
+<td style="text-align: right;">371</td>
+<td>pack-only</td>
+<td>parse files from the tree, includes</td>
+</tr>
+<tr>
+<td><code>marshal.go</code></td>
+<td style="text-align: right;">197</td>
+<td>pack-only</td>
+<td>marshal the folder tree</td>
+</tr>
+<tr>
+<td><code>marshal_node.go</code></td>
+<td style="text-align: right;">219</td>
+<td>mixed</td>
+<td>marshal and merge are pack-only; <code>DerivedKey</code> is shared</td>
+</tr>
+<tr>
+<td><code>folder_key.go</code></td>
+<td style="text-align: right;">203</td>
+<td>pack-only</td>
+<td>folder and file key clash</td>
+</tr>
+<tr>
+<td><code>preserve_merge.go</code></td>
+<td style="text-align: right;">328</td>
+<td>pack-only</td>
+<td>preserve-mode merge</td>
+</tr>
+<tr>
+<td><code>resolve.go</code></td>
+<td style="text-align: right;">328</td>
+<td>pack-only</td>
+<td>resolve aliases and <code>&lt;&lt;</code> while packing</td>
+</tr>
+<tr>
+<td><code>anchors.go</code></td>
+<td style="text-align: right;">502</td>
+<td>pack-only</td>
+<td>cross-file anchors</td>
+</tr>
+<tr>
+<td><code>anchor_plugin.go</code></td>
+<td style="text-align: right;">187</td>
+<td>pack-only</td>
+<td>anchor scopes</td>
+</tr>
+<tr>
+<td><code>anchor_hint.go</code></td>
+<td style="text-align: right;">261</td>
+<td>pack-only</td>
+<td>unknown-alias hints</td>
+</tr>
+<tr>
+<td><code>include_warn.go</code></td>
+<td style="text-align: right;">68</td>
+<td>mixed</td>
+<td><code>HasInclude</code> is shared; disabled-include warnings are pack-only</td>
+</tr>
+<tr>
+<td><code>decode.go</code></td>
+<td style="text-align: right;">72</td>
+<td>shared</td>
+<td><code>DecodeDocuments</code></td>
+</tr>
+<tr>
+<td><code>encode.go</code></td>
+<td style="text-align: right;">363</td>
+<td>shared</td>
+<td>YAML and JSON encode, duplicate keys, packed YAML check</td>
+</tr>
+<tr>
+<td><code>canonical.go</code></td>
+<td style="text-align: right;">309</td>
+<td>shared</td>
+<td>canonical rewrite used by encode</td>
+</tr>
+<tr>
+<td><code>tags.go</code></td>
+<td style="text-align: right;">200</td>
+<td>shared</td>
+<td>custom tags on encode and resolve</td>
+</tr>
+<tr>
+<td><code>yamlversion.go</code></td>
+<td style="text-align: right;">198</td>
+<td>shared</td>
+<td>YAML 1.1 and 1.2 reading</td>
+</tr>
+</tbody>
+</table>
+<p>Filetree source total: 4,336 lines. Pack-only about 2,907. Shared about 1,142. Mixed 540, of which only the name helpers, <code>DerivedKey</code>, and <code>HasInclude</code> stay shared.</p>
+<h3 id="other-pack-modules">Other pack modules</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Mark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>internal/include/include.go</code></td>
+<td style="text-align: right;">765</td>
+<td>pack-only</td>
+</tr>
+<tr>
+<td><code>internal/yamldirective/directive.go</code></td>
+<td style="text-align: right;">85</td>
+<td>shared decode helper</td>
+</tr>
+<tr>
+<td><code>internal/logger/logger.go</code></td>
+<td style="text-align: right;">55</td>
+<td>shared</td>
+</tr>
+<tr>
+<td><code>internal/cli/pack.go</code></td>
+<td style="text-align: right;">125</td>
+<td>pack CLI, stays</td>
+</tr>
+<tr>
+<td><code>internal/cli/unpack.go</code></td>
+<td style="text-align: right;">81</td>
+<td>unpack CLI, stays</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-target-files">2. Target files</h2>
+<p>Estimates are source lines after a pure move and a later grouping. Tests are extra.</p>
+<h3 id="root">Root</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fyaml.go</code></td>
+<td style="text-align: right;">~80</td>
+<td>thin <code>Pack</code> and <code>Check</code> wrapper</td>
+</tr>
+<tr>
+<td><code>unpack.go</code></td>
+<td style="text-align: right;">~220</td>
+<td>public unpack types and thin <code>Unpack</code> wrapper</td>
+</tr>
+<tr>
+<td><code>options.go</code></td>
+<td style="text-align: right;">293</td>
+<td>public pack options, unchanged</td>
+</tr>
+<tr>
+<td><code>errors.go</code></td>
+<td style="text-align: right;">84</td>
+<td>public sentinels, unchanged</td>
+</tr>
+<tr>
+<td><code>logger.go</code></td>
+<td style="text-align: right;">28</td>
+<td>public logger, unchanged</td>
+</tr>
+<tr>
+<td><code>doc.go</code></td>
+<td style="text-align: right;">78</td>
+<td>package docs, unchanged</td>
+</tr>
+</tbody>
+</table>
+<p>Public API stays exactly as it is. After the move, <code>go doc -all .</code> must match today’s dump, apart from doc-comment wording if any.</p>
+<h3 id="internalpack"><code>internal/pack</code></h3>
+<p>Six or seven source files. No source file much over 700 lines.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pack.go</code></td>
+<td style="text-align: right;">~280</td>
+<td>pack pipeline: options in, bytes out, empty output, preserve read-back check</td>
+</tr>
+<tr>
+<td><code>tree.go</code></td>
+<td style="text-align: right;">~530</td>
+<td>load the folder tree, symlinks, same-name warnings</td>
+</tr>
+<tr>
+<td><code>parse.go</code></td>
+<td style="text-align: right;">~450</td>
+<td>parse files, includes, disabled-include warnings</td>
+</tr>
+<tr>
+<td><code>anchors.go</code></td>
+<td style="text-align: right;">~500</td>
+<td>cross-file anchors</td>
+</tr>
+<tr>
+<td><code>anchor_scope.go</code></td>
+<td style="text-align: right;">~450</td>
+<td>anchor scopes and alias hints, if the combined anchors file would pass about 700 lines</td>
+</tr>
+<tr>
+<td><code>resolve.go</code></td>
+<td style="text-align: right;">~660</td>
+<td>resolve aliases and <code>&lt;&lt;</code>, preserve merge</td>
+</tr>
+<tr>
+<td><code>marshal.go</code></td>
+<td style="text-align: right;">~620</td>
+<td>folder marshal, merge, folder keys</td>
+</tr>
+</tbody>
+</table>
+<p><code>internal/include</code> stays its own package. Pack calls it. It is not merged into pack in this plan.</p>
+<h3 id="internalunpack"><code>internal/unpack</code></h3>
+<p>Five source files. Stages stay visible inside those files. No source file much over 700 lines.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unpack.go</code></td>
+<td style="text-align: right;">~220</td>
+<td>decode the input, then run plan, render, self-check, write</td>
+</tr>
+<tr>
+<td><code>plan.go</code></td>
+<td style="text-align: right;">~560</td>
+<td><code>--split</code> paths, plan, alias retry</td>
+</tr>
+<tr>
+<td><code>names.go</code></td>
+<td style="text-align: right;">~400</td>
+<td>name rules, stay reasons, Unicode folding</td>
+</tr>
+<tr>
+<td><code>render.go</code></td>
+<td style="text-align: right;">~400</td>
+<td>render planned files, self-check through pack, summary and tree views</td>
+</tr>
+<tr>
+<td><code>write.go</code></td>
+<td style="text-align: right;">~160</td>
+<td>destination checks and safe write</td>
+</tr>
+</tbody>
+</table>
+<p>Decode lives in <code>unpack.go</code> because it is the front of the pipeline, not a separate package concern. Views live with render because they print the plan and do not decide it. Planning is split from name rules because one <code>plan.go</code> would land near 950 lines.</p>
+<h3 id="internalfiletree"><code>internal/filetree</code></h3>
+<p>The slim shared core. Existing shared files stay. Mixed helpers move into this package. No rename.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>decode.go</code></td>
+<td style="text-align: right;">~80</td>
+<td>decode documents</td>
+</tr>
+<tr>
+<td><code>yamlversion.go</code></td>
+<td style="text-align: right;">~200</td>
+<td>YAML 1.1 and 1.2 reading</td>
+</tr>
+<tr>
+<td><code>encode.go</code></td>
+<td style="text-align: right;">~370</td>
+<td>encode YAML and JSON, duplicate keys, packed YAML check</td>
+</tr>
+<tr>
+<td><code>canonical.go</code></td>
+<td style="text-align: right;">~310</td>
+<td>canonical rewrite used by encode</td>
+</tr>
+<tr>
+<td><code>tags.go</code></td>
+<td style="text-align: right;">~200</td>
+<td>custom tags on encode</td>
+</tr>
+<tr>
+<td><code>names.go</code></td>
+<td style="text-align: right;">~160</td>
+<td>derived keys, path sort, YAML and <code>@</code> and dot names, include detection</td>
+</tr>
+</tbody>
+</table>
+<p><code>Options</code> used by encode stay in <code>internal/filetree</code> if both pack and unpack need the encode settings. Pack pipeline options stay in <code>internal/pack</code>.</p>
+<h2 id="3-where-tests-go">3. Where tests go</h2>
+<p>Public contract and golden tests stay at the root. Internal tests move with their code. No current test is deleted.</p>
+<h3 id="stay-at-the-root">Stay at the root</h3>
+<p>Pack contract tests:</p>
+<ul>
+<li><code>fyaml_test.go</code>, <code>example_test.go</code>, <code>options_test.go</code>, <code>logger_test.go</code></li>
+<li><code>anchors_scope_test.go</code>, <code>binary_test.go</code>, <code>canonical_merge_test.go</code>, <code>chained_anchors_test.go</code></li>
+<li><code>custom_tags_test.go</code>, <code>empty_include_test.go</code>, <code>float_normalize_test.go</code>, <code>folder_key_test.go</code></li>
+<li><code>include_error_test.go</code>, <code>json_keys_test.go</code>, <code>json_nonfinite_test.go</code>, <code>merge_warn_test.go</code></li>
+<li><code>preserve_duplicate_test.go</code>, <code>preserve_keys_test.go</code>, <code>preserve_merge_test.go</code>, <code>preserve_tags_test.go</code></li>
+<li><code>root_include_test.go</code>, <code>symlink_test.go</code>, <code>values_test.go</code>, <code>yaml_version_test.go</code></li>
+</ul>
+<p>Unpack contract tests:</p>
+<ul>
+<li><code>unpack_api_test.go</code></li>
+<li><code>unpack_test.go</code>, including goldens, except the two self-check hook tests</li>
+<li>a thin <code>unpack_fs_test.go</code> that only checks <code>errors.Is</code> for the three destination sentinels through public <code>Unpack</code></li>
+</ul>
+<p>CLI tests stay in <code>internal/cli</code>. Include tests stay in <code>internal/include</code>.</p>
+<h3 id="move-to-internalunpack">Move to <code>internal/unpack</code></h3>
+<ul>
+<li><code>unpack_path_test.go</code> -&gt; <code>path</code> tests in <code>plan.go</code>’s test file, or <code>plan_test.go</code></li>
+<li><code>unpack_plan_test.go</code> -&gt; <code>plan_test.go</code></li>
+<li>writer cases from <code>unpack_fs_test.go</code> -&gt; <code>write_test.go</code></li>
+<li><code>TestUnpack_SelfCheckFailureHook</code> and <code>TestUnpack_CanceledDuringSelfCheck</code> -&gt; <code>render_test.go</code></li>
+<li>Windows name test from <code>unpack_path_test.go</code> -&gt; <code>plan_test.go</code></li>
+</ul>
+<p>Keep <code>//go:build unix</code> on any test that already has it. Today’s unpack fs tests do not use that tag. Symlink tests that skip when links are unavailable keep that skip.</p>
+<h3 id="move-to-internalpack">Move to <code>internal/pack</code></h3>
+<ul>
+<li><code>filetree_test.go</code>, <code>symlink_test.go</code>, <code>symlink_unix_test.go</code>, <code>same_name_test.go</code></li>
+<li><code>parse_test.go</code>, <code>marshal_test.go</code>, <code>marshal_node_test.go</code></li>
+<li><code>folder_key_test.go</code>, <code>preserve_merge_test.go</code>, <code>resolve_test.go</code></li>
+<li><code>anchors_test.go</code>, <code>anchors_scope_test.go</code>, <code>anchor_plugin_test.go</code>, <code>anchor_hint_test.go</code></li>
+<li><code>include_anchors_test.go</code>, <code>include_warn_test.go</code></li>
+<li><code>canonical_test.go</code> stays with pack if those tests marshal a folder tree. Pure encode cases can stay in filetree, in a tidy commit, not in the move.</li>
+</ul>
+<h3 id="stay-in-internalfiletree">Stay in <code>internal/filetree</code></h3>
+<ul>
+<li><code>encode_test.go</code>, <code>float_test.go</code>, <code>tags_test.go</code></li>
+<li><code>yamlversion_test.go</code>, <code>derived_key_test.go</code></li>
+<li><code>include_test.go</code> for <code>HasInclude</code></li>
+</ul>
+<p>Shared helpers used by both root unpack tests and internal unpack tests live in one test helper package. They are not copied.</p>
+<h2 id="4-migration-order">4. Migration order</h2>
+<p>Each commit keeps <code>go test ./...</code> green. No behaviour change. Pure moves are separate from tidy-up.</p>
+<ol>
+<li>Add this plan only.</li>
+<li>Move unpack engine files into <code>internal/unpack</code> with as little rewriting as possible. Root <code>unpack.go</code> becomes a thin wrapper. Public unpack tests still pass.</li>
+<li>Move unpack internal tests with that code. Keep goldens and <code>errors.Is</code> tests at the root.</li>
+<li>Move pack-only filetree source into <code>internal/pack</code>. Pack still calls the remaining shared filetree package. Root <code>Pack</code> still wraps the same pipeline.</li>
+<li>Move pack-only filetree tests into <code>internal/pack</code>.</li>
+<li>Slim <code>internal/filetree</code> to the shared core. Move mixed helpers into it. Update imports. No logic change. Do not rename the package.</li>
+<li>Thin root <code>fyaml.go</code> so it only converts public options and calls <code>internal/pack</code>. Point unpack self-check at <code>internal/pack</code>.</li>
+<li>Group unpack into the five target files. Same functions, fewer files.</li>
+<li>Group pack into the target files, with resolve split from marshal and anchors split if needed. Same functions, fewer files.</li>
+<li>Only after that, tidy names or split a mixed function. Do not tidy in a move commit.</li>
+</ol>
+<p>Until pack exists, unpack self-check may call pack through a function passed in from the root, so commit 2 stays green. After both peers exist, unpack imports <code>internal/pack</code> directly.</p>
+<h2 id="5-problems-this-move-fixes">5. Problems this move fixes</h2>
+<h3 id="unpack-short">Unpack, short</h3>
+<ol>
+<li>The root owns the unpack engine. The move fixes this.</li>
+<li><code>unpack_render.go</code> renders, views, self-checks, and writes. Grouping into <code>render.go</code> and <code>write.go</code> fixes the file split. Further tidy of mixed functions is a follow-up.</li>
+<li>Planning calls render helpers, and <code>planUnpack</code> re-plans in an alias loop. The move does not fix this. Follow-up.</li>
+<li><code>Unpack</code>, <code>finishUnpack</code>, <code>planMap</code>, <code>planChild</code>, and <code>loadUnpackDocument</code> each do several jobs. Follow-up.</li>
+<li>Empty root, root-tag fallback, and folder fallback were patched onto the planner. Follow-up. Behaviour stays.</li>
+<li>Unpack uses filetree helpers, then calls root <code>Pack</code> for the self-check. The peer layout fixes ownership: unpack calls pack, both call filetree.</li>
+<li>Public unpack types are also the planner’s types. The thin wrapper can convert. That conversion can land with the move.</li>
+<li><code>unpack_</code> prefixes, <code>writeTree</code> versus <code>writeUnpackTree</code>, and <code>unpack_nfc.go</code> as a 70-line file. Grouping fixes this.</li>
+<li>List-form paths parse and then always fail. Near-dead fallbacks stay until a later commit proves a replacement test. Not deleted in the move.</li>
+<li><code>unpack.go</code> mixes the public API with decode and dest checks. The move fixes this.</li>
+</ol>
+<h3 id="pack-similar">Pack, similar</h3>
+<ol>
+<li><code>internal/filetree</code> is the pack pipeline and the YAML core in one package. The peer layout fixes this.</li>
+<li>Root <code>fyaml.go</code> still owns pack post-checks: preserve read-back, duplicate anchors, empty output. Those belong in <code>internal/pack</code>. The thin wrapper commit fixes this.</li>
+<li>Filetree has 18 source files. Grouping pack into its target files and slimming filetree fixes this, in tidy commits after the move.</li>
+<li><code>marshal_node.go</code>, <code>filetree.go</code>, and <code>include_warn.go</code> mix shared helpers with pack work. The move must split those helpers into the slim filetree core. That split is part of making the shared core, and it should be its own commit.</li>
+<li>CLI matches pack errors by importing <code>filetree</code>. After the move those types live in pack or filetree. Follow-up only if CLI imports need a tidy.</li>
+<li>Package comments still say filetree is filesystem traversal for packing. Slimming filetree and adding the pack package fix the comment. The package name stays <code>filetree</code>.</li>
+</ol>
+<h2 id="6-risks-and-2x">6. Risks and 2.x</h2>
+<p>Risks:</p>
+<ul>
+<li>A large move can hide a behaviour change. Keep move commits mechanical, and run <code>go test ./...</code> on each.</li>
+<li><code>internal/unpack</code> importing <code>internal/pack</code> is safe only while pack never imports unpack.</li>
+<li>Splitting mixed files can drop an unexported helper. Move first, split later.</li>
+<li>Root tests import <code>filetree.DecodeDocuments</code> today. Those imports must follow the shared package.</li>
+<li><code>#241</code> just changed aliases and duplicate keys. Do not tidy pack logic in this work.</li>
+<li>Windows must still compile. Keep existing build tags and skips.</li>
+</ul>
+<p>Leave for 2.x:</p>
+<ul>
+<li>list splitting</li>
+<li>changing golden summary or tree wording</li>
+<li>relaxing unpack self-check</li>
+<li>deleting a public contract test because an internal test exists</li>
+<li>merging <code>internal/include</code> into pack</li>
+<li>rewriting pack merge or anchors</li>
+</ul>
+<p>This restructure makes no public API change; that is how it is proven safe. Any API change goes in its own small PR on main before release PR #192.</p>
+<h2 id="review-notes">Review notes</h2>
+<p>Approved:</p>
+<ol>
+<li>Keep the shared package name <code>internal/filetree</code>.</li>
+<li>Unpack self-check imports <code>internal/pack</code> and calls the real pack path.</li>
+<li>Keep files grouped by job, and keep each source file at or under about 700 lines.</li>
+<li>Move commits stay separate from grouping and tidy-up.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/jksmth/fyaml" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -2,70 +2,74 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/api/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/examples/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/installation/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/reference/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
+    </url>
+    <url>
+         <loc>https://jksmth.github.io/fyaml/2.x/design/pack-unpack-structure/</loc>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/anchors-aliases/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/basic-usage/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/common-patterns/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/directory-structure/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/file-includes/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/file-naming/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/limitations/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/output-format/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/output-modes/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/troubleshooting/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
     <url>
          <loc>https://jksmth.github.io/fyaml/2.x/usage/unpack/</loc>
-         <lastmod>2027-01-01</lastmod>
+         <lastmod>2027-01-02</lastmod>
     </url>
 </urlset>
