@@ -11,6 +11,99 @@ import (
 	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
+// PackOptions configures how a directory is packed into a single document.
+type PackOptions struct {
+	// Dir is the directory to pack (required).
+	Dir string
+
+	// Format specifies the output format. Defaults to FormatYAML if empty.
+	Format Format
+
+	// Mode controls output behavior. Defaults to ModeCanonical if empty.
+	Mode Mode
+
+	// Merge controls merge behavior. Defaults to MergeShallow if empty.
+	Merge MergeStrategy
+
+	// Includes controls whether !include, !include-text, and <<include()>> are
+	// processed. Defaults to IncludesOn if empty.
+	Includes Includes
+
+	// YAMLVersion selects YAML 1.1 or 1.2 scalar rules. Empty means YAMLVersionAuto.
+	// YAML 1.1 applies the 1.1 boolean type, including mapping keys. Canonical
+	// YAML writes those booleans as true/false so a reader of the packed file,
+	// which has no %YAML header, sees the same value. JSON writes real booleans.
+	YAMLVersion YAMLVersion
+
+	// NormalizeValues rewrites scalars in canonical YAML from their resolved value,
+	// for example 0755 as 493. The default (false) keeps values as written. JSON
+	// values are always converted to JSON types. JSON keys stay as written unless
+	// NormalizeValues is set, in which case they use the canonical YAML spelling.
+	// NormalizeValues with ModePreserve is an error.
+	NormalizeValues bool
+
+	// Anchors controls how far anchors are shared. Empty means AnchorsGlobal.
+	// AnchorsDocument keeps YAML's own rule. AnchorsFile shares documents of
+	// the same file. AnchorsFolder searches the file's folder and its parents.
+	// AnchorsGlobal then searches the rest of the tree. Unknown values return
+	// ErrInvalidAnchors.
+	Anchors AnchorScope
+
+	// FollowExternalSymlinks packs file symlinks whose targets resolve outside
+	// the pack directory. The default (false) fails the pack for those links.
+	// Directory symlinks are never followed. Dangling file symlinks always fail
+	// the pack. This option applies to files in the tree only; !include,
+	// !include-text, and <<include()>> are unchanged.
+	FollowExternalSymlinks bool
+
+	// Indent is the number of spaces for indentation. Defaults to 2 if zero.
+	// For YAML, the value must be 2-9. For JSON, any value >= 1 is accepted.
+	Indent int
+
+	// IndentLists controls block sequence indentation in YAML output.
+	// Empty means IndentListsOff: compact sequences aligned with the key.
+	// IndentListsOn indents sequences under the key. Only affects YAML output.
+	IndentLists IndentLists
+
+	// Quote is the style of the quotes that fyaml adds to strings in YAML output.
+	// Defaults to QuoteSingle if empty. QuoteDouble prefers double quotes.
+	// QuoteLegacy uses mixed quoting. Quotes in the input are kept as written,
+	// unless NormalizeValues is true. Only affects YAML output.
+	Quote Quote
+
+	// LineWidth is the preferred column width for wrapping long plain scalars
+	// in YAML output. 0 (the default) and any negative value disable wrapping.
+	// A positive value is passed to go-yaml v4 as WithLineWidth. JSON output
+	// ignores this field.
+	LineWidth int
+
+	// Chroot is the security/confinement boundary (like chroot).
+	// If empty, defaults to Dir (current behavior).
+	// If set, allows includes and other operations from outside Dir but within Chroot.
+	// Does NOT affect what gets packed - that's still controlled by Dir.
+	// A path with a leading / in !include, !include-text, or <<include()>>
+	// resolves from the chroot root. Any other path stays relative to the
+	// file containing the include.
+	Chroot string
+
+	// Logger is an optional logger for warnings and verbose output. If nil, no logging
+	// is performed. fyaml writes nothing to stderr itself: to collect warnings, pass a
+	// Logger whose Warnf keeps them.
+	Logger Logger
+}
+
+// CheckOptions configures how Check compares content.
+// Zero value provides default behavior (exact byte comparison, YAML format).
+type CheckOptions struct {
+	// Format specifies the format used for normalization.
+	// Defaults to FormatYAML if empty.
+	// Used to normalize empty expected content to match format-specific empty output.
+	Format Format
+
+	// Future options can be added here without breaking changes.
+	// For example: IgnoreWhitespace bool
+}
+
 // Pack compiles a directory of YAML/JSON files into a single document.
 //
 // Pack is safe for concurrent use by multiple goroutines, provided that
