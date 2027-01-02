@@ -61,12 +61,8 @@ func createTree(root *os.Root, files map[string][]byte) error {
 				return fmt.Errorf("failed to write %s: %w", rel, err)
 			}
 			created = append(created, dest)
-			_, err = f.Write(files[rel])
-			if closeErr := f.Close(); err == nil {
-				err = closeErr
-			}
-			if err != nil {
-				return fmt.Errorf("failed to write %s: %w", rel, err)
+			if err := writeAndClose(f, rel, files[rel]); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -130,9 +126,26 @@ func writeFiles(dir string, files map[string][]byte) error {
 			}
 		}
 		// #nosec G306 - 0644 is standard for config files, umask applies
-		if err := root.WriteFile(name, files[rel], 0o644); err != nil {
+		f, err := root.OpenFile(name, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+		if err != nil {
 			return fmt.Errorf("failed to write %s: %w", rel, err)
 		}
+		if err := writeAndClose(f, rel, files[rel]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeAndClose writes data and closes f. Destination policy, such as
+// exclusive create and rollback, stays with the caller.
+func writeAndClose(f *os.File, rel string, data []byte) error {
+	_, err := f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return fmt.Errorf("failed to write %s: %w", rel, err)
 	}
 	return nil
 }
