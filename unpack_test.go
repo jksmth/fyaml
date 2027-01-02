@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jksmth/fyaml/v2"
 	"github.com/jksmth/fyaml/v2/internal/testutil"
 )
 
@@ -22,11 +23,11 @@ func unpackDest(t *testing.T) string {
 	return testutil.Dest(t)
 }
 
-func unpackTo(t *testing.T, file, dest string, opts UnpackOptions) *UnpackResult {
+func unpackTo(t *testing.T, file, dest string, opts fyaml.UnpackOptions) *fyaml.UnpackResult {
 	t.Helper()
 	opts.File = file
 	opts.Dir = dest
-	result, err := Unpack(context.Background(), opts)
+	result, err := fyaml.Unpack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Unpack: %v", err)
 	}
@@ -35,7 +36,7 @@ func unpackTo(t *testing.T, file, dest string, opts UnpackOptions) *UnpackResult
 
 func packPreserve(t *testing.T, dir string) []byte {
 	t.Helper()
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve, Includes: IncludesOff})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve, Includes: fyaml.IncludesOff})
 	if err != nil {
 		t.Fatalf("Pack: %v", err)
 	}
@@ -53,7 +54,7 @@ func assertPackBack(t *testing.T, file, dest string) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("packed values differ\npacked:\n%s\nsource:\n%s", packed, source)
 	}
-	canonical, err := Pack(context.Background(), PackOptions{Dir: dest, Mode: ModeCanonical})
+	canonical, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dest, Mode: fyaml.ModeCanonical})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestUnpack_GoldenRoundTrip(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dest := unpackDest(t)
-			unpackTo(t, tt.file, dest, UnpackOptions{Split: tt.split})
+			unpackTo(t, tt.file, dest, fyaml.UnpackOptions{Split: tt.split})
 			assertPackBack(t, tt.file, dest)
 		})
 	}
@@ -99,7 +100,7 @@ func TestUnpack_GoldenSummaries(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := Unpack(context.Background(), UnpackOptions{
+			result, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 				File: tt.file, Dir: "out", Split: tt.split, DryRun: true,
 			})
 			if err != nil {
@@ -118,7 +119,7 @@ func TestUnpack_GoldenSummaries(t *testing.T) {
 
 func TestUnpack_CommentedActionsKeepsCommentedJob(t *testing.T) {
 	dest := unpackDest(t)
-	result := unpackTo(t, "testdata/unpack/actions-commented.yml", dest, UnpackOptions{Split: []string{"jobs"}})
+	result := unpackTo(t, "testdata/unpack/actions-commented.yml", dest, fyaml.UnpackOptions{Split: []string{"jobs"}})
 	if !strings.Contains(result.Summary(), "kept jobs.lint: has a comment that a file or folder can't hold") {
 		t.Errorf("summary missing comment stay:\n%s", result.Summary())
 	}
@@ -143,7 +144,7 @@ func TestUnpack_CommentedActionsKeepsCommentedJob(t *testing.T) {
 
 func TestUnpack_HelmAndPrometheusLayout(t *testing.T) {
 	helmDest := unpackDest(t)
-	helm := unpackTo(t, "testdata/unpack/helm.yml", helmDest, UnpackOptions{})
+	helm := unpackTo(t, "testdata/unpack/helm.yml", helmDest, fyaml.UnpackOptions{})
 	if _, err := os.Stat(filepath.Join(helmDest, "ingress", "annotations.yml")); err != nil {
 		t.Errorf("annotations should split: %v\n%s", err, helm.Summary())
 	}
@@ -152,10 +153,10 @@ func TestUnpack_HelmAndPrometheusLayout(t *testing.T) {
 	}
 
 	promDest := unpackDest(t)
-	prom := unpackTo(t, "testdata/unpack/prometheus.yml", promDest, UnpackOptions{})
+	prom := unpackTo(t, "testdata/unpack/prometheus.yml", promDest, fyaml.UnpackOptions{})
 	found := false
 	for _, k := range prom.Kept {
-		if k.Path == "groups" && k.Reason == UnpackReasonList {
+		if k.Path == "groups" && k.Reason == fyaml.UnpackReasonList {
 			found = true
 		}
 	}
@@ -176,7 +177,7 @@ func TestUnpack_HelmAndPrometheusLayout(t *testing.T) {
 
 func TestUnpack_ComposeEnvironmentTree(t *testing.T) {
 	dest := unpackDest(t)
-	result := unpackTo(t, "testdata/unpack/compose.yml", dest, UnpackOptions{Split: []string{"services.*.environment"}})
+	result := unpackTo(t, "testdata/unpack/compose.yml", dest, fyaml.UnpackOptions{Split: []string{"services.*.environment"}})
 	wantSplits := map[string]string{
 		"":                         "services/",
 		"services":                 "services/db/,services/web/",
@@ -212,7 +213,7 @@ func TestUnpack_UppercaseExtensions(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			file := writeUnpackInput(t, name, body)
 			dest := unpackDest(t)
-			result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+			result := unpackTo(t, file, dest, fyaml.UnpackOptions{Split: []string{"jobs"}})
 			wantExt := ".yml"
 			if strings.HasSuffix(strings.ToLower(name), ".yaml") {
 				wantExt = ".yaml"
@@ -236,7 +237,7 @@ func TestUnpack_UppercaseExtensions(t *testing.T) {
 func TestUnpack_StrictOrderOutsideSplitMaps(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    z: 1\n    a: 2\n")
 	dest := unpackDest(t)
-	unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	unpackTo(t, file, dest, fyaml.UnpackOptions{Split: []string{"jobs"}})
 	body, err := os.ReadFile(filepath.Join(dest, "jobs", "build.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -253,19 +254,19 @@ func TestUnpack_StrictOrderOutsideSplitMaps(t *testing.T) {
 func TestUnpack_YAMLVersionMatchesPack(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "%YAML 1.2\n---\njobs:\n  build:\n    ok: yes\n")
 	dest := unpackDest(t)
-	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	result := unpackTo(t, file, dest, fyaml.UnpackOptions{Split: []string{"jobs"}})
 	got := packPreserve(t, dest)
 	if !strings.Contains(string(got), "yes") {
 		t.Fatalf("YAML 1.2 should keep yes as a string:\n%s", got)
 	}
-	if result.PackBack.Options.YAMLVersion != YAMLVersionAuto {
+	if result.PackBack.Options.YAMLVersion != fyaml.YAMLVersionAuto {
 		t.Errorf("PackBack version = %q", result.PackBack.Options.YAMLVersion)
 	}
 
 	file = writeUnpackInput(t, "b.yml", "%YAML 1.1\n---\njobs:\n  build:\n    a: yes\n    b: y\n")
 	dest = unpackDest(t)
-	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}, YAMLVersion: YAMLVersion11})
-	got, err := Pack(context.Background(), result.PackBack.Options)
+	result = unpackTo(t, file, dest, fyaml.UnpackOptions{Split: []string{"jobs"}, YAMLVersion: fyaml.YAMLVersion11})
+	got, err := fyaml.Pack(context.Background(), result.PackBack.Options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +293,7 @@ func TestUnpack_YAML11PlainKeyMatchesPack(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "jobs", "ok.yml"), []byte("y: 2\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		packed, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve, YAMLVersion: YAMLVersion11})
+		packed, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve, YAMLVersion: fyaml.YAMLVersion11})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -302,8 +303,8 @@ func TestUnpack_YAML11PlainKeyMatchesPack(t *testing.T) {
 	}
 
 	file := writeUnpackInput(t, "in.yml", "jobs:\n  0:30:\n    x: 1\n  ok:\n    y: 2\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
-		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true, YAMLVersion: YAMLVersion11,
+	result, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
+		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true, YAMLVersion: fyaml.YAMLVersion11,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -322,7 +323,7 @@ func TestUnpack_CRLFKeepsComments(t *testing.T) {
 	body := "# CI workflow\r\nname: CI\r\njobs:\r\n  build:\r\n    x: 1\r\n"
 	file := writeUnpackInput(t, "crlf.yml", body)
 	dest := unpackDest(t)
-	unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	unpackTo(t, file, dest, fyaml.UnpackOptions{Split: []string{"jobs"}})
 	packed := packPreserve(t, dest)
 	if !strings.Contains(string(packed), "# CI workflow") {
 		t.Fatalf("CRLF input lost the first comment:\n%s", packed)
@@ -331,7 +332,7 @@ func TestUnpack_CRLFKeepsComments(t *testing.T) {
 
 func TestUnpack_IncludeDirectiveMatchesPack(t *testing.T) {
 	spaced := writeUnpackInput(t, "spaced.yml", "jobs:\n  build:\n    cmd: echo << include(script.sh) >>\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
+	result, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 		File: spaced, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
 	})
 	if err != nil {
@@ -342,7 +343,7 @@ func TestUnpack_IncludeDirectiveMatchesPack(t *testing.T) {
 	}
 
 	partial := writeUnpackInput(t, "partial.yml", "jobs:\n  build:\n    note: see <<include(\n")
-	result, err = Unpack(context.Background(), UnpackOptions{
+	result, err = fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 		File: partial, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
 	})
 	if err != nil {
@@ -356,7 +357,7 @@ func TestUnpack_IncludeDirectiveMatchesPack(t *testing.T) {
 func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 	empty := writeUnpackInput(t, "empty.yml", "{}\n")
 	var emptyLog testLogger
-	if _, err := Unpack(context.Background(), UnpackOptions{
+	if _, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 		File: empty, Dir: unpackDest(t), DryRun: true, Logger: &emptyLog,
 	}); err != nil {
 		t.Fatal(err)
@@ -367,9 +368,9 @@ func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 
 	file := writeUnpackInput(t, "v11.yml", "yes: 1\njobs:\n  build:\n    x: 1\n")
 	var log testLogger
-	if _, err := Unpack(context.Background(), UnpackOptions{
+	if _, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
-		YAMLVersion: YAMLVersion11, Logger: &log,
+		YAMLVersion: fyaml.YAMLVersion11, Logger: &log,
 	}); err != nil {
 		t.Fatal(err)
 	}

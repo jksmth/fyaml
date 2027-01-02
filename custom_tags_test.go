@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"bytes"
@@ -7,20 +7,22 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
-func anchorsSetting(on bool) AnchorScope {
+func anchorsSetting(on bool) fyaml.AnchorScope {
 	if on {
-		return AnchorsGlobal
+		return fyaml.AnchorsGlobal
 	}
 	return ""
 }
 
-func packWarnings(t *testing.T, opts PackOptions) (out string, warned []string) {
+func packWarnings(t *testing.T, opts fyaml.PackOptions) (out string, warned []string) {
 	t.Helper()
 	w := &testLogger{}
 	opts.Logger = w
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -30,23 +32,23 @@ func packWarnings(t *testing.T, opts PackOptions) (out string, warned []string) 
 func TestPack_CustomTags_Golden(t *testing.T) {
 	const input = "testdata/custom-tags/input"
 	for _, tt := range []struct {
-		mode     Mode
-		format   Format
+		mode     fyaml.Mode
+		format   fyaml.Format
 		golden   string
 		warnings int
 	}{
-		{ModeCanonical, FormatYAML, "expected-canonical.yml", 1},
-		{ModePreserve, FormatYAML, "expected-preserve.yml", 0},
-		{ModeCanonical, FormatJSON, "expected.json", 16},
-		{ModePreserve, FormatJSON, "expected.json", 16},
+		{fyaml.ModeCanonical, fyaml.FormatYAML, "expected-canonical.yml", 1},
+		{fyaml.ModePreserve, fyaml.FormatYAML, "expected-preserve.yml", 0},
+		{fyaml.ModeCanonical, fyaml.FormatJSON, "expected.json", 16},
+		{fyaml.ModePreserve, fyaml.FormatJSON, "expected.json", 16},
 	} {
 		t.Run(string(tt.mode)+"/"+string(tt.format), func(t *testing.T) {
 			want, err := os.ReadFile("testdata/custom-tags/" + tt.golden)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, warned := packWarnings(t, PackOptions{Dir: input, Mode: tt.mode, Format: tt.format})
-			if tt.format == FormatJSON {
+			got, warned := packWarnings(t, fyaml.PackOptions{Dir: input, Mode: tt.mode, Format: tt.format})
+			if tt.format == fyaml.FormatJSON {
 				want = bytes.TrimSuffix(want, []byte("\n"))
 			}
 			assertPack(t, got, string(want))
@@ -97,11 +99,11 @@ func TestPack_CustomTags_JSONWarnings(t *testing.T) {
 			want: []string{"!Ref at b.yml:1:4"}},
 	}
 	for _, tt := range tests {
-		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
 			t.Run(tt.name+"/"+string(mode), func(t *testing.T) {
-				opts := PackOptions{Dir: createTestDir(t, tt.files), Format: FormatJSON, Mode: mode, Anchors: anchorsSetting(tt.anchors)}
+				opts := fyaml.PackOptions{Dir: createTestDir(t, tt.files), Format: fyaml.FormatJSON, Mode: mode, Anchors: anchorsSetting(tt.anchors)}
 				if tt.off {
-					opts.Includes = IncludesOff
+					opts.Includes = fyaml.IncludesOff
 				}
 				_, warned := packWarnings(t, opts)
 				var want []string
@@ -141,12 +143,12 @@ func TestPack_CustomTags_MergeSourceWarnings(t *testing.T) {
 		{"replaced by a later file", map[string]string{"@a.yml": "x: {<<: !T {a: 1}}\n", "@b.yml": "x: 1\n"}, nil},
 	}
 	for _, tt := range tests {
-		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-			for _, format := range []Format{FormatYAML, FormatJSON} {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+			for _, format := range []fyaml.Format{fyaml.FormatYAML, fyaml.FormatJSON} {
 				t.Run(fmt.Sprintf("%s/%s/%s", tt.name, mode, format), func(t *testing.T) {
 					const reason = " was dropped because << copies only the entries of a map"
-					_, all := packWarnings(t, PackOptions{
-						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, Anchors: AnchorsGlobal,
+					_, all := packWarnings(t, fyaml.PackOptions{
+						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, Anchors: fyaml.AnchorsGlobal,
 					})
 					var warned, want []string
 					for _, w := range all {
@@ -154,7 +156,7 @@ func TestPack_CustomTags_MergeSourceWarnings(t *testing.T) {
 							warned = append(warned, w)
 						}
 					}
-					if mode == ModeCanonical || format == FormatJSON { // preserve YAML keeps the merge and its tag
+					if mode == fyaml.ModeCanonical || format == fyaml.FormatJSON { // preserve YAML keeps the merge and its tag
 						for _, w := range tt.want {
 							want = append(want, w+reason)
 						}
@@ -170,7 +172,7 @@ func TestPack_CustomTags_MergeSourceWarnings(t *testing.T) {
 
 func TestPack_CustomTags_IncludesOff(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"a.yml": "x: !include f.yml\n"})
-	got, warned := packWarnings(t, PackOptions{Dir: dir, Includes: IncludesOff})
+	got, warned := packWarnings(t, fyaml.PackOptions{Dir: dir, Includes: fyaml.IncludesOff})
 	assertPack(t, got, "x: !include f.yml\n")
 	if len(warned) != 1 {
 		t.Errorf("warnings = %q, want only the --includes one", warned)
@@ -196,11 +198,11 @@ func TestPack_HideTagIsReserved(t *testing.T) {
 		{"anchor used in another file", map[string]string{"a.yml": "a: *h\n", "b.yml": "b: !hide &h 1\n"}, true, "!hide at b.yml:1:4"},
 	}
 	for _, tt := range tests {
-		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-			for _, format := range []Format{FormatYAML, FormatJSON} {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+			for _, format := range []fyaml.Format{fyaml.FormatYAML, fyaml.FormatJSON} {
 				t.Run(fmt.Sprintf("%s/%s/%s", tt.name, mode, format), func(t *testing.T) {
 					w := &testLogger{}
-					_, err := Pack(context.Background(), PackOptions{
+					_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 						Dir: createTestDir(t, tt.files), Mode: mode, Format: format, Anchors: anchorsSetting(tt.anchors), Logger: w,
 					})
 					want := tt.want + ": this tag is reserved for a future version of fyaml"
@@ -216,6 +218,6 @@ func TestPack_HideTagIsReserved(t *testing.T) {
 	}
 
 	dir := createTestDir(t, map[string]string{"a.yml": "a: !hidden 1\nb: !Hide 2\n"})
-	got, _ := packWarnings(t, PackOptions{Dir: dir})
+	got, _ := packWarnings(t, fyaml.PackOptions{Dir: dir})
 	assertPack(t, got, "a: !hidden 1\nb: !Hide 2\n")
 }

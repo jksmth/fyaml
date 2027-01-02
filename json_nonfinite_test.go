@@ -1,9 +1,11 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_JSON_NonFiniteValues(t *testing.T) {
@@ -40,10 +42,10 @@ func TestPack_JSON_NonFiniteValues(t *testing.T) {
 			".nan at a/x.yml:1:4 cannot be written as JSON (JSON has no infinity or NaN)"},
 	}
 	for _, tt := range tests {
-		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
 			t.Run(tt.name+"/"+string(mode), func(t *testing.T) {
-				_, err := Pack(context.Background(), PackOptions{
-					Dir: createTestDir(t, tt.files), Format: FormatJSON, Mode: mode,
+				_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
+					Dir: createTestDir(t, tt.files), Format: fyaml.FormatJSON, Mode: mode,
 				})
 				if err == nil || err.Error() != tt.want {
 					t.Fatalf("error = %v, want %s", err, tt.want)
@@ -55,8 +57,8 @@ func TestPack_JSON_NonFiniteValues(t *testing.T) {
 
 func TestPack_JSON_NonFiniteKeysBecomeStrings(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"k.yml": ".inf: 1\n.nan: 2\n-.inf: 3\n"})
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		got, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON, Mode: mode})
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, Mode: mode})
 		if err != nil {
 			t.Fatalf("%s: %v", mode, err)
 		}
@@ -76,8 +78,8 @@ func TestPack_YAML_NonFiniteValuesUnchanged(t *testing.T) {
 		".vals.yml": "n: .NaN\n",
 	}
 	dir := createTestDir(t, files)
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		got, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatYAML, Mode: mode})
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatYAML, Mode: mode})
 		if err != nil {
 			t.Fatalf("%s YAML: %v", mode, err)
 		}
@@ -95,7 +97,7 @@ func TestPack_JSON_ReplacedNonFiniteValue(t *testing.T) {
 		"@a.yml": "i: .inf\n",
 		"@b.yml": "i: 1\n",
 	})
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON, Mode: ModeCanonical})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, Mode: fyaml.ModeCanonical})
 	if err != nil {
 		t.Fatal(err)
 	}

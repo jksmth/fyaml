@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestUnpack_DestinationSentinels(t *testing.T) {
@@ -15,8 +17,8 @@ func TestUnpack_DestinationSentinels(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(notEmpty, "keep.txt"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: notEmpty})
-	if !errors.Is(err, ErrDestinationNotEmpty) {
+	_, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: file, Dir: notEmpty})
+	if !errors.Is(err, fyaml.ErrDestinationNotEmpty) {
 		t.Fatalf("not empty: %v", err)
 	}
 
@@ -24,8 +26,8 @@ func TestUnpack_DestinationSentinels(t *testing.T) {
 	if err := os.WriteFile(asFile, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err = Unpack(context.Background(), UnpackOptions{File: file, Dir: asFile, DryRun: true})
-	if !errors.Is(err, ErrDestinationNotDir) {
+	_, err = fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: file, Dir: asFile, DryRun: true})
+	if !errors.Is(err, fyaml.ErrDestinationNotDir) {
 		t.Fatalf("not dir: %v", err)
 	}
 
@@ -34,8 +36,8 @@ func TestUnpack_DestinationSentinels(t *testing.T) {
 	if err := os.Symlink(outside, dest); err != nil {
 		t.Skipf("symlinks are not available: %v", err)
 	}
-	_, err = Unpack(context.Background(), UnpackOptions{File: file, Dir: dest})
-	if !errors.Is(err, ErrDestinationSymlink) {
+	_, err = fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: file, Dir: dest})
+	if !errors.Is(err, fyaml.ErrDestinationSymlink) {
 		t.Fatalf("symlink: %v", err)
 	}
 }

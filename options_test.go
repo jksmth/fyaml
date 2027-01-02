@@ -1,17 +1,19 @@
-package fyaml
+package fyaml_test
 
 import (
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestParseQuote(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   string
-		want    Quote
+		want    fyaml.Quote
 		wantErr bool
 	}{
 		{
@@ -23,19 +25,19 @@ func TestParseQuote(t *testing.T) {
 		{
 			name:    "single is valid",
 			input:   "single",
-			want:    QuoteSingle,
+			want:    fyaml.QuoteSingle,
 			wantErr: false,
 		},
 		{
 			name:    "double is valid",
 			input:   "double",
-			want:    QuoteDouble,
+			want:    fyaml.QuoteDouble,
 			wantErr: false,
 		},
 		{
 			name:    "legacy is valid",
 			input:   "legacy",
-			want:    QuoteLegacy,
+			want:    fyaml.QuoteLegacy,
 			wantErr: false,
 		},
 		{
@@ -54,12 +56,12 @@ func TestParseQuote(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseQuote(tt.input)
+			got, err := fyaml.ParseQuote(tt.input)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ParseQuote() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
-			if err != nil && !errors.Is(err, ErrInvalidQuote) {
+			if err != nil && !errors.Is(err, fyaml.ErrInvalidQuote) {
 				t.Errorf("ParseQuote() error should wrap ErrInvalidQuote, got: %v", err)
 			}
 			if err != nil {
@@ -83,24 +85,24 @@ func TestParseQuote(t *testing.T) {
 func TestParseAnchorScope(t *testing.T) {
 	tests := []struct {
 		input   string
-		want    AnchorScope
+		want    fyaml.AnchorScope
 		wantErr bool
 	}{
 		{input: "", wantErr: true},
-		{input: "document", want: AnchorsDocument},
-		{input: "file", want: AnchorsFile},
-		{input: "folder", want: AnchorsFolder},
-		{input: "global", want: AnchorsGlobal},
+		{input: "document", want: fyaml.AnchorsDocument},
+		{input: "file", want: fyaml.AnchorsFile},
+		{input: "folder", want: fyaml.AnchorsFolder},
+		{input: "global", want: fyaml.AnchorsGlobal},
 		{input: "nope", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			got, err := ParseAnchorScope(tt.input)
+			got, err := fyaml.ParseAnchorScope(tt.input)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("ParseAnchorScope(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
 			}
 			if err != nil {
-				if !errors.Is(err, ErrInvalidAnchors) {
+				if !errors.Is(err, fyaml.ErrInvalidAnchors) {
 					t.Errorf("error should wrap ErrInvalidAnchors, got %v", err)
 				}
 				if !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
@@ -118,24 +120,24 @@ func TestParseAnchorScope(t *testing.T) {
 func TestParseYAMLVersion(t *testing.T) {
 	tests := []struct {
 		input   string
-		want    YAMLVersion
+		want    fyaml.YAMLVersion
 		wantErr bool
 	}{
 		{input: "", wantErr: true},
-		{input: "auto", want: YAMLVersionAuto},
-		{input: "1.1", want: YAMLVersion11},
-		{input: "1.2", want: YAMLVersion12},
+		{input: "auto", want: fyaml.YAMLVersionAuto},
+		{input: "1.1", want: fyaml.YAMLVersion11},
+		{input: "1.2", want: fyaml.YAMLVersion12},
 		{input: "1.10", wantErr: true},
 		{input: "YAML1.1", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			got, err := ParseYAMLVersion(tt.input)
+			got, err := fyaml.ParseYAMLVersion(tt.input)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("ParseYAMLVersion(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
 			}
 			if err != nil {
-				if !errors.Is(err, ErrInvalidYAMLVersion) {
+				if !errors.Is(err, fyaml.ErrInvalidYAMLVersion) {
 					t.Errorf("error should wrap ErrInvalidYAMLVersion, got %v", err)
 				}
 				if !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {

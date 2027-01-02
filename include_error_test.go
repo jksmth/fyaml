@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 type captureWarn struct {
@@ -78,7 +80,7 @@ func TestPack_IncludeErrorsHaveLocation(t *testing.T) {
 					tc.setup(t, dir)
 				}
 				log := &captureWarn{}
-				_, err := Pack(context.Background(), PackOptions{
+				_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 					Dir:    dir,
 					Logger: log,
 				})
@@ -111,7 +113,7 @@ func TestPack_NestedIncludeErrorNamesIncludedFile(t *testing.T) {
 		"nested.yml": "y: !include missing.yml\n",
 	})
 	log := &captureWarn{}
-	_, err := Pack(context.Background(), PackOptions{Dir: dir, Logger: log})
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Logger: log})
 	if err == nil {
 		t.Fatal("expected include error")
 	}

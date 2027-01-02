@@ -1,9 +1,11 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_PreserveKeepsFileAndMergeTags(t *testing.T) {
@@ -183,8 +185,8 @@ func TestPack_PreserveKeepsFileAndMergeTags(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := createTestDir(t, tt.files)
-			preserve, warnedPreserve := packWarnings(t, PackOptions{
-				Dir: dir, Mode: ModePreserve, Anchors: anchorsSetting(tt.anchors),
+			preserve, warnedPreserve := packWarnings(t, fyaml.PackOptions{
+				Dir: dir, Mode: fyaml.ModePreserve, Anchors: anchorsSetting(tt.anchors),
 			})
 			assertPack(t, preserve, tt.wantPreserve)
 			wantWarn := tagClashWarning(tt.name)
@@ -192,8 +194,8 @@ func TestPack_PreserveKeepsFileAndMergeTags(t *testing.T) {
 				t.Errorf("preserve warnings = %q, want %q", warnedPreserve, wantWarn)
 			}
 
-			canonical, warnedCanonical := packWarnings(t, PackOptions{
-				Dir: dir, Mode: ModeCanonical, Anchors: anchorsSetting(tt.anchors),
+			canonical, warnedCanonical := packWarnings(t, fyaml.PackOptions{
+				Dir: dir, Mode: fyaml.ModeCanonical, Anchors: anchorsSetting(tt.anchors),
 			})
 			assertPack(t, canonical, tt.wantCanonical)
 			if got, want := strings.Join(warnedCanonical, "\n"), wantWarn; got != want {
@@ -222,12 +224,12 @@ func TestPack_TagClashWarnsAndLaterTagWins(t *testing.T) {
 		"@two.yml": "!Bar\nb: 2\n",
 	})
 	want := "tag !Foo at @one.yml:1:1 is replaced by !Bar at @two.yml:1:1"
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		_, warned := packWarnings(t, PackOptions{Dir: dir, Mode: mode})
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		_, warned := packWarnings(t, fyaml.PackOptions{Dir: dir, Mode: mode})
 		if len(warned) != 1 || warned[0] != want {
 			t.Errorf("%s clash warnings = %q, want %q", mode, warned, want)
 		}
-		got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: mode})
+		got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: mode})
 		if err != nil {
 			t.Fatal(err)
 		}

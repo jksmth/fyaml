@@ -1,10 +1,11 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"fmt"
 	"testing"
 
+	"github.com/jksmth/fyaml/v2"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -12,7 +13,7 @@ func TestPack_PreserveKeysByTypeAndValue(t *testing.T) {
 	tests := []struct {
 		name          string
 		files         map[string]string
-		yamlVersion   YAMLVersion
+		yamlVersion   fyaml.YAMLVersion
 		wantPreserve  string
 		wantCanonical string
 		skipRepack    bool
@@ -51,7 +52,7 @@ func TestPack_PreserveKeysByTypeAndValue(t *testing.T) {
 				"a.yml": "yes: from-yes\n",
 				"b.yml": "true: from-true\n",
 			},
-			yamlVersion:   YAMLVersion11,
+			yamlVersion:   fyaml.YAMLVersion11,
 			wantPreserve:  "true: from-true\n",
 			wantCanonical: "true: from-true\n",
 		},
@@ -61,7 +62,7 @@ func TestPack_PreserveKeysByTypeAndValue(t *testing.T) {
 				"a.yml": "yes: from-yes\n",
 				"b.yml": "true: from-true\n",
 			},
-			yamlVersion:   YAMLVersion12,
+			yamlVersion:   fyaml.YAMLVersion12,
 			wantPreserve:  "yes: from-yes\ntrue: from-true\n",
 			wantCanonical: "true: from-true\nyes: from-yes\n",
 		},
@@ -97,9 +98,9 @@ func TestPack_PreserveKeysByTypeAndValue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := createTestDir(t, tt.files)
-			preserve, err := Pack(context.Background(), PackOptions{
+			preserve, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 				Dir:         dir,
-				Mode:        ModePreserve,
+				Mode:        fyaml.ModePreserve,
 				YAMLVersion: tt.yamlVersion,
 			})
 			if err != nil {
@@ -107,9 +108,9 @@ func TestPack_PreserveKeysByTypeAndValue(t *testing.T) {
 			}
 			assertPack(t, string(preserve), tt.wantPreserve)
 
-			canonical, err := Pack(context.Background(), PackOptions{
+			canonical, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 				Dir:         dir,
-				Mode:        ModeCanonical,
+				Mode:        fyaml.ModeCanonical,
 				YAMLVersion: tt.yamlVersion,
 			})
 			if err != nil {
@@ -177,7 +178,7 @@ func TestPack_JSONIntAndStringKeysStillError(t *testing.T) {
 		"a.yml": "1: one\n",
 		"b.yml": "\"1\": quoted\n",
 	})
-	_, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON})
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON})
 	if err == nil {
 		t.Fatal("canonical JSON should still reject keys 1 and \"1\"")
 	}

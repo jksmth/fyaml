@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestUnpack_Errors(t *testing.T) {
@@ -19,19 +21,19 @@ func TestUnpack_Errors(t *testing.T) {
 		wantErr error
 		substr  string
 	}{
-		{name: "json", file: "a.json", body: `{"a":1}`, wantErr: ErrUnpackUnsupportedInput, substr: "JSON input is not supported"},
-		{name: "multi", file: "a.yml", body: "a: 1\n---\nb: 2\n", wantErr: ErrUnpackUnsupportedInput, substr: "multi-document input is not supported"},
-		{name: "empty", file: "empty.yml", body: "", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
-		{name: "blank", file: "blank.yml", body: " \n\n", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
-		{name: "only a comment", file: "comment.yml", body: "# todo\n", wantErr: ErrUnpackUnsupportedInput, substr: "it is empty"},
-		{name: "parse", file: "bad.yml", body: "a: [\n", wantErr: ErrUnpackInvalidYAML, substr: "YAML/JSON syntax error"},
-		{name: "hide", file: "hide.yml", body: "a: !hide 1\n", wantErr: ErrUnpackUnsupportedInput, substr: "!hide"},
-		{name: "unmatched", file: "a.yml", body: "a: 1\n", split: []string{"jobs"}, wantErr: ErrSplitPathUnmatched, substr: "jobs did not match any key"},
-		{name: "nested unmatched", file: "n.yml", body: "jobs:\n  build:\n    x: 1\n", split: []string{"jobs.missing"}, wantErr: ErrSplitPathUnmatched, substr: "jobs.missing"},
-		{name: "star scalar", file: "s.yml", body: "jobs: ci\n", split: []string{"jobs.*"}, wantErr: ErrSplitPathUnmatched, substr: "jobs.*"},
-		{name: "list split", file: "g.yml", body: "groups: []\n", split: []string{"groups[name]"}, wantErr: ErrInvalidSplitPath, substr: `invalid split path: "groups[name]": splitting lists is not supported yet`},
-		{name: "items", file: "i.yml", body: "items: []\n", split: []string{"items[]"}, wantErr: ErrInvalidSplitPath, substr: "splitting lists is not supported yet"},
-		{name: "bad path", file: "p.yml", body: "a: 1\n", split: []string{"jobs."}, wantErr: ErrInvalidSplitPath, substr: "invalid split path"},
+		{name: "json", file: "a.json", body: `{"a":1}`, wantErr: fyaml.ErrUnpackUnsupportedInput, substr: "JSON input is not supported"},
+		{name: "multi", file: "a.yml", body: "a: 1\n---\nb: 2\n", wantErr: fyaml.ErrUnpackUnsupportedInput, substr: "multi-document input is not supported"},
+		{name: "empty", file: "empty.yml", body: "", wantErr: fyaml.ErrUnpackUnsupportedInput, substr: "it is empty"},
+		{name: "blank", file: "blank.yml", body: " \n\n", wantErr: fyaml.ErrUnpackUnsupportedInput, substr: "it is empty"},
+		{name: "only a comment", file: "comment.yml", body: "# todo\n", wantErr: fyaml.ErrUnpackUnsupportedInput, substr: "it is empty"},
+		{name: "parse", file: "bad.yml", body: "a: [\n", wantErr: fyaml.ErrUnpackInvalidYAML, substr: "YAML/JSON syntax error"},
+		{name: "hide", file: "hide.yml", body: "a: !hide 1\n", wantErr: fyaml.ErrUnpackUnsupportedInput, substr: "!hide"},
+		{name: "unmatched", file: "a.yml", body: "a: 1\n", split: []string{"jobs"}, wantErr: fyaml.ErrSplitPathUnmatched, substr: "jobs did not match any key"},
+		{name: "nested unmatched", file: "n.yml", body: "jobs:\n  build:\n    x: 1\n", split: []string{"jobs.missing"}, wantErr: fyaml.ErrSplitPathUnmatched, substr: "jobs.missing"},
+		{name: "star scalar", file: "s.yml", body: "jobs: ci\n", split: []string{"jobs.*"}, wantErr: fyaml.ErrSplitPathUnmatched, substr: "jobs.*"},
+		{name: "list split", file: "g.yml", body: "groups: []\n", split: []string{"groups[name]"}, wantErr: fyaml.ErrInvalidSplitPath, substr: `invalid split path: "groups[name]": splitting lists is not supported yet`},
+		{name: "items", file: "i.yml", body: "items: []\n", split: []string{"items[]"}, wantErr: fyaml.ErrInvalidSplitPath, substr: "splitting lists is not supported yet"},
+		{name: "bad path", file: "p.yml", body: "a: 1\n", split: []string{"jobs."}, wantErr: fyaml.ErrInvalidSplitPath, substr: "invalid split path"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -40,7 +42,7 @@ func TestUnpack_Errors(t *testing.T) {
 				t.Fatal(err)
 			}
 			dest := filepath.Join(dir, tt.name+"-out")
-			_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, Split: tt.split})
+			_, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: file, Dir: dest, Split: tt.split})
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("error = %v, want %v", err, tt.wantErr)
 			}
@@ -53,18 +55,18 @@ func TestUnpack_Errors(t *testing.T) {
 		})
 	}
 
-	_, err := Unpack(context.Background(), UnpackOptions{Dir: dir})
-	if !errors.Is(err, ErrFileRequired) {
+	_, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{Dir: dir})
+	if !errors.Is(err, fyaml.ErrFileRequired) {
 		t.Errorf("missing file: %v", err)
 	}
-	_, err = Unpack(context.Background(), UnpackOptions{File: writeUnpackInput(t, "b.yml", "a: 1\n")})
-	if !errors.Is(err, ErrDirectoryRequired) {
+	_, err = fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: writeUnpackInput(t, "b.yml", "a: 1\n")})
+	if !errors.Is(err, fyaml.ErrDirectoryRequired) {
 		t.Errorf("missing dir: %v", err)
 	}
-	_, err = Unpack(context.Background(), UnpackOptions{
+	_, err = fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 		File: writeUnpackInput(t, "v.yml", "a: 1\n"), Dir: unpackDest(t), YAMLVersion: "1.3",
 	})
-	if !errors.Is(err, ErrInvalidYAMLVersion) {
+	if !errors.Is(err, fyaml.ErrInvalidYAMLVersion) {
 		t.Errorf("bad yaml version: %v", err)
 	}
 }
@@ -83,11 +85,11 @@ func TestUnpack_TopLevelListOrScalar(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			file := writeUnpackInput(t, tt.file, tt.body)
 			dest := unpackDest(t)
-			_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest})
+			_, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: file, Dir: dest})
 			if err == nil {
 				t.Fatal("top-level list or scalar should fail")
 			}
-			if !errors.Is(err, ErrUnpackUnsupportedInput) || !strings.Contains(err.Error(), tt.want) {
+			if !errors.Is(err, fyaml.ErrUnpackUnsupportedInput) || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want ErrUnpackUnsupportedInput containing %q", err, tt.want)
 			}
 			if _, statErr := os.Stat(dest); statErr == nil {
@@ -100,7 +102,7 @@ func TestUnpack_TopLevelListOrScalar(t *testing.T) {
 func TestUnpack_SummaryQuotesDir(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
 	for dir, want := range map[string]string{"out": "out", "my out": "'my out'", "it's": `'it'\''s'`} {
-		result, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dir, DryRun: true})
+		result, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: file, Dir: dir, DryRun: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +113,7 @@ func TestUnpack_SummaryQuotesDir(t *testing.T) {
 }
 
 func TestUnpack_StructuredResult(t *testing.T) {
-	result, err := Unpack(context.Background(), UnpackOptions{
+	result, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 		File: "testdata/unpack/actions.yml", Dir: "out", Split: []string{"jobs"}, DryRun: true,
 	})
 	if err != nil {
@@ -120,7 +122,7 @@ func TestUnpack_StructuredResult(t *testing.T) {
 	if result.Files == nil || result.Splits == nil || result.Kept == nil || result.Reordered == nil {
 		t.Fatalf("nil slice field: %#v", result)
 	}
-	if len(result.Splits) != 2 || result.Splits[1].Path != "jobs" || result.Splits[1].Kind != UnpackSplitMap {
+	if len(result.Splits) != 2 || result.Splits[1].Path != "jobs" || result.Splits[1].Kind != fyaml.UnpackSplitMap {
 		t.Fatalf("Splits = %#v", result.Splits)
 	}
 	if top := result.Splits[0]; top.Path != "" || strings.Join(top.Files, ",") != "jobs/" {
@@ -129,10 +131,10 @@ func TestUnpack_StructuredResult(t *testing.T) {
 	if strings.Join(result.Splits[1].Files, ",") != "jobs/build.yml,jobs/lint.yml,jobs/test.yml" {
 		t.Errorf("split files = %v", result.Splits[1].Files)
 	}
-	wantKept := map[string]UnpackReason{
-		"name":        UnpackReasonNotSelected,
-		"on":          UnpackReasonNotSelected,
-		"permissions": UnpackReasonNotSelected,
+	wantKept := map[string]fyaml.UnpackReason{
+		"name":        fyaml.UnpackReasonNotSelected,
+		"on":          fyaml.UnpackReasonNotSelected,
+		"permissions": fyaml.UnpackReasonNotSelected,
 	}
 	if len(result.Kept) != len(wantKept) {
 		t.Fatalf("Kept = %#v", result.Kept)
@@ -148,7 +150,7 @@ func TestUnpack_StructuredResult(t *testing.T) {
 	if len(result.Reordered) != 1 || result.Reordered[0] != "jobs" {
 		t.Errorf("Reordered = %v", result.Reordered)
 	}
-	if result.PackBack.Options.Dir != "out" || result.PackBack.Options.Mode != ModePreserve {
+	if result.PackBack.Options.Dir != "out" || result.PackBack.Options.Mode != fyaml.ModePreserve {
 		t.Errorf("PackBack.Options = %#v", result.PackBack.Options)
 	}
 	if strings.Join(result.PackBack.Flags, " ") != "-m preserve" {
@@ -165,18 +167,18 @@ func TestUnpack_StructuredResult(t *testing.T) {
 		t.Errorf("summary should not ask for --enable-anchors:\n%s", result.Summary())
 	}
 
-	helm, err := Unpack(context.Background(), UnpackOptions{File: "testdata/unpack/helm.yml", Dir: "out", DryRun: true})
+	helm, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{File: "testdata/unpack/helm.yml", Dir: "out", DryRun: true})
 	if err != nil {
 		t.Fatalf("helm Unpack: %v", err)
 	}
-	wantHelm := map[string]UnpackReason{
-		"replicaCount":    UnpackReasonScalar,
-		"image":           UnpackReasonNoMapChildren,
-		"ingress.enabled": UnpackReasonScalar,
-		"ingress.hosts":   UnpackReasonList,
-		"service":         UnpackReasonNoMapChildren,
+	wantHelm := map[string]fyaml.UnpackReason{
+		"replicaCount":    fyaml.UnpackReasonScalar,
+		"image":           fyaml.UnpackReasonNoMapChildren,
+		"ingress.enabled": fyaml.UnpackReasonScalar,
+		"ingress.hosts":   fyaml.UnpackReasonList,
+		"service":         fyaml.UnpackReasonNoMapChildren,
 	}
-	gotHelm := map[string]UnpackKept{}
+	gotHelm := map[string]fyaml.UnpackKept{}
 	for _, k := range helm.Kept {
 		gotHelm[k.Path] = k
 	}
@@ -198,7 +200,7 @@ func TestUnpack_StructuredResult(t *testing.T) {
 func TestUnpack_VerbosePlanDebug(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  name: ci\n")
 	var log testLogger
-	if _, err := Unpack(context.Background(), UnpackOptions{
+	if _, err := fyaml.Unpack(context.Background(), fyaml.UnpackOptions{
 		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true, Logger: &log,
 	}); err != nil {
 		t.Fatal(err)

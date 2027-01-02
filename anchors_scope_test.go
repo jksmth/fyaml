@@ -1,12 +1,12 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/jksmth/fyaml/v2"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -20,9 +20,9 @@ func issue124Tree(t *testing.T) string {
 	})
 }
 
-func packScope(t *testing.T, dir string, scope AnchorScope, mode Mode, format Format) (string, error) {
+func packScope(t *testing.T, dir string, scope fyaml.AnchorScope, mode fyaml.Mode, format fyaml.Format) (string, error) {
 	t.Helper()
-	out, err := Pack(context.Background(), PackOptions{
+	out, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 		Dir: dir, Anchors: scope, Mode: mode, Format: format,
 	})
 	return string(out), err
@@ -42,9 +42,9 @@ func packedOwner(t *testing.T, got, team string) string {
 func TestPack_Anchors_Issue124(t *testing.T) {
 	dir := issue124Tree(t)
 
-	for _, scope := range []AnchorScope{AnchorsDocument, AnchorsFile} {
+	for _, scope := range []fyaml.AnchorScope{fyaml.AnchorsDocument, fyaml.AnchorsFile} {
 		t.Run(string(scope), func(t *testing.T) {
-			_, err := packScope(t, dir, scope, ModeCanonical, FormatYAML)
+			_, err := packScope(t, dir, scope, fyaml.ModeCanonical, fyaml.FormatYAML)
 			if err == nil {
 				t.Fatalf("%s scope should not share anchors across files", scope)
 			}
@@ -59,13 +59,13 @@ func TestPack_Anchors_Issue124(t *testing.T) {
 
 	// teamA/svc.yml and teamA/@defs.yml are in the same folder, so folder and
 	// global both see teamA's definition first. The same is true for teamB.
-	for _, scope := range []AnchorScope{AnchorsFolder, AnchorsGlobal, ""} {
+	for _, scope := range []fyaml.AnchorScope{fyaml.AnchorsFolder, fyaml.AnchorsGlobal, ""} {
 		name := string(scope)
 		if name == "" {
 			name = "default"
 		}
 		t.Run(name, func(t *testing.T) {
-			got, err := packScope(t, dir, scope, ModeCanonical, FormatYAML)
+			got, err := packScope(t, dir, scope, fyaml.ModeCanonical, fyaml.FormatYAML)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +82,7 @@ func TestPack_Anchors_DocumentHintNamesNearestSibling(t *testing.T) {
 		"teamA/svc.yml":   "svc:\n  <<: *defaults\n  name: a1\n",
 		"teamB/@defs.yml": "defaults: &defaults\n  owner: team-b\n",
 	})
-	_, err := packScope(t, dir, AnchorsDocument, ModeCanonical, FormatYAML)
+	_, err := packScope(t, dir, fyaml.AnchorsDocument, fyaml.ModeCanonical, fyaml.FormatYAML)
 	want := `unknown anchor "defaults" in teamA/svc.yml:2:7: it is defined in teamA/@defs.yml; use --anchors folder or --anchors global`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("document hint = %v, want %s", err, want)
@@ -98,7 +98,7 @@ func TestPack_Anchors_FolderAmbiguous(t *testing.T) {
 		"teamA/@b.yml":  "defaults: &defaults\n  owner: b\n",
 		"teamA/svc.yml": "svc: *defaults\n",
 	})
-	_, err := packScope(t, dir, AnchorsFolder, ModeCanonical, FormatYAML)
+	_, err := packScope(t, dir, fyaml.AnchorsFolder, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err == nil {
 		t.Fatal("two definitions in one folder should be ambiguous")
 	}
@@ -112,7 +112,7 @@ func TestPack_Anchors_FileScopeDocumentAmbiguous(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"m.yml": "a: &x 1\n---\nb: &x 2\n---\nc: *x\n",
 	})
-	_, err := packScope(t, dir, AnchorsFile, ModeCanonical, FormatYAML)
+	_, err := packScope(t, dir, fyaml.AnchorsFile, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err == nil {
 		t.Fatal("two definitions in other documents of one file should be ambiguous")
 	}
@@ -128,7 +128,7 @@ func TestPack_Anchors_GlobalUnrelatedFoldersAmbiguous(t *testing.T) {
 		"teamB/@b.yml": "defaults: &defaults\n  owner: b\n",
 		"root.yml":     "use: *defaults\n",
 	})
-	_, err := packScope(t, dir, AnchorsGlobal, ModeCanonical, FormatYAML)
+	_, err := packScope(t, dir, fyaml.AnchorsGlobal, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err == nil {
 		t.Fatal("a root alias should not pick one of two unrelated definitions")
 	}
@@ -137,7 +137,7 @@ func TestPack_Anchors_GlobalUnrelatedFoldersAmbiguous(t *testing.T) {
 		t.Fatalf("error = %v, want %s", err, want)
 	}
 
-	_, err = packScope(t, dir, AnchorsFolder, ModeCanonical, FormatYAML)
+	_, err = packScope(t, dir, fyaml.AnchorsFolder, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err == nil || !strings.Contains(err.Error(), `unknown anchor "defaults"`) || !strings.Contains(err.Error(), "use --anchors global") {
 		t.Fatalf("folder scope error = %v", err)
 	}
@@ -150,7 +150,7 @@ func TestPack_Anchors_FolderNearestAndRoot(t *testing.T) {
 		"teamA/svc.yml":   "svc: *defaults\n",
 		"teamB/svc.yml":   "svc: *defaults\n",
 	})
-	got, err := packScope(t, dir, AnchorsFolder, ModeCanonical, FormatYAML)
+	got, err := packScope(t, dir, fyaml.AnchorsFolder, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,8 +168,8 @@ func TestPack_Anchors_NearestParentFolders(t *testing.T) {
 		"team/@mid.yml":    "defaults: &defaults\n  owner: mid\n",
 		"team/svc/use.yml": "use: *defaults\n",
 	})
-	for _, scope := range []AnchorScope{AnchorsFolder, AnchorsGlobal} {
-		got, err := packScope(t, dir, scope, ModeCanonical, FormatYAML)
+	for _, scope := range []fyaml.AnchorScope{fyaml.AnchorsFolder, fyaml.AnchorsGlobal} {
+		got, err := packScope(t, dir, scope, fyaml.ModeCanonical, fyaml.FormatYAML)
 		if err != nil {
 			t.Fatalf("%s: %v", scope, err)
 		}
@@ -189,7 +189,7 @@ func TestPack_Anchors_FolderRegularFileIsShared(t *testing.T) {
 		"defs.yml": "defaults: &defaults\n  owner: team-a\n",
 		"svc.yml":  "svc: *defaults\n",
 	})
-	got, err := packScope(t, dir, AnchorsFolder, ModeCanonical, FormatYAML)
+	got, err := packScope(t, dir, fyaml.AnchorsFolder, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,13 +202,13 @@ func TestPack_Anchors_MultiDocument(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"f.yml": "a: &x 1\n---\nb: *x\n",
 	})
-	_, err := packScope(t, dir, AnchorsDocument, ModeCanonical, FormatYAML)
+	_, err := packScope(t, dir, fyaml.AnchorsDocument, fyaml.ModeCanonical, fyaml.FormatYAML)
 	want := `unknown anchor "x" in f.yml:3:4: it is defined in an earlier document of the same file (f.yml:1:4); use --anchors file`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("document scope error = %v, want %s", err, want)
 	}
-	for _, scope := range []AnchorScope{AnchorsFile, AnchorsFolder, AnchorsGlobal} {
-		got, err := packScope(t, dir, scope, ModeCanonical, FormatYAML)
+	for _, scope := range []fyaml.AnchorScope{fyaml.AnchorsFile, fyaml.AnchorsFolder, fyaml.AnchorsGlobal} {
+		got, err := packScope(t, dir, scope, fyaml.ModeCanonical, fyaml.FormatYAML)
 		if err != nil {
 			t.Fatalf("%s: %v", scope, err)
 		}
@@ -224,15 +224,15 @@ func TestPack_Anchors_LocalReuseEveryScope(t *testing.T) {
 		"b/svc.yml": "defaults: &defaults\n  owner: b\nuse: *defaults\n",
 		"c/svc.yml": "defaults: &defaults\n  owner: c\nuse: *defaults\n",
 	})
-	for _, scope := range []AnchorScope{AnchorsDocument, AnchorsFile, AnchorsFolder, AnchorsGlobal} {
-		got, err := packScope(t, dir, scope, ModeCanonical, FormatYAML)
+	for _, scope := range []fyaml.AnchorScope{fyaml.AnchorsDocument, fyaml.AnchorsFile, fyaml.AnchorsFolder, fyaml.AnchorsGlobal} {
+		got, err := packScope(t, dir, scope, fyaml.ModeCanonical, fyaml.FormatYAML)
 		if err != nil {
 			t.Fatalf("%s: %v", scope, err)
 		}
 		if !strings.Contains(got, "owner: a") || !strings.Contains(got, "owner: b") || !strings.Contains(got, "owner: c") {
 			t.Fatalf("%s local reuse:\n%s", scope, got)
 		}
-		preserved, err := packScope(t, dir, scope, ModePreserve, FormatYAML)
+		preserved, err := packScope(t, dir, scope, fyaml.ModePreserve, fyaml.FormatYAML)
 		if err != nil {
 			t.Fatalf("%s preserve: %v", scope, err)
 		}
@@ -251,11 +251,11 @@ func TestPack_Anchors_V1TreePacksIdenticallyUnderDefault(t *testing.T) {
 		"b/svc.yml": "defaults: &defaults\n  timeout: 2\napp:\n  <<: *defaults\n  name: b\n",
 		"plain.yml": "name: plain\n",
 	})
-	v1, err := packScope(t, dir, AnchorsDocument, ModeCanonical, FormatYAML)
+	v1, err := packScope(t, dir, fyaml.AnchorsDocument, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModeCanonical, Format: FormatYAML})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModeCanonical, Format: fyaml.FormatYAML})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,8 +271,8 @@ func TestPack_Anchors_Issue209(t *testing.T) {
 		"b.yml":  "steps:\n  - *lint\n",
 	})
 	// The new default is global, so the repro packs with no anchors option.
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: mode, Format: FormatYAML})
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: mode, Format: fyaml.FormatYAML})
 		if err != nil {
 			t.Fatalf("default %s: %v", mode, err)
 		}
@@ -281,7 +281,7 @@ func TestPack_Anchors_Issue209(t *testing.T) {
 		}
 	}
 
-	_, err := packScope(t, dir, AnchorsDocument, ModeCanonical, FormatYAML)
+	_, err := packScope(t, dir, fyaml.AnchorsDocument, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err == nil || !strings.Contains(err.Error(), `unknown anchor "lint" in b.yml:2:5: it is defined in a.yml; use --anchors folder or --anchors global`) {
 		t.Fatalf("document scope error = %v", err)
 	}
@@ -291,7 +291,7 @@ func TestPack_Anchors_Issue209(t *testing.T) {
 		"@defs.yml": "lint: &lint !include .x.yml\n",
 		"b.yml":     "steps:\n  - *lint\n",
 	})
-	got, err := packScope(t, atDir, AnchorsFolder, ModeCanonical, FormatYAML)
+	got, err := packScope(t, atDir, fyaml.AnchorsFolder, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,14 +306,14 @@ func TestPack_Anchors_PreserveFolderReuseReadsBack(t *testing.T) {
 		"m/@defs.yml": "defaults: &defaults\n  owner: m\n",
 		"z/use.yml":   "use: *defaults\n",
 	})
-	got, err := packScope(t, dir, AnchorsFolder, ModeCanonical, FormatYAML)
+	got, err := packScope(t, dir, fyaml.AnchorsFolder, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(got, "owner: z") {
 		t.Fatalf("canonical folder pack:\n%s", got)
 	}
-	_, err = packScope(t, dir, AnchorsFolder, ModePreserve, FormatYAML)
+	_, err = packScope(t, dir, fyaml.AnchorsFolder, fyaml.ModePreserve, fyaml.FormatYAML)
 	if err == nil {
 		t.Fatal("preserve should fail when reused names would read back differently")
 	}
@@ -322,7 +322,7 @@ func TestPack_Anchors_PreserveFolderReuseReadsBack(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 
-	jsonOut, err := packScope(t, dir, AnchorsFolder, ModePreserve, FormatJSON)
+	jsonOut, err := packScope(t, dir, fyaml.AnchorsFolder, fyaml.ModePreserve, fyaml.FormatJSON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,40 +331,13 @@ func TestPack_Anchors_PreserveFolderReuseReadsBack(t *testing.T) {
 	}
 }
 
-func TestYAMLValuesEqual_NormalizedMaps(t *testing.T) {
-	if !yamlValuesEqual(map[any]any{"a": []any{1, 2}}, map[string]any{"a": []any{1, 2}}) {
-		t.Fatal("normalized maps and lists should compare equal")
-	}
-}
-
-func TestCheckPreserveReadsBack_EdgeCases(t *testing.T) {
-	ctx := context.Background()
-	dir := createTestDir(t, map[string]string{"a.yml": "a: 1\n"})
-	opts := PackOptions{Dir: dir}
-
-	if err := checkPreserveReadsBack(ctx, opts, nil, `"a" at 1:1 and 2:1`); err != nil {
-		t.Fatal(err)
-	}
-	if err := checkPreserveReadsBack(ctx, opts, []byte("a: [\n"), `"a" at 1:1 and 2:1`); err != nil {
-		t.Fatal(err)
-	}
-	if err := checkPreserveReadsBack(ctx, opts, []byte("a: 1\n"), `"a" at 1:1 and 2:1`); err != nil {
-		t.Fatal(err)
-	}
-	bad := opts
-	bad.Dir = filepath.Join(dir, "missing")
-	if err := checkPreserveReadsBack(ctx, bad, []byte("a: 1\n"), `"a" at 1:1 and 2:1`); err == nil {
-		t.Fatal("canonical pack of a missing directory should fail")
-	}
-}
-
 func TestPack_Anchors_UnknownValue(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"a.yml": "a: 1\n"})
-	_, err := Pack(context.Background(), PackOptions{Dir: dir, Anchors: "nope"})
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Anchors: "nope"})
 	if err == nil {
 		t.Fatal("expected invalid anchors")
 	}
-	if !errors.Is(err, ErrInvalidAnchors) {
+	if !errors.Is(err, fyaml.ErrInvalidAnchors) {
 		t.Fatalf("error = %v", err)
 	}
 	if !strings.Contains(err.Error(), `"nope"`) {
@@ -377,7 +350,7 @@ func TestPack_Anchors_IncludeDoesNotDuplicatePackedAnchor(t *testing.T) {
 		"shared.yml": "v: &b 1\n",
 		"a.yml":      "x: !include shared.yml\n",
 	})
-	got, err := packScope(t, dir, AnchorsGlobal, ModeCanonical, FormatYAML)
+	got, err := packScope(t, dir, fyaml.AnchorsGlobal, fyaml.ModeCanonical, fyaml.FormatYAML)
 	if err != nil {
 		t.Fatal(err)
 	}

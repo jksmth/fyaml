@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jksmth/fyaml/v2"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -18,7 +19,7 @@ func TestPack_NormalizedFloatsReparseAsFloats(t *testing.T) {
 	src := "whole: 1.0\nexp: 1e3\ntiny: 1e-7\nfrac: 2.5\n" +
 		"1.0: a\n1e3: b\n1e-7: c\n2.5: d\n1: e\n"
 	dir := createTestDir(t, map[string]string{"n.yml": src})
-	packed, err := Pack(context.Background(), PackOptions{Dir: dir, NormalizeValues: true})
+	packed, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, NormalizeValues: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,8 +33,8 @@ func TestPack_NormalizedFloatsReparseAsFloats(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(out, "out.yml"), packed, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []YAMLVersion{YAMLVersion12, YAMLVersion11} {
-		again, err := Pack(context.Background(), PackOptions{
+	for _, version := range []fyaml.YAMLVersion{fyaml.YAMLVersion12, fyaml.YAMLVersion11} {
+		again, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 			Dir: out, NormalizeValues: true, YAMLVersion: version,
 		})
 		if err != nil {
@@ -45,7 +46,7 @@ func TestPack_NormalizedFloatsReparseAsFloats(t *testing.T) {
 		assertPackedFloats(t, again)
 	}
 
-	jsonOut, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON, NormalizeValues: true})
+	jsonOut, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, NormalizeValues: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,14 +63,14 @@ func TestPack_NormalizedFloatsReparseAsFloats(t *testing.T) {
 
 func TestPack_NormalizeKeepsIntAndFloatKeys(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"k.yml": "1: x\n1.0: y\n"})
-	yamlOut, err := Pack(context.Background(), PackOptions{Dir: dir, NormalizeValues: true})
+	yamlOut, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, NormalizeValues: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(yamlOut) != "1: x\n1.0: 'y'\n" {
 		t.Fatalf("normalized YAML:\n%s", yamlOut)
 	}
-	jsonOut, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON, NormalizeValues: true})
+	jsonOut, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, NormalizeValues: true})
 	if err != nil {
 		t.Fatal(err)
 	}

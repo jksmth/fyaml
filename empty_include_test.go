@@ -1,9 +1,11 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 // TestPack_EmptyPackedFiles documents pack-tree handling of files with no YAML
@@ -17,22 +19,22 @@ func TestPack_EmptyPackedFiles(t *testing.T) {
 		"comment.yml": "# only a comment\n",
 	}
 	for _, anchors := range []bool{false, true} {
-		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
 			prefix := string(mode)
 			if anchors {
 				prefix += "/anchors"
 			}
 			t.Run(prefix+"/yaml", func(t *testing.T) {
-				assertPack(t, packFiles(t, files, FormatYAML, mode, MergeShallow, true, anchors), "keep: 1\n")
+				assertPack(t, packFiles(t, files, fyaml.FormatYAML, mode, fyaml.MergeShallow, true, anchors), "keep: 1\n")
 			})
 			t.Run(prefix+"/json", func(t *testing.T) {
-				assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, true, anchors), "{\n  \"keep\": 1\n}")
+				assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, true, anchors), "{\n  \"keep\": 1\n}")
 			})
 		}
 	}
 
 	dir := createTestDir(t, map[string]string{"null.yml": "null\n"})
-	_, err := Pack(context.Background(), testOpts(dir, FormatYAML, true, false, ModeCanonical, MergeShallow))
+	_, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, true, false, fyaml.ModeCanonical, fyaml.MergeShallow))
 	if err == nil {
 		t.Fatal("Pack() of an explicit null document succeeded, want a non-map error")
 	}
@@ -67,13 +69,13 @@ func TestPack_IncludeEmptyFile(t *testing.T) {
 			if anchors {
 				anchorName = "anchors-on"
 			}
-			for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+			for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
 				prefix := tc.name + "/" + anchorName + "/" + string(mode)
 				t.Run(prefix+"/yaml", func(t *testing.T) {
-					assertPack(t, packFiles(t, files, FormatYAML, mode, MergeShallow, true, anchors), "k: null\n")
+					assertPack(t, packFiles(t, files, fyaml.FormatYAML, mode, fyaml.MergeShallow, true, anchors), "k: null\n")
 				})
 				t.Run(prefix+"/json", func(t *testing.T) {
-					assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, true, anchors), "{\n  \"k\": null\n}")
+					assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, true, anchors), "{\n  \"k\": null\n}")
 				})
 			}
 		}
@@ -90,23 +92,23 @@ func TestPack_IncludeTextEmptyFile(t *testing.T) {
 		"empty.txt": "",
 	}
 	for _, anchors := range []bool{false, true} {
-		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
 			prefix := string(mode)
 			if anchors {
 				prefix += "/anchors"
 			}
 			t.Run(prefix+"/include-text-yaml", func(t *testing.T) {
 				want := "k:\n"
-				assertPack(t, packFiles(t, files, FormatYAML, mode, MergeShallow, true, anchors), want)
+				assertPack(t, packFiles(t, files, fyaml.FormatYAML, mode, fyaml.MergeShallow, true, anchors), want)
 			})
 			t.Run(prefix+"/include-text-json", func(t *testing.T) {
-				assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, true, anchors), "{\n  \"k\": null\n}")
+				assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, true, anchors), "{\n  \"k\": null\n}")
 			})
 			t.Run(prefix+"/directive-yaml", func(t *testing.T) {
-				assertPack(t, packFiles(t, directive, FormatYAML, mode, MergeShallow, true, anchors), "k: ''\n")
+				assertPack(t, packFiles(t, directive, fyaml.FormatYAML, mode, fyaml.MergeShallow, true, anchors), "k: ''\n")
 			})
 			t.Run(prefix+"/directive-json", func(t *testing.T) {
-				assertPack(t, packFiles(t, directive, FormatJSON, mode, MergeShallow, true, anchors), "{\n  \"k\": \"\"\n}")
+				assertPack(t, packFiles(t, directive, fyaml.FormatJSON, mode, fyaml.MergeShallow, true, anchors), "{\n  \"k\": \"\"\n}")
 			})
 		}
 	}

@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"fmt"

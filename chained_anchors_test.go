@@ -1,9 +1,11 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_ChainedCrossFileAliases(t *testing.T) {
@@ -32,14 +34,14 @@ func TestPack_ChainedCrossFileAliases(t *testing.T) {
 		"cc/c.yml": "f: *q\n",
 	}
 
-	assertResolved := func(t *testing.T, dir string, scope AnchorScope, preserveYAML bool) {
+	assertResolved := func(t *testing.T, dir string, scope fyaml.AnchorScope, preserveYAML bool) {
 		t.Helper()
-		for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-			for _, format := range []Format{FormatYAML, FormatJSON} {
-				if mode == ModePreserve && format == FormatYAML && !preserveYAML {
+		for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+			for _, format := range []fyaml.Format{fyaml.FormatYAML, fyaml.FormatJSON} {
+				if mode == fyaml.ModePreserve && format == fyaml.FormatYAML && !preserveYAML {
 					continue
 				}
-				got, err := Pack(context.Background(), PackOptions{
+				got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 					Dir: dir, Anchors: scope, Mode: mode, Format: format,
 				})
 				if err != nil {
@@ -49,12 +51,12 @@ func TestPack_ChainedCrossFileAliases(t *testing.T) {
 				if strings.Contains(text, "null") {
 					t.Fatalf("%s %s %s wrote null for a chained alias:\n%s", scope, mode, format, text)
 				}
-				if format == FormatJSON && !strings.Contains(text, `"x"`) {
+				if format == fyaml.FormatJSON && !strings.Contains(text, `"x"`) {
 					t.Fatalf("%s %s %s lost the chained value:\n%s", scope, mode, format, text)
 				}
 			}
 		}
-		canon, err := Pack(context.Background(), PackOptions{Dir: dir, Anchors: scope, Mode: ModeCanonical})
+		canon, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Anchors: scope, Mode: fyaml.ModeCanonical})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,38 +66,38 @@ func TestPack_ChainedCrossFileAliases(t *testing.T) {
 	}
 
 	t.Run("two-level files", func(t *testing.T) {
-		assertResolved(t, createTestDir(t, twoLevel), AnchorsGlobal, true)
+		assertResolved(t, createTestDir(t, twoLevel), fyaml.AnchorsGlobal, true)
 	})
 	t.Run("three-level files", func(t *testing.T) {
-		assertResolved(t, createTestDir(t, fileChain), AnchorsGlobal, true)
+		assertResolved(t, createTestDir(t, fileChain), fyaml.AnchorsGlobal, true)
 	})
 	t.Run("three-level reverse names", func(t *testing.T) {
 		// Canonical and JSON still expand the chain. Preserve YAML requires
 		// the anchor to pack before the alias, which these names do not.
-		assertResolved(t, createTestDir(t, reverseChain), AnchorsGlobal, false)
+		assertResolved(t, createTestDir(t, reverseChain), fyaml.AnchorsGlobal, false)
 	})
 	t.Run("three-level folder scope", func(t *testing.T) {
-		assertResolved(t, createTestDir(t, folderChain), AnchorsFolder, true)
+		assertResolved(t, createTestDir(t, folderChain), fyaml.AnchorsFolder, true)
 	})
 	t.Run("two-level folders", func(t *testing.T) {
 		dir := createTestDir(t, map[string]string{
 			"team/a.yml": "d: &p {x: 1}\n",
 			"team/b.yml": "e: *p\n",
 		})
-		assertResolved(t, dir, AnchorsFolder, true)
+		assertResolved(t, dir, fyaml.AnchorsFolder, true)
 	})
 	t.Run("split folders need global", func(t *testing.T) {
 		dir := createTestDir(t, splitFolders)
-		assertResolved(t, dir, AnchorsGlobal, true)
-		_, err := Pack(context.Background(), PackOptions{Dir: dir, Anchors: AnchorsFolder})
+		assertResolved(t, dir, fyaml.AnchorsGlobal, true)
+		_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Anchors: fyaml.AnchorsFolder})
 		if err == nil || !strings.Contains(err.Error(), "unknown anchor") {
 			t.Fatalf("folder scope error = %v, want unknown anchor", err)
 		}
 	})
 	t.Run("document and file scopes reject cross-file aliases", func(t *testing.T) {
 		dir := createTestDir(t, fileChain)
-		for _, scope := range []AnchorScope{AnchorsDocument, AnchorsFile} {
-			_, err := Pack(context.Background(), PackOptions{Dir: dir, Anchors: scope})
+		for _, scope := range []fyaml.AnchorScope{fyaml.AnchorsDocument, fyaml.AnchorsFile} {
+			_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Anchors: scope})
 			if err == nil || !strings.Contains(err.Error(), "unknown anchor") {
 				t.Fatalf("%s error = %v, want unknown anchor", scope, err)
 			}

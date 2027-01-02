@@ -1,9 +1,11 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_YAMLVersion_AutoHonoursHeader(t *testing.T) {
@@ -11,7 +13,7 @@ func TestPack_YAMLVersion_AutoHonoursHeader(t *testing.T) {
 		"legacy/config.yml": "%YAML 1.1\n---\nenabled: yes\n",
 		"modern/config.yml": "enabled: yes\n",
 	})
-	got, err := Pack(context.Background(), PackOptions{Dir: dir})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +32,7 @@ func TestPack_YAMLVersion_ExplicitModes(t *testing.T) {
 		"plain/config.yml":  "enabled: yes\n",
 	})
 
-	got11, err := Pack(context.Background(), PackOptions{Dir: dir, YAMLVersion: YAMLVersion11})
+	got11, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, YAMLVersion: fyaml.YAMLVersion11})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +40,7 @@ func TestPack_YAMLVersion_ExplicitModes(t *testing.T) {
 		t.Fatalf("1.1 should convert every file:\n%s", got11)
 	}
 
-	got12, err := Pack(context.Background(), PackOptions{Dir: dir, YAMLVersion: YAMLVersion12})
+	got12, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, YAMLVersion: fyaml.YAMLVersion12})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +51,7 @@ func TestPack_YAMLVersion_ExplicitModes(t *testing.T) {
 
 func TestPack_JSON_BooleanKeys(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"b.yml": "true: t\nyes: y\n"})
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +60,7 @@ func TestPack_JSON_BooleanKeys(t *testing.T) {
 	}
 
 	yesDir := createTestDir(t, map[string]string{"b.yml": "yes: kept\n"})
-	got, err = Pack(context.Background(), PackOptions{Dir: yesDir, Format: FormatJSON, YAMLVersion: YAMLVersion11})
+	got, err = fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: yesDir, Format: fyaml.FormatJSON, YAMLVersion: fyaml.YAMLVersion11})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +69,7 @@ func TestPack_JSON_BooleanKeys(t *testing.T) {
 		t.Fatalf("YAML 1.1 JSON keys:\n%s", got)
 	}
 
-	got, err = Pack(context.Background(), PackOptions{Dir: yesDir, Format: FormatJSON, YAMLVersion: YAMLVersion11, NormalizeValues: true})
+	got, err = fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: yesDir, Format: fyaml.FormatJSON, YAMLVersion: fyaml.YAMLVersion11, NormalizeValues: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +82,7 @@ func TestPack_YAMLVersion_JSONAndNormalize(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"config.yml": "%YAML 1.1\n---\nenabled: yes\nquoted: \"yes\"\n",
 	})
-	js, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON})
+	js, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +90,7 @@ func TestPack_YAMLVersion_JSONAndNormalize(t *testing.T) {
 		t.Fatalf("JSON should emit a real boolean:\n%s", js)
 	}
 
-	norm, err := Pack(context.Background(), PackOptions{Dir: dir, NormalizeValues: true})
+	norm, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, NormalizeValues: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +105,7 @@ func TestPack_YAMLVersion_IncludeUsesOwnHeader(t *testing.T) {
 		"piece11.yml": "%YAML 1.1\n---\nenabled: yes\n",
 		"piece12.yml": "enabled: yes\n",
 	})
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Chroot: dir})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Chroot: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +123,7 @@ func TestPack_YAMLVersion_WarnsUnhonoredForms(t *testing.T) {
 		"config.yml": "%YAML 1.1\n---\nspan: 1:20\nwhen: 2001-12-14 21:59:43.10 -5\noctal: 0755\nbinary: 0b1010\n",
 	})
 	var warns testLogger
-	_, err := Pack(context.Background(), PackOptions{Dir: dir, Logger: &warns})
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Logger: &warns})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +145,7 @@ func TestPack_YAMLVersion_RoundTrip(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"config.yml": "%YAML 1.1\n---\nenabled: yes\n",
 	})
-	first, err := Pack(context.Background(), PackOptions{Dir: dir})
+	first, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +153,7 @@ func TestPack_YAMLVersion_RoundTrip(t *testing.T) {
 		t.Fatalf("first pack:\n%s", first)
 	}
 	again := createTestDir(t, map[string]string{"packed.yml": string(first)})
-	second, err := Pack(context.Background(), PackOptions{Dir: again})
+	second, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: again})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +166,7 @@ func TestPack_YAMLVersion_PreserveWritesBooleans(t *testing.T) {
 	dir := createTestDir(t, map[string]string{
 		"config.yml": "%YAML 1.1\n---\n# keep\nenabled: yes\n",
 	})
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,20 +186,20 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 
 	cases := []struct {
 		name string
-		opts PackOptions
+		opts fyaml.PackOptions
 	}{
-		{name: "canonical", opts: PackOptions{Dir: dir}},
-		{name: "normalize", opts: PackOptions{Dir: dir, NormalizeValues: true}},
-		{name: "preserve", opts: PackOptions{Dir: dir, Mode: ModePreserve}},
-		{name: "json", opts: PackOptions{Dir: dir, Format: FormatJSON}},
-		{name: "explicit 1.1", opts: PackOptions{Dir: dir, YAMLVersion: YAMLVersion11}},
+		{name: "canonical", opts: fyaml.PackOptions{Dir: dir}},
+		{name: "normalize", opts: fyaml.PackOptions{Dir: dir, NormalizeValues: true}},
+		{name: "preserve", opts: fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve}},
+		{name: "json", opts: fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON}},
+		{name: "explicit 1.1", opts: fyaml.PackOptions{Dir: dir, YAMLVersion: fyaml.YAMLVersion11}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var warns testLogger
 			opts := tc.opts
 			opts.Logger = &warns
-			got, err := Pack(context.Background(), opts)
+			got, err := fyaml.Pack(context.Background(), opts)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -217,7 +219,7 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 
 	plain := createTestDir(t, map[string]string{"ci.yml": "on:\n  push: {}\n"})
 	var warns testLogger
-	if _, err := Pack(context.Background(), PackOptions{Dir: plain, Logger: &warns}); err != nil {
+	if _, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: plain, Logger: &warns}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(warns.String(), "boolean") {
@@ -225,7 +227,7 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 	}
 
 	var forced testLogger
-	if _, err := Pack(context.Background(), PackOptions{Dir: plain, YAMLVersion: YAMLVersion11, Logger: &forced}); err != nil {
+	if _, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: plain, YAMLVersion: fyaml.YAMLVersion11, Logger: &forced}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(forced.String(), `key "on" at ci.yml:1:1 is read as boolean true under YAML 1.1`) {
@@ -234,7 +236,7 @@ func TestPack_YAMLVersion_WarnsBooleanKeys(t *testing.T) {
 
 	ignored := createTestDir(t, map[string]string{"ci.yml": "%YAML 1.1\n---\non:\n  push: {}\n"})
 	var twelve testLogger
-	if _, err := Pack(context.Background(), PackOptions{Dir: ignored, YAMLVersion: YAMLVersion12, Logger: &twelve}); err != nil {
+	if _, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: ignored, YAMLVersion: fyaml.YAMLVersion12, Logger: &twelve}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(twelve.String(), "boolean") {
@@ -248,11 +250,11 @@ func TestPack_YAMLVersion_BooleanKeyWarningOnce(t *testing.T) {
 		"piece.yml": "%YAML 1.1\n---\non: true\n",
 	})
 	var warns testLogger
-	_, err := Pack(context.Background(), PackOptions{
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 		Dir:         dir,
 		Chroot:      dir,
-		Anchors:     AnchorsGlobal,
-		YAMLVersion: YAMLVersion11,
+		Anchors:     fyaml.AnchorsGlobal,
+		YAMLVersion: fyaml.YAMLVersion11,
 		Logger:      &warns,
 	})
 	if err != nil {
@@ -269,7 +271,7 @@ func TestPack_YAMLVersion_BooleanKeyWarningOnce(t *testing.T) {
 
 func TestPack_InvalidYAMLVersion(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"a.yml": "a: 1\n"})
-	_, err := Pack(context.Background(), PackOptions{Dir: dir, YAMLVersion: "2.0"})
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, YAMLVersion: "2.0"})
 	if err == nil || !strings.Contains(err.Error(), "invalid YAML version") {
 		t.Fatalf("error = %v", err)
 	}

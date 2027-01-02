@@ -1,16 +1,18 @@
-package fyaml
+package fyaml_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func packAllOutputs(t *testing.T, dir string) map[string][]string {
 	t.Helper()
 	warned := map[string][]string{}
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		for _, format := range []Format{FormatYAML, FormatJSON} {
-			_, got := packWarnings(t, PackOptions{Dir: dir, Mode: mode, Format: format})
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		for _, format := range []fyaml.Format{fyaml.FormatYAML, fyaml.FormatJSON} {
+			_, got := packWarnings(t, fyaml.PackOptions{Dir: dir, Mode: mode, Format: format})
 			warned[string(mode)+"/"+string(format)] = got
 		}
 	}
@@ -103,7 +105,7 @@ func TestPack_SameNameFilesWarn(t *testing.T) {
 				}
 			}
 			if len(tt.want) > 0 {
-				got, _ := packWarnings(t, PackOptions{Dir: dir, Mode: ModeCanonical})
+				got, _ := packWarnings(t, fyaml.PackOptions{Dir: dir, Mode: fyaml.ModeCanonical})
 				if !strings.Contains(got, "yml") {
 					t.Errorf("later file did not win:\n%s", got)
 				}
@@ -237,12 +239,12 @@ func TestPack_TagClashWarns(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := createTestDir(t, tt.files)
-			merge := MergeShallow
+			merge := fyaml.MergeShallow
 			if strings.Contains(tt.name, "deep merge") {
-				merge = MergeDeep
+				merge = fyaml.MergeDeep
 			}
-			for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-				yamlOut, yamlWarn := packWarnings(t, PackOptions{Dir: dir, Mode: mode, Merge: merge})
+			for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+				yamlOut, yamlWarn := packWarnings(t, fyaml.PackOptions{Dir: dir, Mode: mode, Merge: merge})
 				if got, want := strings.Join(yamlWarn, "\n"), strings.Join(tt.wantYAML, "\n"); got != want {
 					t.Errorf("%s YAML warnings:\n%s\nwant:\n%s", mode, got, want)
 				}
@@ -253,7 +255,7 @@ func TestPack_TagClashWarns(t *testing.T) {
 					t.Errorf("%s YAML still has %s:\n%s", mode, tt.drop, yamlOut)
 				}
 
-				_, jsonWarn := packWarnings(t, PackOptions{Dir: dir, Mode: mode, Format: FormatJSON, Merge: merge})
+				_, jsonWarn := packWarnings(t, fyaml.PackOptions{Dir: dir, Mode: mode, Format: fyaml.FormatJSON, Merge: merge})
 				if got, want := strings.Join(jsonWarn, "\n"), strings.Join(tt.wantJSON, "\n"); got != want {
 					t.Errorf("%s JSON warnings:\n%s\nwant:\n%s", mode, got, want)
 				}
@@ -267,8 +269,8 @@ func TestPack_TagClashDoesNotDoubleWarnJSON(t *testing.T) {
 		"@one.yml": "!Foo\na: 1\n",
 		"@two.yml": "!Bar\nb: 2\n",
 	})
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		_, warned := packWarnings(t, PackOptions{Dir: dir, Mode: mode, Format: FormatJSON})
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		_, warned := packWarnings(t, fyaml.PackOptions{Dir: dir, Mode: mode, Format: fyaml.FormatJSON})
 		joined := strings.Join(warned, "\n")
 		if strings.Count(joined, "!Foo") != 1 {
 			t.Errorf("%s JSON mentioned !Foo %d times:\n%s", mode, strings.Count(joined, "!Foo"), joined)

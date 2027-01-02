@@ -1,9 +1,11 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_PreserveRejectsDuplicateKeys(t *testing.T) {
@@ -31,12 +33,12 @@ func TestPack_PreserveRejectsDuplicateKeys(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := createTestDir(t, tt.files)
-			for _, format := range []Format{FormatYAML, FormatJSON} {
-				_, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve, Format: format})
+			for _, format := range []fyaml.Format{fyaml.FormatYAML, fyaml.FormatJSON} {
+				_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve, Format: format})
 				if err == nil || !strings.Contains(err.Error(), tt.want) {
 					t.Fatalf("preserve %s error = %v, want %q", format, err, tt.want)
 				}
-				_, canonErr := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModeCanonical, Format: format})
+				_, canonErr := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModeCanonical, Format: format})
 				if canonErr == nil || !strings.Contains(canonErr.Error(), tt.want) {
 					t.Fatalf("canonical %s error = %v, want %q", format, canonErr, tt.want)
 				}
@@ -47,7 +49,7 @@ func TestPack_PreserveRejectsDuplicateKeys(t *testing.T) {
 
 func TestPack_PreserveDuplicateKeysMatchDefaultIdentity(t *testing.T) {
 	dir := createTestDir(t, map[string]string{"x.yml": "1: a\n0x1: b\n"})
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve})
 	if err != nil {
 		t.Fatalf("1 and 0x1 should stay one key in preserve mode: %v", err)
 	}
@@ -59,7 +61,7 @@ func TestPack_PreserveDuplicateKeysMatchDefaultIdentity(t *testing.T) {
 		"a.yml": "a: 1\n",
 		"b.yml": "a: 2\n",
 	})
-	got, err = Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve})
+	got, err = fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve})
 	if err != nil {
 		t.Fatal(err)
 	}

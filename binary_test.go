@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"bytes"
@@ -6,18 +6,20 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
-func packFiles(t *testing.T, files map[string]string, format Format, mode Mode, merge MergeStrategy, includes, anchors bool) string {
+func packFiles(t *testing.T, files map[string]string, format fyaml.Format, mode fyaml.Mode, merge fyaml.MergeStrategy, includes, anchors bool) string {
 	t.Helper()
 	dir := createTestDir(t, files)
 	opts := testOpts(dir, format, includes, false, mode, merge)
 	if anchors {
-		opts.Anchors = AnchorsGlobal
+		opts.Anchors = fyaml.AnchorsGlobal
 	} else {
-		opts.Anchors = AnchorsDocument
+		opts.Anchors = fyaml.AnchorsDocument
 	}
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -54,15 +56,15 @@ func TestPack_BinaryRepros(t *testing.T) {
 			json: "{\n  \"blob\": \"aGVsbG8=\"\n}",
 		},
 	}
-	modes := []Mode{ModeCanonical, ModePreserve}
+	modes := []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve}
 	for _, tc := range cases {
 		for _, mode := range modes {
 			t.Run(tc.name+"/"+string(mode)+"/yaml", func(t *testing.T) {
-				got := packFiles(t, map[string]string{"data.yml": tc.src}, FormatYAML, mode, MergeShallow, false, false)
+				got := packFiles(t, map[string]string{"data.yml": tc.src}, fyaml.FormatYAML, mode, fyaml.MergeShallow, false, false)
 				assertPack(t, got, tc.yaml)
 			})
 			t.Run(tc.name+"/"+string(mode)+"/json", func(t *testing.T) {
-				got := packFiles(t, map[string]string{"data.yml": tc.src}, FormatJSON, mode, MergeShallow, false, false)
+				got := packFiles(t, map[string]string{"data.yml": tc.src}, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false)
 				assertPack(t, got, tc.json)
 			})
 		}
@@ -114,11 +116,11 @@ func TestPack_Binary_NestedSequenceAndSiblings(t *testing.T) {
   "text": "aGVsbG8="
 }`
 	files := map[string]string{"data.yml": src}
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
 		t.Run(string(mode)+"/yaml", func(t *testing.T) {
 			// Preserve keeps authored order and the empty key's style.
-			if mode == ModePreserve {
-				got := packFiles(t, files, FormatYAML, mode, MergeShallow, false, false)
+			if mode == fyaml.ModePreserve {
+				got := packFiles(t, files, fyaml.FormatYAML, mode, fyaml.MergeShallow, false, false)
 				for _, piece := range []string{"!!binary gIGC", "!!binary aGVsbG8=", "name: hello", "count: 2", "enabled: true"} {
 					if !strings.Contains(got, piece) {
 						t.Fatalf("preserve YAML missing %q\n%s", piece, got)
@@ -129,10 +131,10 @@ func TestPack_Binary_NestedSequenceAndSiblings(t *testing.T) {
 				}
 				return
 			}
-			assertPack(t, packFiles(t, files, FormatYAML, mode, MergeShallow, false, false), yamlWant)
+			assertPack(t, packFiles(t, files, fyaml.FormatYAML, mode, fyaml.MergeShallow, false, false), yamlWant)
 		})
 		t.Run(string(mode)+"/json", func(t *testing.T) {
-			assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, false, false), jsonWant)
+			assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false), jsonWant)
 		})
 	}
 }
@@ -141,43 +143,43 @@ func TestPack_Binary_BlockScalar(t *testing.T) {
 	files := map[string]string{"data.yml": "wrapped: !!binary |-\n  aGVs\n  bG8=\n"}
 	yamlWant := "wrapped: !!binary |-\n  aGVs\n  bG8=\n"
 	jsonWant := "{\n  \"wrapped\": \"aGVsbG8=\"\n}"
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		assertPack(t, packFiles(t, files, FormatYAML, mode, MergeShallow, false, false), yamlWant)
-		assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, false, false), jsonWant)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		assertPack(t, packFiles(t, files, fyaml.FormatYAML, mode, fyaml.MergeShallow, false, false), yamlWant)
+		assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false), jsonWant)
 	}
 
 	clipped := map[string]string{"data.yml": "wrapped: !!binary |\n  aGVs\n  bG8=\n"}
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		got := packFiles(t, clipped, FormatYAML, mode, MergeShallow, false, false)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		got := packFiles(t, clipped, fyaml.FormatYAML, mode, fyaml.MergeShallow, false, false)
 		if !strings.Contains(got, "!!binary |") || !strings.Contains(got, "aGVs") || !strings.Contains(got, "bG8=") {
 			t.Fatalf("literal binary not passed through:\n%s", got)
 		}
-		assertPack(t, packFiles(t, clipped, FormatJSON, mode, MergeShallow, false, false), jsonWant)
+		assertPack(t, packFiles(t, clipped, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false), jsonWant)
 	}
 }
 
 func TestPack_Binary_LongTagQuotedEmptyAndInvalid(t *testing.T) {
 	longFiles := map[string]string{"data.yml": "blob: !<tag:yaml.org,2002:binary> gIGC\n"}
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		assertPack(t, packFiles(t, longFiles, FormatYAML, mode, MergeShallow, false, false), "blob: !!binary gIGC\n")
-		assertPack(t, packFiles(t, longFiles, FormatJSON, mode, MergeShallow, false, false), "{\n  \"blob\": \"gIGC\"\n}")
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		assertPack(t, packFiles(t, longFiles, fyaml.FormatYAML, mode, fyaml.MergeShallow, false, false), "blob: !!binary gIGC\n")
+		assertPack(t, packFiles(t, longFiles, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false), "{\n  \"blob\": \"gIGC\"\n}")
 	}
 
 	quoted := map[string]string{"data.yml": "blob: !!binary \"aGVsbG8=\"\n"}
-	assertPack(t, packFiles(t, quoted, FormatYAML, ModeCanonical, MergeShallow, false, false), "blob: !!binary \"aGVsbG8=\"\n")
-	assertPack(t, packFiles(t, quoted, FormatJSON, ModeCanonical, MergeShallow, false, false), "{\n  \"blob\": \"aGVsbG8=\"\n}")
+	assertPack(t, packFiles(t, quoted, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "blob: !!binary \"aGVsbG8=\"\n")
+	assertPack(t, packFiles(t, quoted, fyaml.FormatJSON, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "{\n  \"blob\": \"aGVsbG8=\"\n}")
 
 	spaced := map[string]string{"data.yml": "blob: !!binary \"aGVs bG8=\"\n"}
-	assertPack(t, packFiles(t, spaced, FormatYAML, ModeCanonical, MergeShallow, false, false), "blob: !!binary \"aGVs bG8=\"\n")
-	assertPack(t, packFiles(t, spaced, FormatJSON, ModePreserve, MergeShallow, false, false), "{\n  \"blob\": \"aGVsbG8=\"\n}")
+	assertPack(t, packFiles(t, spaced, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "blob: !!binary \"aGVs bG8=\"\n")
+	assertPack(t, packFiles(t, spaced, fyaml.FormatJSON, fyaml.ModePreserve, fyaml.MergeShallow, false, false), "{\n  \"blob\": \"aGVsbG8=\"\n}")
 
 	invalid := map[string]string{"data.yml": "blob: !!binary \"not!valid\"\n"}
-	assertPack(t, packFiles(t, invalid, FormatYAML, ModeCanonical, MergeShallow, false, false), "blob: !!binary \"not!valid\"\n")
-	assertPack(t, packFiles(t, invalid, FormatJSON, ModeCanonical, MergeShallow, false, false), "{\n  \"blob\": \"not!valid\"\n}")
+	assertPack(t, packFiles(t, invalid, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "blob: !!binary \"not!valid\"\n")
+	assertPack(t, packFiles(t, invalid, fyaml.FormatJSON, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "{\n  \"blob\": \"not!valid\"\n}")
 
 	empty := map[string]string{"data.yml": "empty: !!binary\nquoted: !!binary \"\"\n"}
-	assertPack(t, packFiles(t, empty, FormatYAML, ModeCanonical, MergeShallow, false, false), "empty: !!binary\nquoted: !!binary \"\"\n")
-	assertPack(t, packFiles(t, empty, FormatJSON, ModeCanonical, MergeShallow, false, false), "{\n  \"empty\": \"\",\n  \"quoted\": \"\"\n}")
+	assertPack(t, packFiles(t, empty, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "empty: !!binary\nquoted: !!binary \"\"\n")
+	assertPack(t, packFiles(t, empty, fyaml.FormatJSON, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "{\n  \"empty\": \"\",\n  \"quoted\": \"\"\n}")
 }
 
 func TestPack_Binary_KeyNormalisation(t *testing.T) {
@@ -195,21 +197,21 @@ func TestPack_Binary_KeyNormalisation(t *testing.T) {
   "123": "gIGC",
   "name": "plain"
 }`
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, false, false), canonYAML)
-	assertPack(t, packFiles(t, files, FormatYAML, ModePreserve, MergeShallow, false, false), preserveYAML)
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, false, false), jsonWant)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), canonYAML)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeShallow, false, false), preserveYAML)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false), jsonWant)
 	}
 }
 
 func TestPack_Binary_BinaryKey(t *testing.T) {
 	files := map[string]string{"data.yml": "!!binary gIGC: kept\nname: plain\n"}
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		got := packFiles(t, files, FormatYAML, mode, MergeShallow, false, false)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		got := packFiles(t, files, fyaml.FormatYAML, mode, fyaml.MergeShallow, false, false)
 		if !strings.Contains(got, "!!binary gIGC") || !strings.Contains(got, "name: plain") || !strings.Contains(got, "kept") {
 			t.Fatalf("binary key not preserved:\n%s", got)
 		}
-		js := packFiles(t, files, FormatJSON, mode, MergeShallow, false, false)
+		js := packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false)
 		assertPack(t, js, "{\n  \"name\": \"plain\",\n  \"gIGC\": \"kept\"\n}")
 	}
 }
@@ -230,8 +232,8 @@ func TestPack_Binary_MergeKey(t *testing.T) {
 		"  blob: !!binary gIGC\n" +
 		"  count: 1\n" +
 		"  name: extra\n"
-	assertPack(t, packFiles(t, map[string]string{"data.yml": src}, FormatYAML, ModeCanonical, MergeShallow, false, false), want)
-	assertPack(t, packFiles(t, map[string]string{"data.yml": src}, FormatJSON, ModeCanonical, MergeShallow, false, false), `{
+	assertPack(t, packFiles(t, map[string]string{"data.yml": src}, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), want)
+	assertPack(t, packFiles(t, map[string]string{"data.yml": src}, fyaml.FormatJSON, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), `{
   "base": {
     "blob": "gIGC",
     "count": 1
@@ -270,12 +272,12 @@ func TestPack_Binary_MultiDocMerge(t *testing.T) {
 		"  extra: 2\n" +
 		"  text: !!binary aGVsbG8=\n"
 	files := map[string]string{"data.yml": src}
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, false, false), shallow)
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeDeep, false, false), deep)
-	assertPack(t, packFiles(t, files, FormatYAML, ModePreserve, MergeShallow, false, false), shallow)
-	assertPack(t, packFiles(t, files, FormatYAML, ModePreserve, MergeDeep, false, false), preserveDeep)
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		assertPack(t, packFiles(t, files, FormatJSON, mode, MergeDeep, false, false), `{
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), shallow)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeDeep, false, false), deep)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeShallow, false, false), shallow)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeDeep, false, false), preserveDeep)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeDeep, false, false), `{
   "group": {
     "blob": "gIGC",
     "extra": 2,
@@ -316,17 +318,17 @@ func TestPack_Binary_TwoFileMerge(t *testing.T) {
 		"items:\n" +
 		"- !!binary aGVsbG8=\n" +
 		"- keep\n"
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, false, false), shallow)
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeDeep, false, false), deep)
-	assertPack(t, packFiles(t, files, FormatYAML, ModePreserve, MergeShallow, false, false), shallow)
-	assertPack(t, packFiles(t, files, FormatYAML, ModePreserve, MergeDeep, false, false), preserveDeep)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), shallow)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeDeep, false, false), deep)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeShallow, false, false), shallow)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeDeep, false, false), preserveDeep)
 }
 
 func TestPack_Binary_Anchors(t *testing.T) {
 	same := "defined: &payload !!binary aGVsbG8=\ncopied: *payload\n"
-	assertPack(t, packFiles(t, map[string]string{"data.yml": same}, FormatYAML, ModeCanonical, MergeShallow, false, false),
+	assertPack(t, packFiles(t, map[string]string{"data.yml": same}, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false),
 		"copied: !!binary aGVsbG8=\ndefined: !!binary aGVsbG8=\n")
-	preserve := packFiles(t, map[string]string{"data.yml": same}, FormatYAML, ModePreserve, MergeShallow, false, false)
+	preserve := packFiles(t, map[string]string{"data.yml": same}, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeShallow, false, false)
 	for _, piece := range []string{"&payload", "*payload", "!!binary aGVsbG8="} {
 		if !strings.Contains(preserve, piece) {
 			t.Fatalf("preserve YAML missing %q\n%s", piece, preserve)
@@ -335,7 +337,7 @@ func TestPack_Binary_Anchors(t *testing.T) {
 	if strings.Contains(preserve, "hello") {
 		t.Fatalf("preserve decoded binary:\n%s", preserve)
 	}
-	assertPack(t, packFiles(t, map[string]string{"data.yml": same}, FormatJSON, ModePreserve, MergeShallow, false, false),
+	assertPack(t, packFiles(t, map[string]string{"data.yml": same}, fyaml.FormatJSON, fyaml.ModePreserve, fyaml.MergeShallow, false, false),
 		"{\n  \"copied\": \"aGVsbG8=\",\n  \"defined\": \"aGVsbG8=\"\n}")
 
 	// Definition file sorts first so preserve mode sees the anchor before aliases.
@@ -359,12 +361,12 @@ func TestPack_Binary_Anchors(t *testing.T) {
 		"  count: 1\n" +
 		"text: !!binary aGVsbG8=\n" +
 		"text_copy: !!binary aGVsbG8=\n"
-	assertPack(t, packFiles(t, cross, FormatYAML, ModeCanonical, MergeShallow, false, true), want)
-	again := packFiles(t, cross, FormatYAML, ModePreserve, MergeShallow, false, true)
+	assertPack(t, packFiles(t, cross, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, true), want)
+	again := packFiles(t, cross, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeShallow, false, true)
 	if !strings.Contains(again, "!!binary gIGC") || !strings.Contains(again, "!!binary aGVsbG8=") {
 		t.Fatalf("preserve cross-file binary lost:\n%s", again)
 	}
-	js := packFiles(t, cross, FormatJSON, ModeCanonical, MergeShallow, false, true)
+	js := packFiles(t, cross, fyaml.FormatJSON, fyaml.ModeCanonical, fyaml.MergeShallow, false, true)
 	for _, piece := range []string{`"again": "gIGC"`, `"text_copy": "aGVsbG8="`, `"blob": "gIGC"`} {
 		if !strings.Contains(js, piece) {
 			t.Fatalf("JSON anchors missing %q\n%s", piece, js)
@@ -396,8 +398,8 @@ func TestPack_Binary_Includes(t *testing.T) {
 		"  wrapped: !!binary |-\n" +
 		"    aGVs\n" +
 		"    bG8=\n"
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, true, false), want)
-	preserve := packFiles(t, files, FormatYAML, ModePreserve, MergeShallow, true, false)
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, true, false), want)
+	preserve := packFiles(t, files, fyaml.FormatYAML, fyaml.ModePreserve, fyaml.MergeShallow, true, false)
 	if !strings.Contains(preserve, "!!binary gIGC") || !strings.Contains(preserve, "!!binary aGVsbG8=") || !strings.Contains(preserve, "aGVs") {
 		t.Fatalf("preserve include lost binary:\n%s", preserve)
 	}
@@ -415,8 +417,8 @@ func TestPack_Binary_Includes(t *testing.T) {
     "wrapped": "aGVsbG8="
   }
 }`
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, true, false), jsonWant)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, true, false), jsonWant)
 	}
 
 	withAnchor := map[string]string{
@@ -424,9 +426,9 @@ func TestPack_Binary_Includes(t *testing.T) {
 		"main.yml":      "item: !include inc/piece.yml\n",
 		"inc/piece.yml": "copied: *payload\n",
 	}
-	assertPack(t, packFiles(t, withAnchor, FormatYAML, ModeCanonical, MergeShallow, true, true),
+	assertPack(t, packFiles(t, withAnchor, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, true, true),
 		"inc:\n  piece:\n    copied: !!binary aGVsbG8=\nitem:\n  copied: !!binary aGVsbG8=\npayload: !!binary aGVsbG8=\n")
-	assertPack(t, packFiles(t, withAnchor, FormatJSON, ModeCanonical, MergeShallow, true, true), `{
+	assertPack(t, packFiles(t, withAnchor, fyaml.FormatJSON, fyaml.ModeCanonical, fyaml.MergeShallow, true, true), `{
   "inc": {
     "piece": {
       "copied": "aGVsbG8="
@@ -441,9 +443,9 @@ func TestPack_Binary_Includes(t *testing.T) {
 
 func TestPack_Binary_NestedDirectory(t *testing.T) {
 	files := map[string]string{"sub/item.yml": "blob: !!binary gIGC\nnote: keep\n"}
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, false, false),
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false),
 		"sub:\n  item:\n    blob: !!binary gIGC\n    note: keep\n")
-	assertPack(t, packFiles(t, files, FormatJSON, ModePreserve, MergeShallow, false, false), `{
+	assertPack(t, packFiles(t, files, fyaml.FormatJSON, fyaml.ModePreserve, fyaml.MergeShallow, false, false), `{
   "sub": {
     "item": {
       "blob": "gIGC",
@@ -458,14 +460,14 @@ func TestPack_Binary_Folded(t *testing.T) {
 	// Preserve YAML keeps the folded node; reloading it is invalid base64, so
 	// preserve mode reports that. JSON strips the whitespace in both modes.
 	files := map[string]string{"data.yml": "blob: !!binary >\n  aGVs\n  bG8=\n"}
-	assertPack(t, packFiles(t, files, FormatYAML, ModeCanonical, MergeShallow, false, false), "blob: !!binary aGVsbG8=\n")
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		assertPack(t, packFiles(t, files, FormatJSON, mode, MergeShallow, false, false), "{\n  \"blob\": \"aGVsbG8=\"\n}")
+	assertPack(t, packFiles(t, files, fyaml.FormatYAML, fyaml.ModeCanonical, fyaml.MergeShallow, false, false), "blob: !!binary aGVsbG8=\n")
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		assertPack(t, packFiles(t, files, fyaml.FormatJSON, mode, fyaml.MergeShallow, false, false), "{\n  \"blob\": \"aGVsbG8=\"\n}")
 	}
 
 	dir := createTestDir(t, files)
-	opts := testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow)
-	_, err := Pack(context.Background(), opts)
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModePreserve, fyaml.MergeShallow)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil || !strings.Contains(err.Error(), "base64") {
 		t.Fatalf("preserve YAML of folded !!binary: got %v", err)
 	}
@@ -476,15 +478,15 @@ func TestPack_Binary_CycleStillErrors(t *testing.T) {
 		"bad.yml": "a: &a\n  b: *a\n  blob: !!binary gIGC\n",
 	})
 	cases := []struct {
-		format Format
-		mode   Mode
+		format fyaml.Format
+		mode   fyaml.Mode
 	}{
-		{FormatYAML, ModeCanonical},
-		{FormatJSON, ModePreserve},
+		{fyaml.FormatYAML, fyaml.ModeCanonical},
+		{fyaml.FormatJSON, fyaml.ModePreserve},
 	}
 	for _, tc := range cases {
-		opts := testOpts(dir, tc.format, false, false, tc.mode, MergeShallow)
-		_, err := Pack(context.Background(), opts)
+		opts := testOpts(dir, tc.format, false, false, tc.mode, fyaml.MergeShallow)
+		_, err := fyaml.Pack(context.Background(), opts)
 		if err == nil || !strings.Contains(err.Error(), "contains itself") {
 			t.Fatalf("%s %s: got %v", tc.mode, tc.format, err)
 		}
@@ -497,9 +499,9 @@ func TestPack_BinaryFixture_JSON(t *testing.T) {
 		t.Fatalf("read expected json: %v", err)
 	}
 	want = bytes.TrimSuffix(want, []byte("\n"))
-	for _, mode := range []Mode{ModeCanonical, ModePreserve} {
-		opts := testOpts("testdata/binary/input", FormatJSON, false, false, mode, MergeShallow)
-		got, err := Pack(context.Background(), opts)
+	for _, mode := range []fyaml.Mode{fyaml.ModeCanonical, fyaml.ModePreserve} {
+		opts := testOpts("testdata/binary/input", fyaml.FormatJSON, false, false, mode, fyaml.MergeShallow)
+		got, err := fyaml.Pack(context.Background(), opts)
 		if err != nil {
 			t.Fatalf("Pack(%s) error = %v", mode, err)
 		}

@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_ChrootRootIncludeFromDeepFile(t *testing.T) {
@@ -18,7 +20,7 @@ func TestPack_ChrootRootIncludeFromDeepFile(t *testing.T) {
 		"nested/deep/relative.yml":  "run: !include-text ../../scripts/a.sh\n",
 	})
 
-	got, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve})
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -43,10 +45,10 @@ func TestPack_ChrootRootIncludeSharedAcrossConfigs(t *testing.T) {
 
 	for _, dir := range []string{"config1", "config2"} {
 		t.Run(dir, func(t *testing.T) {
-			got, err := Pack(context.Background(), PackOptions{
+			got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 				Dir:    filepath.Join(root, dir),
 				Chroot: root,
-				Mode:   ModePreserve,
+				Mode:   fyaml.ModePreserve,
 			})
 			if err != nil {
 				t.Fatalf("Pack() error = %v", err)
@@ -57,10 +59,10 @@ func TestPack_ChrootRootIncludeSharedAcrossConfigs(t *testing.T) {
 		})
 	}
 
-	got, err := Pack(context.Background(), PackOptions{
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 		Dir:    filepath.Join(root, "config1"),
 		Chroot: root,
-		Mode:   ModePreserve,
+		Mode:   fyaml.ModePreserve,
 	})
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
@@ -93,7 +95,7 @@ func TestPack_ChrootRootIncludeEscape(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(pack, "app.yml"), []byte(tt.body), 0600); err != nil {
 				t.Fatal(err)
 			}
-			_, err := Pack(context.Background(), PackOptions{Dir: pack})
+			_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: pack})
 			if err == nil {
 				t.Fatal("expected chroot escape error")
 			}

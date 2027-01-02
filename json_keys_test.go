@@ -1,10 +1,12 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_JSONKeysMatchCanonicalYAML(t *testing.T) {
@@ -23,11 +25,11 @@ func TestPack_JSONKeysMatchCanonicalYAML(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				dir := createTestDir(t, map[string]string{"k.yml": tt.src})
-				yamlOut, err := Pack(context.Background(), PackOptions{Dir: dir, NormalizeValues: norm})
+				yamlOut, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, NormalizeValues: norm})
 				if err != nil {
 					t.Fatal(err)
 				}
-				jsonOut, err := Pack(context.Background(), PackOptions{Dir: dir, Format: FormatJSON, NormalizeValues: norm})
+				jsonOut, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Format: fyaml.FormatJSON, NormalizeValues: norm})
 				if err != nil {
 					t.Fatal(err)
 				}
