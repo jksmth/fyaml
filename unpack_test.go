@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/unpack"
 )
 
 func writeUnpackInput(t *testing.T, name, body string) string {
@@ -451,10 +452,10 @@ func TestUnpack_SelfCheckWarningsStayOnInput(t *testing.T) {
 func TestUnpack_SelfCheckFailureHook(t *testing.T) {
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n  test:\n    y: 2\n")
 	dest := unpackDest(t)
-	unpackAfterTempWrite = func(tempDir string) {
+	unpack.SetAfterTempWrite(func(tempDir string) {
 		_ = os.WriteFile(filepath.Join(tempDir, "jobs", "build.yml"), []byte("x: 99\n"), 0o600)
-	}
-	t.Cleanup(func() { unpackAfterTempWrite = nil })
+	})
+	t.Cleanup(func() { unpack.SetAfterTempWrite(nil) })
 	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest, Split: []string{"jobs"}})
 	if !errors.Is(err, ErrUnpackSelfCheck) {
 		t.Fatalf("error = %v, want ErrUnpackSelfCheck", err)
@@ -470,8 +471,8 @@ func TestUnpack_SelfCheckFailureHook(t *testing.T) {
 func TestUnpack_CanceledDuringSelfCheck(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	unpackAfterTempWrite = func(string) { cancel() }
-	t.Cleanup(func() { unpackAfterTempWrite = nil })
+	unpack.SetAfterTempWrite(func(string) { cancel() })
+	t.Cleanup(func() { unpack.SetAfterTempWrite(nil) })
 
 	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
 	_, err := Unpack(ctx, UnpackOptions{File: file, Dir: unpackDest(t)})

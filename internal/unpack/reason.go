@@ -1,4 +1,4 @@
-package fyaml
+package unpack
 
 import (
 	"fmt"
@@ -10,61 +10,61 @@ import (
 	"github.com/jksmth/fyaml/v2/internal/filetree"
 )
 
-func extractBlockReason(key, val *yaml.Node) (UnpackReason, string) {
+func extractBlockReason(key, val *yaml.Node) (Reason, string) {
 	if !isStringKey(key) {
-		return UnpackReasonNonStringKey, "non-string key"
+		return ReasonNonStringKey, "non-string key"
 	}
-	if reason, msg := unsafeNameReason(key.Value); reason != "" {
+	if reason, msg := UnsafeNameReason(key.Value); reason != "" {
 		return reason, msg
 	}
 	if nodeHasComment(key) || nodeHasComment(val) {
-		return UnpackReasonComment, "has a comment that a file or folder can't hold"
+		return ReasonComment, "has a comment that a file or folder can't hold"
 	}
 	if reason, msg := derivedKeyStay(key); reason != "" {
 		return reason, msg
 	}
 	switch val.Kind {
 	case yaml.AliasNode:
-		return UnpackReasonAlias, "alias"
+		return ReasonAlias, "alias"
 	case yaml.SequenceNode:
-		return UnpackReasonList, "list"
+		return ReasonList, "list"
 	case yaml.ScalarNode:
-		return UnpackReasonScalar, "scalar"
+		return ReasonScalar, "scalar"
 	}
 	if val.Anchor != "" {
-		return UnpackReasonAnchor, "anchor on value"
+		return ReasonAnchor, "anchor on value"
 	}
 	return "", ""
 }
 
-func fileMapStayReason(val *yaml.Node) (UnpackReason, string) {
+func fileMapStayReason(val *yaml.Node) (Reason, string) {
 	if val == nil || val.Kind != yaml.MappingNode {
 		return "", ""
 	}
 	if len(val.Content) == 0 {
-		return UnpackReasonEmptyMap, "empty map"
+		return ReasonEmptyMap, "empty map"
 	}
 	if val.Style&yaml.FlowStyle != 0 {
-		return UnpackReasonValueStyle, "flow style can't be kept in a file"
+		return ReasonValueStyle, "flow style can't be kept in a file"
 	}
 	if mapHasExplicitTag(val) && (val.Tag == "!!map" || val.Tag == "") {
-		return UnpackReasonValueStyle, "a !!map tag can't be kept in a file"
+		return ReasonValueStyle, "a !!map tag can't be kept in a file"
 	}
 	return "", ""
 }
 
-func folderMapStayReason(val *yaml.Node) (UnpackReason, string) {
+func folderMapStayReason(val *yaml.Node) (Reason, string) {
 	if val == nil || val.Kind != yaml.MappingNode {
 		return "", ""
 	}
 	if len(val.Content) == 0 {
-		return UnpackReasonEmptyMap, "empty map"
+		return ReasonEmptyMap, "empty map"
 	}
 	if val.Style&yaml.FlowStyle != 0 {
-		return UnpackReasonValueStyle, "flow style can't be kept in a folder"
+		return ReasonValueStyle, "flow style can't be kept in a folder"
 	}
 	if mapHasExplicitTag(val) {
-		return UnpackReasonValueStyle, "its tag can't be kept in a folder"
+		return ReasonValueStyle, "its tag can't be kept in a folder"
 	}
 	return "", ""
 }
@@ -107,18 +107,18 @@ func collisionMessage(name, sibling string) string {
 	return fmt.Sprintf("its file or folder name could match that of %s", sibling)
 }
 
-func derivedKeyStay(key *yaml.Node) (UnpackReason, string) {
+func derivedKeyStay(key *yaml.Node) (Reason, string) {
 	if !derivedKeyChanges(key) {
 		return "", ""
 	}
 	if key.Tag == "!!str" {
-		return UnpackReasonKeyStyle, "its tag can't be kept in a file name"
+		return ReasonKeyStyle, "its tag can't be kept in a file name"
 	}
 	switch key.Style {
 	case yaml.DoubleQuotedStyle, yaml.SingleQuotedStyle, yaml.LiteralStyle, yaml.FoldedStyle, yaml.TaggedStyle:
-		return UnpackReasonKeyStyle, "its quoting can't be kept in a file name"
+		return ReasonKeyStyle, "its quoting can't be kept in a file name"
 	}
-	return UnpackReasonKeyStyle, "a file name would quote this key"
+	return ReasonKeyStyle, "a file name would quote this key"
 }
 
 func derivedKeyChanges(key *yaml.Node) bool {
@@ -168,7 +168,7 @@ func isStringKey(key *yaml.Node) bool {
 
 // joinPath appends key to path in --split syntax. A name that --split would read
 // as more than one plain key is quoted, for example config["app.yaml"].
-func joinPath(path string, key *yaml.Node) string {
+func JoinPath(path string, key *yaml.Node) string {
 	name := key.Value
 	switch {
 	case key.Kind == yaml.AliasNode:

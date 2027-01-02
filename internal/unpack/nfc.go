@@ -1,4 +1,4 @@
-package fyaml
+package unpack
 
 import (
 	"runtime"
@@ -34,36 +34,36 @@ func windowsReservedName(name string) bool {
 	return false
 }
 
-func unsafeNameReason(name string) (UnpackReason, string) {
+func UnsafeNameReason(name string) (Reason, string) {
 	if name == "" {
-		return UnpackReasonUnsafeName, "empty key"
+		return ReasonUnsafeName, "empty key"
 	}
 	// Pack skips dotfiles and treats @ names as parent files or folders.
 	if filetree.IsDotName(name) || strings.HasPrefix(name, "@") {
-		return UnpackReasonUnsafeName, "unsafe file name"
+		return ReasonUnsafeName, "unsafe file name"
 	}
 	// Write-safety rules: a key becomes a file or folder name on disk.
 	if len(name) > 255 {
-		return UnpackReasonUnsafeName, "unsafe file name"
+		return ReasonUnsafeName, "unsafe file name"
 	}
 	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, 0) {
-		return UnpackReasonUnsafeName, "unsafe file name"
+		return ReasonUnsafeName, "unsafe file name"
 	}
 	if strings.HasSuffix(name, " ") || strings.HasSuffix(name, ".") {
-		return UnpackReasonUnsafeName, "unsafe file name"
+		return ReasonUnsafeName, "unsafe file name"
 	}
 	// Windows rejects these characters, or reads : as part of another file. They
 	// work elsewhere and keys such as build:linux are common, so only Windows
 	// keeps them in the parent file.
 	if runtime.GOOS == "windows" && strings.ContainsAny(name, `<>:"|?*`) {
-		return UnpackReasonUnsafeName, "unsafe file name on Windows"
+		return ReasonUnsafeName, "unsafe file name on Windows"
 	}
 	if windowsReservedName(name) {
-		return UnpackReasonUnsafeName, "unsafe file name"
+		return ReasonUnsafeName, "unsafe file name"
 	}
 	for _, r := range name {
 		if r == 0 || unicode.IsControl(r) {
-			return UnpackReasonUnsafeName, "unsafe file name"
+			return ReasonUnsafeName, "unsafe file name"
 		}
 	}
 	return "", ""

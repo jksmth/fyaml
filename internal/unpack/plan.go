@@ -1,4 +1,4 @@
-package fyaml
+package unpack
 
 import (
 	"fmt"
@@ -20,8 +20,8 @@ type plannedFile struct {
 
 type unpackPlan struct {
 	files      []plannedFile
-	kept       []UnpackKept
-	splits     []UnpackSplit
+	kept       []Kept
+	splits     []Split
 	reordered  []string
 	packed     *yaml.Node // the input with its keys in the order pack writes them
 	emptyRoot  bool
@@ -31,11 +31,11 @@ type unpackPlan struct {
 
 type planState struct {
 	ext       string
-	specs     [][]splitSeg
+	specs     [][]SplitSeg
 	matched   []bool
 	plan      *unpackPlan
 	aliasStay map[string]string
-	log       Logger
+	log       logger.Logger
 }
 
 type stayAlias struct {
@@ -43,7 +43,7 @@ type stayAlias struct {
 	message string
 }
 
-func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []string, log Logger) (*unpackPlan, error) {
+func planUnpack(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, log logger.Logger) (*unpackPlan, error) {
 	if log == nil {
 		log = logger.Nop()
 	}
@@ -74,7 +74,7 @@ func planUnpack(root *yaml.Node, ext string, specs [][]splitSeg, originals []str
 	}
 }
 
-func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals []string, aliasStay map[string]string, log Logger) (*unpackPlan, error) {
+func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, aliasStay map[string]string, log logger.Logger) (*unpackPlan, error) {
 	st := &planState{
 		ext:       ext,
 		specs:     specs,
@@ -84,8 +84,8 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]splitSeg, originals [
 		plan: &unpackPlan{
 			hasInclude: filetree.HasInclude(root),
 			ext:        ext,
-			kept:       []UnpackKept{},
-			splits:     []UnpackSplit{},
+			kept:       []Kept{},
+			splits:     []Split{},
 			reordered:  []string{},
 		},
 	}
@@ -149,7 +149,7 @@ func keepRootTag(root *yaml.Node, files []plannedFile, stayed *yaml.Node, extrac
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		if root.Content[i].Value == last {
 			appendMap(stayed, root.Content[i], root.Content[i+1])
-			st.keep(joinPath("", root.Content[i]), UnpackReasonValueStyle, "its tag can't be kept without a key in the parent file")
+			st.keep(JoinPath("", root.Content[i]), ReasonValueStyle, "its tag can't be kept without a key in the parent file")
 			break
 		}
 	}
@@ -201,11 +201,11 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 	match := st.matchSplit(childPath, splitOne)
 	if !match.open {
 		appendMap(stayed, key, val)
-		st.keep(childDisplay, UnpackReasonNotSelected, "not selected by --split")
+		st.keep(childDisplay, ReasonNotSelected, "not selected by --split")
 		return nil, "", nil
 	}
 	if msg, ok := st.aliasStay[childDisplay]; ok {
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonAliasOrder, msg), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonAliasOrder, msg), "", nil
 	}
 	if reason, msg := extractBlockReason(key, val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
@@ -215,7 +215,7 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 		if sibling == key.Value {
 			sibling = names[1]
 		}
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonNameCollision, collisionMessage(key.Value, sibling)), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonNameCollision, collisionMessage(key.Value, sibling)), "", nil
 	}
 	if atRoot || match.splitOne || match.deeper {
 		return st.planFolderChild(key, val, childPath, childDisplay, atRoot, splitOne, match.splitOne, stayed)
@@ -245,7 +245,7 @@ func (st *planState) matchSplit(path []string, splitOne bool) splitMatch {
 		}
 		match.open = true
 		match.deeper = true
-		if spec[len(path)].kind == segWild {
+		if spec[len(path)].Kind == SegWild {
 			match.splitOne = true
 		}
 	}
@@ -273,7 +273,7 @@ func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, ch
 	}
 	if lost {
 		st.plan.kept = st.plan.kept[:keptMark]
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonComment, "a folder would lose a comment inside it"), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonComment, "a folder would lose a comment inside it"), "", nil
 	}
 	return prefixFiles(key.Value, childFiles), key.Value + "/", nil
 }
@@ -283,9 +283,9 @@ func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, at
 		return st.planFileChild(key, val, childDisplay, stayed)
 	}
 	if childrenAreMaps(val) {
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonNotExtracted, "no child could be split"), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonNotExtracted, "no child could be split"), "", nil
 	}
-	return st.stay(stayed, key, val, childDisplay, UnpackReasonNoMapChildren, "no map children to split"), "", nil
+	return st.stay(stayed, key, val, childDisplay, ReasonNoMapChildren, "no map children to split"), "", nil
 }
 
 func childrenAreMaps(m *yaml.Node) bool {
@@ -302,7 +302,7 @@ func childrenAreMaps(m *yaml.Node) bool {
 
 func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, stayed *yaml.Node) ([]plannedFile, string, error) {
 	if len(key.Value)+len(st.ext) > 255 {
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonUnsafeName, "unsafe file name"), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonUnsafeName, "unsafe file name"), "", nil
 	}
 	if reason, msg := fileMapStayReason(val); reason != "" {
 		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
@@ -312,24 +312,24 @@ func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, sta
 		return nil, "", err
 	}
 	if lost {
-		return st.stay(stayed, key, val, childDisplay, UnpackReasonComment, "a file would lose a comment inside it"), "", nil
+		return st.stay(stayed, key, val, childDisplay, ReasonComment, "a file would lose a comment inside it"), "", nil
 	}
 	name := key.Value + st.ext
 	return []plannedFile{{Rel: name, Node: val}}, name, nil
 }
 
-func (st *planState) stay(dst, key, val *yaml.Node, path string, reason UnpackReason, msg string) []plannedFile {
+func (st *planState) stay(dst, key, val *yaml.Node, path string, reason Reason, msg string) []plannedFile {
 	appendMap(dst, key, val)
 	st.keep(path, reason, msg)
 	return nil
 }
 
-func (st *planState) keep(path string, reason UnpackReason, msg string) {
-	st.plan.kept = append(st.plan.kept, UnpackKept{Path: path, Reason: reason, Message: msg})
+func (st *planState) keep(path string, reason Reason, msg string) {
+	st.plan.kept = append(st.plan.kept, Kept{Path: path, Reason: reason, Message: msg})
 }
 
 func childPathOf(path []string, display string, key *yaml.Node) ([]string, string) {
-	return append(append([]string{}, path...), key.Value), joinPath(display, key)
+	return append(append([]string{}, path...), key.Value), JoinPath(display, key)
 }
 
 func prefixFiles(dir string, files []plannedFile) []plannedFile {
@@ -341,7 +341,7 @@ func prefixFiles(dir string, files []plannedFile) []plannedFile {
 	return out
 }
 
-func logPlan(log Logger, plan *unpackPlan) {
+func logPlan(log logger.Logger, plan *unpackPlan) {
 	for _, s := range plan.splits {
 		log.Debugf("split %s into %s", mapLabel(s.Path), strings.Join(s.Files, ", "))
 	}
@@ -396,7 +396,7 @@ func (idx planIndex) entries(m *yaml.Node, path, prefix string) []packEntry {
 		if key.Kind != yaml.ScalarNode {
 			continue
 		}
-		e := packEntry{packName: key.Value, path: joinPath(path, key), key: key, node: val}
+		e := packEntry{packName: key.Value, path: JoinPath(path, key), key: key, node: val}
 		if idx.folders[prefix+key.Value+"/"] {
 			e.folder = true
 		} else if fileName := key.Value + idx.ext; filetree.KeyFromFileName(fileName) == key.Value {
@@ -453,7 +453,7 @@ func (idx planIndex) describe(m, packed *yaml.Node, path, prefix string, plan *u
 	if len(names) == 0 {
 		return
 	}
-	plan.splits = append(plan.splits, UnpackSplit{Path: path, Files: names, Kind: UnpackSplitMap})
+	plan.splits = append(plan.splits, Split{Path: path, Files: names, Kind: SplitMap})
 	for i := 0; i < len(m.Content); i += 2 {
 		if m.Content[i] != packed.Content[i] {
 			plan.reordered = append(plan.reordered, path)
@@ -532,7 +532,7 @@ func entryPath(e packEntry, path string, match func(*yaml.Node) bool) string {
 		walkNode(e.node.Content[i], check)
 		walkNode(e.node.Content[i+1], check)
 		if found {
-			return joinPath(path, e.node.Content[i])
+			return JoinPath(path, e.node.Content[i])
 		}
 	}
 	return e.packName

@@ -1,4 +1,4 @@
-package fyaml
+package unpack
 
 import (
 	"bytes"
@@ -13,7 +13,6 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/jksmth/fyaml/v2/internal/filetree"
-	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
 func renderPlan(plan *unpackPlan) (map[string][]byte, error) {
@@ -36,33 +35,42 @@ func dumpPreserve(n *yaml.Node) ([]byte, error) {
 	return filetree.EncodeYAML(n, opts)
 }
 
-// packBackOptions are the options that pack the planned tree back.
-func packBackOptions(plan *unpackPlan, opts UnpackOptions) PackOptions {
-	includes := IncludesOn
-	if plan.hasInclude {
-		includes = IncludesOff
-	}
-	return PackOptions{Dir: opts.Dir, Mode: ModePreserve, Includes: includes, YAMLVersion: opts.YAMLVersion}
+// PackRequest is what the self-check asks Pack to pack.
+type PackRequest struct {
+	Dir         string
+	Mode        string
+	IncludesOff bool
+	YAMLVersion string
 }
 
-func buildUnpackResult(plan *unpackPlan, rendered map[string][]byte, opts UnpackOptions) *UnpackResult {
+// PackFunc packs a directory. Unpack uses it for the pack-back self-check.
+type PackFunc func(ctx context.Context, req PackRequest) ([]byte, error)
+
+// packBackOptions are the options that pack the planned tree back.
+func packBackOptions(plan *unpackPlan, opts Options) PackRequest {
+	return PackRequest{Dir: opts.Dir, Mode: "preserve", IncludesOff: plan.hasInclude, YAMLVersion: opts.YAMLVersion}
+}
+
+func buildResult(plan *unpackPlan, rendered map[string][]byte, opts Options) *Result {
 	flags := []string{"-m", "preserve"}
 	packBack := packBackOptions(plan, opts)
-	if packBack.Includes == IncludesOff {
+	if packBack.IncludesOff {
 		flags = append(flags, "--includes=false")
 	}
-	if opts.YAMLVersion != YAMLVersionAuto {
-		flags = append(flags, "--yaml-version", string(opts.YAMLVersion))
+	if opts.YAMLVersion != "auto" {
+		flags = append(flags, "--yaml-version", opts.YAMLVersion)
 	}
-	result := &UnpackResult{
+	result := &Result{
 		Files:     sortedKeys(rendered),
 		Splits:    plan.splits,
 		Kept:      plan.kept,
 		Reordered: plan.reordered,
 		EmptyRoot: plan.emptyRoot,
-		PackBack: UnpackPackBack{
-			Options: packBack,
-			Flags:   flags,
+		PackBack: PackBack{
+			Dir:         opts.Dir,
+			IncludesOff: packBack.IncludesOff,
+			YAMLVersion: opts.YAMLVersion,
+			Flags:       flags,
 		},
 	}
 	return result
@@ -84,7 +92,7 @@ func splitSummaryNames(files []string) []string {
 	return out
 }
 
-func formatUnpackSummary(result *UnpackResult) string {
+func formatSummary(result *Result) string {
 	var b strings.Builder
 	for _, s := range result.Splits {
 		fmt.Fprintf(&b, "split %s into %s\n", mapLabel(s.Path), strings.Join(splitSummaryNames(s.Files), ", "))
@@ -100,16 +108,16 @@ func formatUnpackSummary(result *UnpackResult) string {
 	for _, path := range result.Reordered {
 		fmt.Fprintf(&b, "%s: keys will be packed in file name order\n", mapLabel(path))
 	}
-	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", shellQuote(result.PackBack.Options.Dir), strings.Join(result.PackBack.Flags, " "))
+	fmt.Fprintf(&b, "pack back with: fyaml pack %s %s\n", shellQuote(result.PackBack.Dir), strings.Join(result.PackBack.Flags, " "))
 	return b.String()
 }
 
 // surprisingStay reports whether Summary prints this stay. Expected stays such
-// as a scalar or an unselected key stay in UnpackResult.Kept and in debug logs.
-func surprisingStay(reason UnpackReason) bool {
+// as a scalar or an unselected key stay in Result.Kept and in debug logs.
+func surprisingStay(reason Reason) bool {
 	switch reason {
-	case UnpackReasonNotSelected, UnpackReasonScalar, UnpackReasonList, UnpackReasonAlias,
-		UnpackReasonNoMapChildren, UnpackReasonNotExtracted:
+	case ReasonNotSelected, ReasonScalar, ReasonList, ReasonAlias,
+		ReasonNoMapChildren, ReasonNotExtracted:
 		return false
 	default:
 		return true
@@ -131,7 +139,7 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-func emptyRootFile(result *UnpackResult) string {
+func emptyRootFile(result *Result) string {
 	for _, rel := range result.Files {
 		if !strings.Contains(rel, "/") && strings.HasPrefix(rel, "@") {
 			return rel
@@ -140,7 +148,7 @@ func emptyRootFile(result *UnpackResult) string {
 	return "@.yml"
 }
 
-func formatUnpackTree(dir string, files []string) string {
+func formatTree(dir string, files []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s/\n", dir)
 	root := &treeNode{children: map[string]*treeNode{}}
@@ -193,7 +201,7 @@ func writeTree(b *strings.Builder, n *treeNode, prefix string) {
 	}
 }
 
-func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[string][]byte, plan *unpackPlan, opts UnpackOptions) error {
+func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[string][]byte, plan *unpackPlan, opts Options) error {
 	tmp, err := os.MkdirTemp("", "fyaml-unpack-*")
 	if err != nil {
 		return fmt.Errorf("failed to create temp directory: %w", err)
@@ -203,8 +211,8 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 	if err := writeFiles(tmp, rendered); err != nil {
 		return err
 	}
-	if unpackAfterTempWrite != nil {
-		unpackAfterTempWrite(tmp)
+	if afterTempWrite != nil {
+		afterTempWrite(tmp)
 	}
 
 	expectedDir, err := os.MkdirTemp("", "fyaml-unpack-expected-*")
@@ -219,10 +227,9 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 
 	packOpts := packBackOptions(plan, opts)
 	packOpts.Dir = tmp
-	packOpts.Logger = logger.Nop()
 	expectedOpts := packOpts
 	expectedOpts.Dir = expectedDir
-	if err := comparePacked(ctx, packOpts, expectedOpts, plan); err != nil {
+	if err := comparePacked(ctx, opts.Pack, packOpts, expectedOpts, plan); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("context canceled: %w", ctxErr)
 		}
@@ -235,8 +242,8 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 // the bytes. Preserve mode covers comments, styles, and order. Canonical mode
 // covers values: it expands aliases, so it shows an alias that now reads a
 // different anchor of the same name.
-func comparePacked(ctx context.Context, planned, input PackOptions, plan *unpackPlan) error {
-	got, want, err := packBoth(ctx, planned, input)
+func comparePacked(ctx context.Context, pack PackFunc, planned, input PackRequest, plan *unpackPlan) error {
+	got, want, err := packBoth(ctx, pack, planned, input)
 	if err != nil {
 		return err
 	}
@@ -252,8 +259,8 @@ func comparePacked(ctx context.Context, planned, input PackOptions, plan *unpack
 			}
 		}
 	}
-	planned.Mode, input.Mode = ModeCanonical, ModeCanonical
-	got, want, err = packBoth(ctx, planned, input)
+	planned.Mode, input.Mode = "canonical", "canonical"
+	got, want, err = packBoth(ctx, pack, planned, input)
 	if err != nil {
 		return err
 	}
@@ -301,7 +308,7 @@ func sortedLines(data []byte) []string {
 
 // redump reads rendered YAML and renders it again, as a second pack would.
 func redump(data []byte) ([]byte, error) {
-	docs, err := filetree.DecodeDocuments(data, "unpack.yml", string(YAMLVersionAuto), nil)
+	docs, err := filetree.DecodeDocuments(data, "unpack.yml", "auto", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -311,11 +318,11 @@ func redump(data []byte) ([]byte, error) {
 	return dumpPreserve(docs[0])
 }
 
-func packBoth(ctx context.Context, planned, input PackOptions) (got, want []byte, err error) {
-	if got, err = Pack(ctx, planned); err != nil {
+func packBoth(ctx context.Context, pack PackFunc, planned, input PackRequest) (got, want []byte, err error) {
+	if got, err = pack(ctx, planned); err != nil {
 		return nil, nil, fmt.Errorf("packing the planned tree in %s mode: %w", planned.Mode, err)
 	}
-	if want, err = Pack(ctx, input); err != nil {
+	if want, err = pack(ctx, input); err != nil {
 		return nil, nil, fmt.Errorf("packing the input in %s mode: %w", input.Mode, err)
 	}
 	return got, want, nil
@@ -347,8 +354,8 @@ func newPackedDiff(got, want []byte) error {
 	return diff
 }
 
-// writeUnpackTree writes the planned files into dir. Dir must be new or empty.
-func writeUnpackTree(dir string, files map[string][]byte) error {
+// writeTree writes the planned files into dir. Dir must be new or empty.
+func WriteDest(dir string, files map[string][]byte) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return fmt.Errorf("failed to create destination %s: %w", dir, err)
 	}
