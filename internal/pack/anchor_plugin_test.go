@@ -16,7 +16,7 @@ func scalarNode(value string) *yaml.Node {
 func TestFyamlAnchors_ResolutionOrder(t *testing.T) {
 	regNode := scalarNode("from-registry")
 	other := scalarNode("from-other")
-	reg := &anchorRegistry{scope: anchorsGlobal, defs: []anchorDef{
+	reg := &AnchorRegistry{scope: anchorsGlobal, defs: []anchorDef{
 		{name: "name", file: "svc.yml", dir: ".", doc: 0, node: regNode},
 		{name: "other", file: "other.yml", dir: ".", node: other},
 	}}
@@ -100,22 +100,22 @@ func TestFyamlAnchors_NilRegistry(t *testing.T) {
 }
 
 func TestAnchorPlugin_ReusedAndTracksRegistry(t *testing.T) {
-	reg1 := &anchorRegistry{}
-	opts := &Options{anchorRegistry: reg1, Anchors: anchorsGlobal}
-	p1 := anchorPlugin(opts)
-	p2 := anchorPlugin(opts)
+	reg1 := &AnchorRegistry{}
+	opts := &Options{AnchorRegistry: reg1, Anchors: anchorsGlobal}
+	p1 := AnchorPlugin(opts)
+	p2 := AnchorPlugin(opts)
 	if p1 != p2 {
-		t.Fatal("anchorPlugin created a second plugin for the same Options")
+		t.Fatal("AnchorPlugin created a second plugin for the same Options")
 	}
 	if p1.registry != reg1 {
 		t.Fatal("plugin registry was not set")
 	}
 
-	reg2 := &anchorRegistry{scope: anchorsGlobal, defs: []anchorDef{{name: "n", node: scalarNode("v")}}}
-	opts.anchorRegistry = reg2
-	p3 := anchorPlugin(opts)
+	reg2 := &AnchorRegistry{scope: anchorsGlobal, defs: []anchorDef{{name: "n", node: scalarNode("v")}}}
+	opts.AnchorRegistry = reg2
+	p3 := AnchorPlugin(opts)
 	if p3 != p1 || p3.registry != reg2 {
-		t.Fatal("anchorPlugin did not refresh the registry pointer")
+		t.Fatal("AnchorPlugin did not refresh the registry pointer")
 	}
 }
 
@@ -184,8 +184,8 @@ func TestEnableAnchors_DocumentPrelude(t *testing.T) {
 					if tt.comment != "" && !strings.Contains(out, tt.comment) {
 						t.Fatalf("preserve output missing %q:\n%s", tt.comment, out)
 					}
-					if opts.anchorPlugin == nil || !reflect.DeepEqual(opts.anchorPlugin.Used(), []string{"d"}) {
-						t.Fatalf("Used = %v", opts.anchorPlugin)
+					if opts.AnchorPlugin == nil || !reflect.DeepEqual(anchorPluginOf(opts).Used(), []string{"d"}) {
+						t.Fatalf("Used = %v", opts.AnchorPlugin)
 					}
 				})
 			}
@@ -234,10 +234,10 @@ got: *base.cfg
 	if cross["port"] != 2 {
 		t.Errorf("cross-file dotted anchor port = %v, want 2", cross["port"])
 	}
-	if opts.anchorPlugin == nil || !reflect.DeepEqual(opts.anchorPlugin.Used(), []string{"base.cfg"}) {
+	if opts.AnchorPlugin == nil || !reflect.DeepEqual(anchorPluginOf(opts).Used(), []string{"base.cfg"}) {
 		used := []string(nil)
-		if opts.anchorPlugin != nil {
-			used = opts.anchorPlugin.Used()
+		if opts.AnchorPlugin != nil {
+			used = anchorPluginOf(opts).Used()
 		}
 		t.Fatalf("Used = %v, want [base.cfg]", used)
 	}

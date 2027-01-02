@@ -1,4 +1,4 @@
-package pack
+package filetree
 
 import (
 	"math"
@@ -34,7 +34,7 @@ func TestFormatFloat_KeepsFloatSpelling(t *testing.T) {
 func TestEncodeYAML_NormalizedFloatsReparseAsFloats(t *testing.T) {
 	src := "whole: 1.0\nexp: 1e3\ntiny: 1e-7\nfrac: 2.5\n" +
 		"1.0: a\n1e3: b\n1e-7: c\n2.5: d\n1: e\n"
-	resolved, err := resolveNode(parseContent(t, src), nil)
+	resolved, err := ResolveNode(parseContent(t, src), nil)
 	assertNoError(t, err)
 	got, err := EncodeYAML(resolved, &Options{NormalizeValues: true})
 	assertNoError(t, err)
@@ -47,7 +47,7 @@ func TestEncodeYAML_NormalizedFloatsReparseAsFloats(t *testing.T) {
 }
 
 func TestEncodeJSON_NormalizedFloatKeysKeepFloatSpelling(t *testing.T) {
-	resolved, err := resolveNode(parseContent(t, "1.0: a\n1e3: b\n1e-7: c\nwhole: 1.0\n"), nil)
+	resolved, err := ResolveNode(parseContent(t, "1.0: a\n1e3: b\n1e-7: c\nwhole: 1.0\n"), nil)
 	assertNoError(t, err)
 	got, err := EncodeJSON(resolved, &Options{NormalizeValues: true})
 	assertNoError(t, err)
@@ -77,7 +77,7 @@ func assertFloatsReparse(t *testing.T, doc []byte) {
 
 func assertScalarKind(t *testing.T, n *yaml.Node, want string) {
 	t.Helper()
-	v, err := scalarValue(n)
+	v, err := ScalarValue(n)
 	assertNoError(t, err)
 	switch want {
 	case "int":

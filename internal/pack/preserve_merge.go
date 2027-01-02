@@ -2,6 +2,7 @@ package pack
 
 import (
 	"fmt"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -20,50 +21,14 @@ func (e *PreserveMergeError) Error() string {
 	return fmt.Sprintf("key %q merged by << at %s cannot override the key written at %s in preserve mode; use canonical mode", e.key, e.mergeAt, e.keyAt)
 }
 
-type keyWriter struct {
-	key   *yaml.Node
-	order int
-}
+type KeyWriter = filetree.KeyWriter
+type MergeContrib = filetree.MergeContrib
 
-type mergeContrib struct {
-	key   *yaml.Node
-	val   *yaml.Node
-	order int
-}
-
-func (o *tagOrigins) nextOrder() int {
-	if o == nil {
-		return 0
-	}
-	o.seq++
-	return o.seq
-}
-
-func (o *tagOrigins) stamp(n *yaml.Node, order int) {
-	if o == nil || n == nil {
-		return
-	}
-	if o.order == nil {
-		o.order = map[*yaml.Node]int{}
-	}
-	o.order[n] = order
-	for _, child := range n.Content {
-		o.stamp(child, order)
-	}
-}
-
-func (o *tagOrigins) nodeOrder(n *yaml.Node) int {
-	if o == nil || n == nil {
-		return 0
-	}
-	return o.order[n]
-}
-
-func preserveOrigins(opts *Options) *tagOrigins {
-	if opts == nil || opts.canonical() {
+func preserveOrigins(opts *Options) *filetree.TagOrigins {
+	if opts == nil || opts.Canonical() {
 		return nil
 	}
-	return opts.origins()
+	return opts.Origins()
 }
 
 // ensureMergeState records the keys and << already on dst before another map is merged in.
@@ -72,14 +37,14 @@ func ensureMergeState(dst *yaml.Node, opts *Options, id keyID) {
 	if origins == nil || dst == nil {
 		return
 	}
-	if origins.ready[dst] {
+	if origins.Ready[dst] {
 		return
 	}
-	origins.ready[dst] = true
+	origins.Ready[dst] = true
 	for i := 0; i+1 < len(dst.Content); i += 2 {
 		key, val := dst.Content[i], dst.Content[i+1]
 		if isMergeKey(key) {
-			origins.merges[dst] = append(origins.merges[dst], mergeContrib{key: key, val: val, order: origins.nodeOrder(key)})
+			origins.Merges[dst] = append(origins.Merges[dst], filetree.MergeContrib{Key: key, Val: val, Order: origins.NodeOrder(key)})
 			continue
 		}
 		noteWriter(dst, id(key), dst, key, opts, id)
@@ -91,16 +56,16 @@ func noteWriter(dst *yaml.Node, keyID any, src, key *yaml.Node, opts *Options, i
 	if origins == nil {
 		return
 	}
-	if origins.writers[dst] == nil {
-		origins.writers[dst] = map[any]keyWriter{}
+	if origins.Writers[dst] == nil {
+		origins.Writers[dst] = map[any]filetree.KeyWriter{}
 	}
-	writer := keyWriter{key: key, order: origins.nodeOrder(key)}
-	if origins.ready[src] {
-		if w, ok := origins.writers[src][id(key)]; ok {
+	writer := filetree.KeyWriter{Key: key, Order: origins.NodeOrder(key)}
+	if origins.Ready[src] {
+		if w, ok := origins.Writers[src][id(key)]; ok {
 			writer = w
 		}
 	}
-	origins.writers[dst][keyID] = writer
+	origins.Writers[dst][keyID] = writer
 }
 
 func noteMerge(dst, key, val *yaml.Node, opts *Options) {
@@ -108,14 +73,14 @@ func noteMerge(dst, key, val *yaml.Node, opts *Options) {
 	if origins == nil {
 		return
 	}
-	origins.merges[dst] = append(origins.merges[dst], mergeContrib{key: key, val: val, order: origins.nodeOrder(key)})
+	origins.Merges[dst] = append(origins.Merges[dst], filetree.MergeContrib{Key: key, Val: val, Order: origins.NodeOrder(key)})
 }
 
 func addPreserveMerges(dst, src, srcKey, srcVal *yaml.Node, opts *Options) {
 	origins := preserveOrigins(opts)
-	if origins != nil && origins.ready[src] {
-		if len(origins.merges[src]) > 0 {
-			origins.merges[dst] = append(origins.merges[dst], origins.merges[src]...)
+	if origins != nil && origins.Ready[src] {
+		if len(origins.Merges[src]) > 0 {
+			origins.Merges[dst] = append(origins.Merges[dst], origins.Merges[src]...)
 		}
 		return
 	}
@@ -137,7 +102,7 @@ func combinePreserveMerge(dst, src, srcKey, srcVal *yaml.Node, opts *Options, id
 
 	items := append([]*yaml.Node{}, mergeItems(srcVal)...)
 	items = append(items, mergeItems(dstVal)...)
-	dst.Content[pos+1] = &yaml.Node{Kind: yaml.SequenceNode, Tag: tagSeq, Style: yaml.FlowStyle, Content: items}
+	dst.Content[pos+1] = &yaml.Node{Kind: yaml.SequenceNode, Tag: filetree.TagSeq, Style: yaml.FlowStyle, Content: items}
 }
 
 func mappingMerge(m *yaml.Node) (key, val *yaml.Node, pos int, ok bool) {
@@ -165,7 +130,7 @@ func mergeItems(val *yaml.Node) []*yaml.Node {
 // checkPreserveMerges fails when a later << would resolve differently from canonical
 // mode because an earlier file wrote the same key explicitly.
 func checkPreserveMerges(n *yaml.Node, opts *Options) error {
-	if n == nil || opts == nil || opts.canonical() {
+	if n == nil || opts == nil || opts.Canonical() {
 		return nil
 	}
 	switch n.Kind {
@@ -193,7 +158,7 @@ func checkPreserveMap(m *yaml.Node, opts *Options) error {
 	if len(contribs) == 0 {
 		return nil
 	}
-	origins := opts.origins()
+	origins := opts.Origins()
 	id := keyValue
 
 	for i := 0; i+1 < len(m.Content); i += 2 {
@@ -201,15 +166,15 @@ func checkPreserveMap(m *yaml.Node, opts *Options) error {
 		if isMergeKey(key) {
 			continue
 		}
-		writer := keyWriter{key: key}
+		writer := filetree.KeyWriter{Key: key}
 		if origins != nil {
-			writer.order = origins.nodeOrder(key)
-			if w, ok := origins.writers[m][id(key)]; ok {
+			writer.Order = origins.NodeOrder(key)
+			if w, ok := origins.Writers[m][id(key)]; ok {
 				writer = w
 			}
 		}
 		mergeKey, mergeVal, mergeOrder, ok := latestMergeValue(contribs, key, opts)
-		if !ok || mergeOrder <= writer.order {
+		if !ok || mergeOrder <= writer.Order {
 			continue
 		}
 		same, err := preserveValuesEqual(val, mergeVal, opts)
@@ -219,34 +184,34 @@ func checkPreserveMap(m *yaml.Node, opts *Options) error {
 		return &PreserveMergeError{
 			key:     key.Value,
 			mergeAt: nodeAt(fileOf(origins, mergeKey), mergeKey),
-			keyAt:   nodeAt(fileOf(origins, writer.key), writer.key),
+			keyAt:   nodeAt(fileOf(origins, writer.Key), writer.Key),
 		}
 	}
 	return nil
 }
 
-func mergeContribs(m *yaml.Node, opts *Options) []mergeContrib {
-	origins := opts.origins()
-	if origins != nil && origins.ready[m] {
-		return origins.merges[m]
+func mergeContribs(m *yaml.Node, opts *Options) []filetree.MergeContrib {
+	origins := opts.Origins()
+	if origins != nil && origins.Ready[m] {
+		return origins.Merges[m]
 	}
-	var contribs []mergeContrib
+	var contribs []filetree.MergeContrib
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if isMergeKey(m.Content[i]) {
-			contribs = append(contribs, mergeContrib{key: m.Content[i], val: m.Content[i+1], order: origins.nodeOrder(m.Content[i])})
+			contribs = append(contribs, filetree.MergeContrib{Key: m.Content[i], Val: m.Content[i+1], Order: origins.NodeOrder(m.Content[i])})
 		}
 	}
 	return contribs
 }
 
-func latestMergeValue(contribs []mergeContrib, key *yaml.Node, opts *Options) (*yaml.Node, *yaml.Node, int, bool) {
+func latestMergeValue(contribs []filetree.MergeContrib, key *yaml.Node, opts *Options) (*yaml.Node, *yaml.Node, int, bool) {
 	for i := len(contribs) - 1; i >= 0; i-- {
-		resolved, err := resolveMergeMap(contribs[i].val, opts)
+		resolved, err := resolveMergeMap(contribs[i].Val, opts)
 		if err != nil {
 			continue
 		}
 		if val, ok := resolvedKey(resolved, key); ok {
-			return contribs[i].key, val, contribs[i].order, true
+			return contribs[i].Key, val, contribs[i].Order, true
 		}
 	}
 	return nil, nil, 0, false
@@ -254,8 +219,8 @@ func latestMergeValue(contribs []mergeContrib, key *yaml.Node, opts *Options) (*
 
 func resolveMergeMap(val *yaml.Node, opts *Options) (*yaml.Node, error) {
 	m := newMapping()
-	mappingSet(m, &yaml.Node{Kind: yaml.ScalarNode, Tag: tagMerge, Value: "<<"}, val)
-	return resolveNode(m, opts.origins())
+	mappingSet(m, &yaml.Node{Kind: yaml.ScalarNode, Tag: filetree.TagMerge, Value: "<<"}, val)
+	return resolveNode(m, opts.Origins())
 }
 
 func resolvedKey(m *yaml.Node, key *yaml.Node) (*yaml.Node, bool) {
@@ -272,7 +237,7 @@ func resolvedKey(m *yaml.Node, key *yaml.Node) (*yaml.Node, bool) {
 }
 
 func preserveValuesEqual(explicit, merged *yaml.Node, opts *Options) (bool, error) {
-	left, err := resolveNode(explicit, opts.origins())
+	left, err := resolveNode(explicit, opts.Origins())
 	if err != nil {
 		return false, err
 	}
@@ -320,9 +285,9 @@ func resolvedEqual(a, b *yaml.Node) bool {
 	}
 }
 
-func fileOf(origins *tagOrigins, n *yaml.Node) string {
+func fileOf(origins *filetree.TagOrigins, n *yaml.Node) string {
 	if origins == nil || n == nil {
 		return ""
 	}
-	return origins.files[n]
+	return origins.Files[n]
 }

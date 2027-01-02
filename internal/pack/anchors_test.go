@@ -75,7 +75,7 @@ other: data`,
 				t.Fatalf("Failed to parse YAML: %v", err)
 			}
 
-			registry := &anchorRegistry{}
+			registry := &AnchorRegistry{}
 
 			opts := &Options{}
 			ctx := &collectContext{

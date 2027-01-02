@@ -4,6 +4,7 @@ package pack
 import (
 	"errors"
 	"fmt"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"path"
 	"path/filepath"
 	"sort"
@@ -42,8 +43,8 @@ func PackedAnchorLoc(n *yaml.Node, opts *Options) string {
 		return ""
 	}
 	file := ""
-	if origins := opts.origins(); origins != nil {
-		file = origins.files[n]
+	if origins := opts.Origins(); origins != nil {
+		file = origins.Files[n]
 	}
 	if file != "" {
 		return fmt.Sprintf("%s:%d:%d", file, n.Line, n.Column)
@@ -51,7 +52,7 @@ func PackedAnchorLoc(n *yaml.Node, opts *Options) string {
 	return fmt.Sprintf("%d:%d", n.Line, n.Column)
 }
 
-func (r *anchorRegistry) hasSamePlace(def anchorDef) bool {
+func (r *AnchorRegistry) hasSamePlace(def anchorDef) bool {
 	for _, prev := range r.defs {
 		if prev.name == def.name && prev.file == def.file && prev.line == def.line && prev.col == def.col {
 			return true
@@ -60,32 +61,20 @@ func (r *anchorRegistry) hasSamePlace(def anchorDef) bool {
 	return false
 }
 
-// anchorRegistry stores every collected anchor. Lookup walks outward from the
+// AnchorRegistry stores every collected anchor. Lookup walks outward from the
 // alias and uses the first level that defines the name.
-type anchorRegistry struct {
+type AnchorRegistry struct {
 	scope string
 	defs  []anchorDef
 }
 
 // collectContext holds the context for anchor collection from a single file.
 type collectContext struct {
-	registry *anchorRegistry
+	registry *AnchorRegistry
 	filePath string
 	relPath  string
 	doc      int
 	opts     *Options
-}
-
-func (o *Options) anchorScope() string {
-	if o == nil || o.Anchors == "" {
-		return anchorsGlobal
-	}
-	return o.Anchors
-}
-
-func (o *Options) sharedAnchors() bool {
-	scope := o.anchorScope()
-	return scope == anchorsFile || scope == anchorsFolder || scope == anchorsGlobal
 }
 
 // collectAnchorsFromNode walks a yaml.Node tree and records every anchor.
@@ -99,8 +88,8 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 		if rel == "" {
 			rel = ctx.filePath
 		}
-		if origins := ctx.opts.origins(); origins != nil {
-			if file, ok := origins.files[node]; ok && file != "" {
+		if origins := ctx.opts.Origins(); origins != nil {
+			if file, ok := origins.Files[node]; ok && file != "" {
 				rel = file
 			}
 		}
@@ -111,7 +100,7 @@ func collectAnchorsFromNode(node *yaml.Node, ctx *collectContext) {
 			doc:  ctx.doc,
 			line: node.Line,
 			col:  node.Column,
-			node: deepCopyNode(node, ctx.opts.origins()),
+			node: deepCopyNode(node, ctx.opts.Origins()),
 		}
 		// Including the same file twice copies the same anchor node
 		// (same name and source position). Count that as one definition.
@@ -203,7 +192,7 @@ func ambiguousAnchorError(name string, defs []anchorDef) error {
 	return fmt.Errorf("anchor %q is ambiguous: defined at %s; rename one or define it closer to where it is used", name, joinAnchorLocs(defs))
 }
 
-func (r *anchorRegistry) matching(name string, keep func(anchorDef) bool) []anchorDef {
+func (r *AnchorRegistry) matching(name string, keep func(anchorDef) bool) []anchorDef {
 	var out []anchorDef
 	for _, def := range r.defs {
 		if def.name == name && keep(def) {
@@ -218,7 +207,7 @@ func (r *anchorRegistry) matching(name string, keep func(anchorDef) bool) []anch
 // documents of the same file, the alias folder and its parents, and finally
 // the rest of the tree when the scope is global. The first level that has the
 // name wins. Two or more definitions at that level are an error.
-func (r *anchorRegistry) resolve(name, aliasFile string, aliasDoc int) (anchorDef, bool, error) {
+func (r *AnchorRegistry) resolve(name, aliasFile string, aliasDoc int) (anchorDef, bool, error) {
 	if r == nil {
 		return anchorDef{}, false, nil
 	}
@@ -282,28 +271,28 @@ func (r *anchorRegistry) resolve(name, aliasFile string, aliasDoc int) (anchorDe
 // cross-file alias can resolve once its definition has been seen.
 // A reserved tag fails at once: a missing anchor would otherwise hide the reason.
 // Include failures are left for the later pack pass, which reports the path and location.
-func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) {
-	registry := &anchorRegistry{
-		scope: opts.anchorScope(),
+func collectAnchorsFromTree(root *Node, opts *Options) (*AnchorRegistry, error) {
+	registry := &AnchorRegistry{
+		scope: opts.AnchorScope(),
 	}
-	if opts.anchorDocs == nil {
-		opts.anchorDocs = map[*yaml.Node]int{}
+	if opts.AnchorDocs == nil {
+		opts.AnchorDocs = map[*yaml.Node]int{}
 	}
 
 	allYamlFiles := collectFileNodes(root)
 
 	parseOpts := &Options{
 		Logger:                 opts.Logger,
-		Anchors:                opts.anchorScope(),
+		Anchors:                opts.AnchorScope(),
 		EnableIncludes:         opts.EnableIncludes,
 		Chroot:                 opts.Chroot,
 		PackDir:                opts.PackDir,
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
 		YAMLVersion:            opts.YAMLVersion,
-		collectingAnchors:      true,
-		anchorRegistry:         registry,
-		anchorDocs:             opts.anchorDocs,
-		tagOrigins:             opts.origins(),
+		CollectingAnchors:      true,
+		AnchorRegistry:         registry,
+		AnchorDocs:             opts.AnchorDocs,
+		TagOrigins:             opts.Origins(),
 		Indent:                 opts.Indent,
 		IndentLists:            opts.IndentLists,
 		QuotePreference:        opts.QuotePreference,
@@ -323,7 +312,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 
 			documents, err := fileNode.decodeYAMLDocuments(parseOpts)
 			if err != nil {
-				if errors.As(err, new(*ReservedTagError)) {
+				if errors.As(err, new(*filetree.ReservedTagError)) {
 					return nil, err
 				}
 				collectErr[fileNode.FullPath] = err
@@ -333,7 +322,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 			if parseOpts.EnableIncludes {
 				documents, err = fileNode.processIncludesForDocuments(documents, parseOpts)
 				if err != nil {
-					if errors.As(err, new(*ReservedTagError)) {
+					if errors.As(err, new(*filetree.ReservedTagError)) {
 						return nil, err
 					}
 					collectErr[fileNode.FullPath] = err
@@ -348,7 +337,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 				opts:     opts,
 			}
 			for _, doc := range documents {
-				ctx.doc = opts.anchorDocs[doc]
+				ctx.doc = opts.AnchorDocs[doc]
 				collectAnchorsFromNode(doc, ctx)
 			}
 			successfullyParsed[fileNode.FullPath] = true
@@ -376,7 +365,7 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 		if errors.As(collectErr[fileNode.FullPath], &includeErr) {
 			continue
 		}
-		opts.log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)
+		opts.Log().Warnf("Failed to collect anchors from %s (may have unresolved aliases or invalid YAML)", fileNode.FullPath)
 	}
 
 	// Collection parses with permissiveAnchors, which turns an alias whose
@@ -397,15 +386,15 @@ func collectAnchorsFromTree(root *Node, opts *Options) (*anchorRegistry, error) 
 // permissiveAnchors so a file can still contribute anchors when an alias is
 // unresolved. The stored copy is what a later file receives when it aliases
 // that anchor, so nested aliases must be resolved before packing.
-func refreshCollectedAnchors(files []*Node, registry *anchorRegistry, opts, parseOpts *Options) error {
+func refreshCollectedAnchors(files []*Node, registry *AnchorRegistry, opts, parseOpts *Options) error {
 	if registry == nil || len(registry.defs) == 0 {
 		return nil
 	}
 	refreshOpts := *parseOpts
-	refreshOpts.collectingAnchors = false
+	refreshOpts.CollectingAnchors = false
 	refreshOpts.Logger = nil
-	refreshOpts.anchorRegistry = registry
-	refreshOpts.anchorPlugin = nil
+	refreshOpts.AnchorRegistry = registry
+	refreshOpts.AnchorPlugin = nil
 
 	// A chain of N anchors needs at most N refresh passes when files are
 	// walked in reverse dependency order.
@@ -413,7 +402,7 @@ func refreshCollectedAnchors(files []*Node, registry *anchorRegistry, opts, pars
 		for _, fileNode := range files {
 			documents, err := fileNode.decodeYAMLDocuments(&refreshOpts)
 			if err != nil {
-				if errors.As(err, new(*ReservedTagError)) {
+				if errors.As(err, new(*filetree.ReservedTagError)) {
 					return err
 				}
 				continue
@@ -421,7 +410,7 @@ func refreshCollectedAnchors(files []*Node, registry *anchorRegistry, opts, pars
 			if refreshOpts.EnableIncludes {
 				documents, err = fileNode.processIncludesForDocuments(documents, &refreshOpts)
 				if err != nil {
-					if errors.As(err, new(*ReservedTagError)) {
+					if errors.As(err, new(*filetree.ReservedTagError)) {
 						return err
 					}
 					continue
@@ -434,7 +423,7 @@ func refreshCollectedAnchors(files []*Node, registry *anchorRegistry, opts, pars
 				opts:     opts,
 			}
 			for _, doc := range documents {
-				ctx.doc = opts.anchorDocs[doc]
+				ctx.doc = opts.AnchorDocs[doc]
 				replaceCollectedAnchors(doc, ctx)
 			}
 		}
@@ -452,15 +441,15 @@ func replaceCollectedAnchors(node *yaml.Node, ctx *collectContext) {
 		if rel == "" {
 			rel = ctx.filePath
 		}
-		if origins := ctx.opts.origins(); origins != nil {
-			if file, ok := origins.files[node]; ok && file != "" {
+		if origins := ctx.opts.Origins(); origins != nil {
+			if file, ok := origins.Files[node]; ok && file != "" {
 				rel = file
 			}
 		}
 		for i := range ctx.registry.defs {
 			def := &ctx.registry.defs[i]
 			if def.name == node.Anchor && def.file == rel && def.line == node.Line && def.col == node.Column {
-				def.node = deepCopyNode(node, ctx.opts.origins())
+				def.node = deepCopyNode(node, ctx.opts.Origins())
 				break
 			}
 		}
@@ -472,11 +461,11 @@ func replaceCollectedAnchors(node *yaml.Node, ctx *collectContext) {
 
 // deepCopyNode creates a deep copy of a yaml.Node. origins is updated for the copy.
 // Alias pointers are remapped onto the copy so the result is self-contained.
-func deepCopyNode(node *yaml.Node, origins *tagOrigins) *yaml.Node {
+func deepCopyNode(node *yaml.Node, origins *filetree.TagOrigins) *yaml.Node {
 	return copyNode(node, origins, map[*yaml.Node]*yaml.Node{})
 }
 
-func copyNode(node *yaml.Node, origins *tagOrigins, copies map[*yaml.Node]*yaml.Node) *yaml.Node {
+func copyNode(node *yaml.Node, origins *filetree.TagOrigins, copies map[*yaml.Node]*yaml.Node) *yaml.Node {
 	if node == nil {
 		return nil
 	}
@@ -486,7 +475,7 @@ func copyNode(node *yaml.Node, origins *tagOrigins, copies map[*yaml.Node]*yaml.
 
 	copied := *node
 	copies[node] = &copied
-	origins.copy(&copied, node)
+	origins.Copy(&copied, node)
 
 	if node.Content != nil {
 		copied.Content = make([]*yaml.Node, len(node.Content))

@@ -1,4 +1,4 @@
-package pack
+package filetree
 
 import "testing"
 
@@ -16,13 +16,13 @@ func TestDocumentVersions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := documentVersions([]byte(tt.in))
+			got := DocumentVersions([]byte(tt.in))
 			if len(got) != len(tt.want) {
-				t.Fatalf("documentVersions() = %#v, want %#v", got, tt.want)
+				t.Fatalf("DocumentVersions() = %#v, want %#v", got, tt.want)
 			}
 			for i := range got {
 				if got[i] != tt.want[i] {
-					t.Fatalf("documentVersions() = %#v, want %#v", got, tt.want)
+					t.Fatalf("DocumentVersions() = %#v, want %#v", got, tt.want)
 				}
 			}
 		})

@@ -26,7 +26,7 @@ func TestAnchorHint_Issue129(t *testing.T) {
 			if strings.Contains(err.Error(), "YAML/JSON syntax error") {
 				t.Fatalf("unknown anchor kept the syntax prefix: %v", err)
 			}
-			if opts.anchorHint == nil || !opts.anchorHint.built {
+			if opts.AnchorHint == nil || !anchorHintOf(opts).built {
 				t.Fatal("anchor name index was not built after an unknown alias")
 			}
 		})
@@ -48,7 +48,7 @@ func TestAnchorHint_UnknownAnchorUnchanged(t *testing.T) {
 	if strings.Contains(err.Error(), "--anchors global") {
 		t.Fatalf("error names the flag for an anchor defined nowhere: %v", err)
 	}
-	if opts.anchorHint == nil || !opts.anchorHint.built {
+	if opts.AnchorHint == nil || !anchorHintOf(opts).built {
 		t.Fatal("looking up a missing name should still build the index")
 	}
 }
@@ -91,10 +91,10 @@ func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
 	if asMapShared(t, getNestedMap(t, got, "item")["cfg"])["timeout"] != 30 {
 		t.Fatalf("local alias did not resolve: %#v", got)
 	}
-	if opts.anchorHint == nil {
+	if opts.AnchorHint == nil {
 		t.Fatal("hint policy was not installed")
 	}
-	if opts.anchorHint.built {
+	if anchorHintOf(opts).built {
 		t.Fatal("anchor name index was built for a pack that succeeded")
 	}
 
@@ -108,7 +108,7 @@ func TestAnchorHint_NotBuiltOnSuccess(t *testing.T) {
 	if !strings.Contains(out, "&d") || !strings.Contains(out, "*d") {
 		t.Fatalf("preserve output changed:\n%s", out)
 	}
-	if pres.anchorHint == nil || pres.anchorHint.built {
+	if pres.AnchorHint == nil || anchorHintOf(pres).built {
 		t.Fatal("preserve pack built the anchor name index")
 	}
 }
@@ -125,7 +125,7 @@ func TestAnchorHint_AnchorsOnUnchanged(t *testing.T) {
 	assertTimeout(t, got, "defaults")
 	item := getNestedMap(t, getNestedMap(t, got, "entities"), "item1")
 	assertTimeout(t, getNestedMap(t, item, "item"), "cfg")
-	if canon.anchorHint != nil {
+	if canon.AnchorHint != nil {
 		t.Fatal("anchors-on pack installed the hint policy")
 	}
 
@@ -138,7 +138,7 @@ func TestAnchorHint_AnchorsOnUnchanged(t *testing.T) {
 	if !strings.Contains(out, "&d") || !strings.Contains(out, "*d") || !strings.Contains(out, "timeout: 30") {
 		t.Fatalf("anchors-on preserve output:\n%s", out)
 	}
-	if pres.anchorHint != nil {
+	if pres.AnchorHint != nil {
 		t.Fatal("anchors-on preserve pack installed the hint policy")
 	}
 }
@@ -203,7 +203,7 @@ func TestAnchorHint_MergeKey(t *testing.T) {
 func TestAnchorHint_Context(t *testing.T) {
 	local := scalarNode("local")
 	var calls int
-	h := &anchorHintPolicy{build: func() map[string][]string {
+	h := &AnchorHintPolicy{build: func() map[string][]string {
 		calls++
 		return map[string][]string{"d": {"@a.yml", "use.yml", "z.yml"}}
 	}}
@@ -255,7 +255,7 @@ func TestAnchorHint_Context(t *testing.T) {
 		t.Fatalf("index rebuilt: calls=%d", calls)
 	}
 
-	fresh := &anchorHintPolicy{build: func() map[string][]string {
+	fresh := &AnchorHintPolicy{build: func() map[string][]string {
 		return map[string][]string{"d": {"a.yml", "a.yml"}}
 	}}
 	same, err := fresh.forFile("a.yml").NewAliasDataContext(yaml.AliasDataServices{})
@@ -270,7 +270,7 @@ func TestAnchorHint_Context(t *testing.T) {
 		t.Fatalf("same-file only: got (%v, %v, %v), want not found", got, found, err)
 	}
 
-	bare := &anchorHintCtx{}
+	bare := &AnchorHintCtx{}
 	if err := bare.EndDocument(); err != nil {
 		t.Fatalf("EndDocument: %v", err)
 	}
@@ -278,15 +278,15 @@ func TestAnchorHint_Context(t *testing.T) {
 	if err != nil || found || got != nil {
 		t.Fatalf("nil policy: got (%v, %v, %v)", got, found, err)
 	}
-	if anchorHintPlugin(nil, nil) != nil || anchorHintPlugin(&Options{}, &Node{}) != nil {
-		t.Fatal("anchorHintPlugin returned a plugin without a hint")
+	if AnchorHintPlugin(nil, nil) != nil || AnchorHintPlugin(&Options{}, &Node{}) != nil {
+		t.Fatal("AnchorHintPlugin returned a plugin without a hint")
 	}
 }
 
 func TestAnchorHint_IndexOnceConcurrent(t *testing.T) {
 	var calls int
 	var mu sync.Mutex
-	h := &anchorHintPolicy{build: func() map[string][]string {
+	h := &AnchorHintPolicy{build: func() map[string][]string {
 		mu.Lock()
 		calls++
 		mu.Unlock()
@@ -434,11 +434,11 @@ func TestAnchorIndex_SkipsUnsupportedYAMLVersion(t *testing.T) {
 }
 
 func TestAnchorHint_IndexNilBuild(t *testing.T) {
-	empty := &anchorHintPolicy{}
+	empty := &AnchorHintPolicy{}
 	if len(empty.index()) != 0 || !empty.built {
 		t.Fatal("nil build should yield an empty index")
 	}
-	builtNil := &anchorHintPolicy{build: func() map[string][]string { return nil }}
+	builtNil := &AnchorHintPolicy{build: func() map[string][]string { return nil }}
 	if len(builtNil.index()) != 0 || !builtNil.built {
 		t.Fatal("nil index should be replaced with an empty map")
 	}
@@ -455,7 +455,7 @@ func TestAnchorHint_LocalMergeDoesNotIndex(t *testing.T) {
 	if cfg["timeout"] != 30 || cfg["name"] != "x" {
 		t.Fatalf("merge = %#v", cfg)
 	}
-	if opts.anchorHint == nil || opts.anchorHint.built {
+	if opts.AnchorHint == nil || anchorHintOf(opts).built {
 		t.Fatal("local merge built the anchor name index")
 	}
 }

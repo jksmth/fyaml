@@ -45,10 +45,10 @@ func assertTimeout(t *testing.T, m map[interface{}]interface{}, keys ...string) 
 
 func assertUsedAnchor(t *testing.T, opts *Options, name string) {
 	t.Helper()
-	if opts.anchorPlugin == nil || !reflect.DeepEqual(opts.anchorPlugin.Used(), []string{name}) {
+	if opts.AnchorPlugin == nil || !reflect.DeepEqual(anchorPluginOf(opts).Used(), []string{name}) {
 		used := []string(nil)
-		if opts.anchorPlugin != nil {
-			used = opts.anchorPlugin.Used()
+		if opts.AnchorPlugin != nil {
+			used = anchorPluginOf(opts).Used()
 		}
 		t.Fatalf("Used = %v, want [%s]", used, name)
 	}

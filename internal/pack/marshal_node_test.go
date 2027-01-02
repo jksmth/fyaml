@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -247,7 +248,7 @@ name: on_call_service  # not a boolean`,
 	opts := &Options{
 		EnableIncludes: false,
 		Chroot:         absDir,
-		YAMLVersion:    yamlVersion11,
+		YAMLVersion:    filetree.YAMLVersion11,
 		Mode:           ModePreserve,
 		Logger:         logger.Nop(),
 	}
@@ -293,7 +294,7 @@ disabled: off  # should stay as string`,
 	opts := &Options{
 		EnableIncludes: false,
 		Chroot:         absDir,
-		YAMLVersion:    yamlVersion12,
+		YAMLVersion:    filetree.YAMLVersion12,
 		Mode:           ModePreserve,
 		Logger:         logger.Nop(),
 	}
@@ -881,7 +882,7 @@ func TestMarshal_FilenameKeysStayStrings(t *testing.T) {
 			opts := &Options{Chroot: tmpDir, Mode: mode, Logger: logger.Nop()}
 			node, err := tree.Marshal(opts)
 			assertNoError(t, err)
-			out, err := EncodeYAML(node, opts)
+			out, err := filetree.EncodeYAML(node, opts)
 			assertNoError(t, err)
 			got := string(out)
 
@@ -906,7 +907,7 @@ func TestMarshal_FilenameKeysStayStrings(t *testing.T) {
 			assertNoError(t, err)
 			node, err = tree.Marshal(opts)
 			assertNoError(t, err)
-			out, err = EncodeYAML(node, opts)
+			out, err = filetree.EncodeYAML(node, opts)
 			assertNoError(t, err)
 			legacy := string(out)
 			if !strings.Contains(legacy, `"no":`) {

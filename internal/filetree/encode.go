@@ -1,4 +1,4 @@
-package pack
+package filetree
 
 import (
 	"bytes"
@@ -78,7 +78,7 @@ func uniqueMappingKeys(n *yaml.Node) error {
 // rejectDuplicateKeys reports a mapping key repeated in one document. Keys match
 // by text, the same rule canonical mode uses when it resolves a document, so 1
 // and "1" are the same key and 1 and 0x1 are not.
-func rejectDuplicateKeys(n *yaml.Node, filePath, anchorPath string) error {
+func RejectDuplicateKeys(n *yaml.Node, filePath, anchorPath string) error {
 	key, first := duplicateKey(n, func(key *yaml.Node) any {
 		if key == nil {
 			return nil
@@ -130,7 +130,7 @@ func duplicateKey(n *yaml.Node, id keyID) (key, first *yaml.Node) {
 // EncodeYAML writes the tree returned by Marshal as YAML. In canonical mode the
 // tree is rewritten in place first; in preserve mode it is written as it is.
 func EncodeYAML(node *yaml.Node, opts *Options) ([]byte, error) {
-	if node != nil && opts.canonical() {
+	if node != nil && opts.Canonical() {
 		warnDroppedTags(node, opts, false)
 		if err := canonicalize(node, opts); err != nil {
 			return nil, err
@@ -175,9 +175,9 @@ func EncodeJSON(node *yaml.Node, opts *Options) ([]byte, error) {
 	if node == nil {
 		return []byte("null"), nil
 	}
-	if !opts.canonical() {
+	if !opts.Canonical() {
 		// Preserve mode still holds aliases and merge keys, which JSON cannot express.
-		resolved, err := resolveNode(node, opts.origins())
+		resolved, err := ResolveNode(node, opts.Origins())
 		if err != nil {
 			return nil, fmt.Errorf("failed to decode node for JSON: %w", err)
 		}
@@ -186,7 +186,7 @@ func EncodeJSON(node *yaml.Node, opts *Options) ([]byte, error) {
 
 	warnDroppedTags(node, opts, true)
 
-	if err := checkJSONValues(node, opts.origins()); err != nil {
+	if err := checkJSONValues(node, opts.Origins()); err != nil {
 		return nil, err
 	}
 
@@ -205,7 +205,7 @@ func EncodeJSON(node *yaml.Node, opts *Options) ([]byte, error) {
 // infinity or NaN is written with the same key spelling as other keys. By
 // default that spelling is the source text; NormalizeValues uses the canonical
 // YAML spelling.
-func checkJSONValues(n *yaml.Node, origins *tagOrigins) error {
+func checkJSONValues(n *yaml.Node, origins *TagOrigins) error {
 	if n == nil {
 		return nil
 	}
@@ -228,7 +228,7 @@ func checkJSONValues(n *yaml.Node, origins *tagOrigins) error {
 	if jsonNonFinite(n) {
 		file := ""
 		if origins != nil {
-			file = origins.files[n]
+			file = origins.Files[n]
 		}
 		return &JSONValueError{value: n.Value, at: nodeAt(file, n)}
 	}
@@ -240,7 +240,7 @@ func jsonNonFinite(n *yaml.Node) bool {
 	if n.Kind != yaml.ScalarNode {
 		return false
 	}
-	v, err := scalarValue(n)
+	v, err := ScalarValue(n)
 	if err != nil {
 		return false
 	}
@@ -265,7 +265,7 @@ func writeJSON(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 		buf.WriteByte(']')
 		return nil
 	default:
-		value, err := scalarValue(n)
+		value, err := ScalarValue(n)
 		if err != nil {
 			return err
 		}
@@ -285,7 +285,7 @@ func writeJSONObject(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 	entries := make([]entry, 0, len(n.Content)/2)
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		keyNode := n.Content[i]
-		id, err := scalarValue(keyNode)
+		id, err := ScalarValue(keyNode)
 		if err != nil {
 			return err
 		}
@@ -324,9 +324,9 @@ func writeJSONObject(buf *bytes.Buffer, n *yaml.Node, opts *Options) error {
 // NormalizeValues uses the normalized canonical spelling.
 func jsonKeySpelling(n *yaml.Node, opts *Options) (string, error) {
 	key := *n
-	if !opts.normalizeValues() {
+	if !opts.NormalizeValuesOn() {
 		if key.Value == "" && key.Style == 0 {
-			id, err := scalarValue(&key)
+			id, err := ScalarValue(&key)
 			if err != nil {
 				return "", err
 			}
@@ -344,8 +344,8 @@ func jsonKeySpelling(n *yaml.Node, opts *Options) (string, error) {
 
 func jsonNodeAt(opts *Options, n *yaml.Node) string {
 	file := ""
-	if origins := opts.origins(); origins != nil {
-		file = origins.files[n]
+	if origins := opts.Origins(); origins != nil {
+		file = origins.Files[n]
 	}
 	if at := nodeAt(file, n); at != "" {
 		return at

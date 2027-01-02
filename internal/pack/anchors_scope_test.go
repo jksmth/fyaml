@@ -2,6 +2,7 @@ package pack
 
 import (
 	"fmt"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"strings"
 	"testing"
 
@@ -116,15 +117,15 @@ func TestPackedAnchorLoc(t *testing.T) {
 	if got := PackedAnchorLoc(n, nil); got != "2:3" {
 		t.Fatalf("loc without origin = %q", got)
 	}
-	opts := &Options{tagOrigins: newTagOrigins()}
-	opts.tagOrigins.files[n] = "@defs.yml"
+	opts := &Options{TagOrigins: filetree.NewTagOrigins()}
+	opts.TagOrigins.Files[n] = "@defs.yml"
 	if got := PackedAnchorLoc(n, opts); got != "@defs.yml:2:3" {
 		t.Fatalf("loc with origin = %q", got)
 	}
 }
 
 func TestAnchorRegistry_Resolve(t *testing.T) {
-	reg := &anchorRegistry{scope: anchorsFolder, defs: []anchorDef{
+	reg := &AnchorRegistry{scope: anchorsFolder, defs: []anchorDef{
 		{name: "d", file: "defs.yml", dir: ".", line: 1, col: 1, node: scalarNode("plain")},
 		{name: "d", file: "@root.yml", dir: ".", line: 1, col: 1, node: scalarNode("root")},
 		{name: "d", file: "teamA/@defs.yml", dir: "teamA", line: 1, col: 1, node: scalarNode("a")},
@@ -140,7 +141,7 @@ func TestAnchorRegistry_Resolve(t *testing.T) {
 	if _, ok, err := reg.resolve("missing", "teamA/svc.yml", 0); ok || err != nil {
 		t.Fatal("missing name should not resolve")
 	}
-	if _, ok, err := (*anchorRegistry)(nil).resolve("d", "a.yml", 0); ok || err != nil {
+	if _, ok, err := (*AnchorRegistry)(nil).resolve("d", "a.yml", 0); ok || err != nil {
 		t.Fatal("nil registry should not resolve")
 	}
 	if !onAncestorChain("teamA/sub", "teamA") || !onAncestorChain("teamA", ".") || onAncestorChain("teamA", "teamA/sub") {
@@ -164,7 +165,7 @@ func TestAnchorRegistry_Resolve(t *testing.T) {
 
 func TestFyamlAnchors_FileScopeSharesDocuments(t *testing.T) {
 	node := scalarNode("one")
-	reg := &anchorRegistry{scope: anchorsFile, defs: []anchorDef{
+	reg := &AnchorRegistry{scope: anchorsFile, defs: []anchorDef{
 		{name: "d", file: "svc.yml", doc: 0, node: node},
 	}}
 	p := newFyamlAnchors(reg, anchorsFile)
@@ -189,7 +190,7 @@ func TestFyamlAnchors_FileScopeSharesDocuments(t *testing.T) {
 		t.Fatalf("nil plugin unresolved = %v", err)
 	}
 	opts := &Options{Anchors: anchorsFolder}
-	if anchorPluginForFile(opts, nil) == nil {
+	if AnchorPluginForFile(opts, nil) == nil {
 		t.Fatal("nil file should still return the plugin")
 	}
 }
@@ -211,7 +212,7 @@ func TestCollectAnchors_RelPathFallback(t *testing.T) {
 	if err := yaml.Unmarshal([]byte("a: &x 1\n"), &node); err != nil {
 		t.Fatal(err)
 	}
-	reg := &anchorRegistry{}
+	reg := &AnchorRegistry{}
 	collectAnchorsFromNode(&node, &collectContext{registry: reg, filePath: "only.yml", opts: &Options{}})
 	if len(reg.defs) != 1 || reg.defs[0].file != "only.yml" {
 		t.Fatalf("defs = %+v", reg.defs)
@@ -224,7 +225,7 @@ func TestCollectAnchors_RelPathFallback(t *testing.T) {
 }
 
 func TestAnchorHint_NilSuggestion(t *testing.T) {
-	var h *anchorHintPolicy
+	var h *AnchorHintPolicy
 	if got := h.suggestion("d", "svc.yml"); got != "use --anchors global" {
 		t.Fatalf("nil hint suggestion = %q", got)
 	}

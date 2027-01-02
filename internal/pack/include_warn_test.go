@@ -2,6 +2,7 @@ package pack
 
 import (
 	"bytes"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"strings"
 	"testing"
 
@@ -219,9 +220,9 @@ func TestWarnDisabledIncludes_JSONDirective(t *testing.T) {
 
 func dumpResult(t *testing.T, result *yaml.Node, opts *Options) string {
 	t.Helper()
-	out, err := EncodeYAML(result, opts)
+	out, err := filetree.EncodeYAML(result, opts)
 	if err != nil {
-		t.Fatalf("EncodeYAML: %v", err)
+		t.Fatalf("filetree.EncodeYAML: %v", err)
 	}
 	return string(out)
 }

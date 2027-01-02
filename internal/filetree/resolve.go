@@ -1,4 +1,4 @@
-package pack
+package filetree
 
 import (
 	"fmt"
@@ -22,9 +22,9 @@ const (
 	tagTime   = "!!timestamp"
 	tagString = "!!str"
 	tagBinary = "!!binary"
-	tagMerge  = "!!merge"
+	TagMerge  = "!!merge"
 	tagMap    = "!!map"
-	tagSeq    = "!!seq"
+	TagSeq    = "!!seq"
 )
 
 const quotedStyles = yaml.SingleQuotedStyle | yaml.DoubleQuotedStyle | yaml.LiteralStyle | yaml.FoldedStyle
@@ -32,7 +32,7 @@ const quotedStyles = yaml.SingleQuotedStyle | yaml.DoubleQuotedStyle | yaml.Lite
 // resolveNode returns a resolved copy of n. n is not modified, and no node in the
 // result is shared, so callers can merge into it and sort it in place. origins is
 // updated for the copies.
-func resolveNode(n *yaml.Node, origins *tagOrigins) (*yaml.Node, error) {
+func ResolveNode(n *yaml.Node, origins *TagOrigins) (*yaml.Node, error) {
 	r := &resolver{origins: origins, limits: loaderlimits.New(), expanding: map[*yaml.Node]bool{}}
 	out, err := r.resolve(n)
 	if err != nil {
@@ -45,7 +45,7 @@ func resolveNode(n *yaml.Node, origins *tagOrigins) (*yaml.Node, error) {
 }
 
 type resolver struct {
-	origins    *tagOrigins
+	origins    *TagOrigins
 	limits     *loaderlimits.Plugin
 	expanding  map[*yaml.Node]bool // anchored nodes currently being expanded
 	aliasDepth int
@@ -70,7 +70,7 @@ func (r *resolver) resolve(n *yaml.Node) (*yaml.Node, error) {
 	}
 
 	out := &yaml.Node{Kind: n.Kind, Tag: n.Tag, Value: n.Value, Style: n.Style, Line: n.Line, Column: n.Column}
-	r.origins.copy(out, n)
+	r.origins.Copy(out, n)
 	switch n.Kind {
 	case yaml.AliasNode:
 		if err := r.enterAlias(n); err != nil {
@@ -82,12 +82,12 @@ func (r *resolver) resolve(n *yaml.Node) (*yaml.Node, error) {
 	case yaml.ScalarNode:
 		// Callers handle merge keys before resolving, so "<<" here is only text. Without
 		// a tag (from !include-text), scalarValue would load it as a merge key.
-		if n.Tag == "" && isMergeKey(n) {
+		if n.Tag == "" && IsMergeKey(n) {
 			out.Tag = tagString
 		}
 		// Report a value that does not fit its tag (!!int abc) while the caller
 		// still knows which file it came from.
-		if _, err := scalarValue(out); err != nil {
+		if _, err := ScalarValue(out); err != nil {
 			return nil, err
 		}
 		return out, nil
@@ -149,7 +149,7 @@ func (r *resolver) entries(n *yaml.Node) ([]entry, error) {
 	var sources []*yaml.Node
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		key, value := n.Content[i], n.Content[i+1]
-		if isMergeKey(key) {
+		if IsMergeKey(key) {
 			if value.Kind == yaml.SequenceNode {
 				r.noteLostTag(value)
 				sources = value.Content
@@ -165,7 +165,7 @@ func (r *resolver) entries(n *yaml.Node) ([]entry, error) {
 		if resolved.Kind != yaml.ScalarNode {
 			return nil, nodeError(key, "cannot use a map or list as a map key")
 		}
-		id, err := scalarValue(resolved)
+		id, err := ScalarValue(resolved)
 		if err != nil {
 			return nil, err
 		}
@@ -230,7 +230,7 @@ func (r *resolver) noteLostTag(n *yaml.Node) {
 	if n.Kind == yaml.AliasNode {
 		source = n.Alias
 	}
-	if customTag(source) != "" {
+	if CustomTag(source) != "" {
 		r.lostTags = append(r.lostTags, n)
 	}
 }
@@ -284,11 +284,11 @@ func (r *resolver) reportDuplicates(n *yaml.Node) bool {
 	return found
 }
 
-func isMergeKey(n *yaml.Node) bool {
+func IsMergeKey(n *yaml.Node) bool {
 	if n.Kind != yaml.ScalarNode {
 		return false
 	}
-	return n.ShortTag() == tagMerge || n.Tag == "" && n.Value == "<<" && n.Style&quotedStyles == 0
+	return n.ShortTag() == TagMerge || n.Tag == "" && n.Value == "<<" && n.Style&quotedStyles == 0
 }
 
 func nodeError(n *yaml.Node, format string, args ...any) *yaml.LoadError {
@@ -310,7 +310,7 @@ type binaryText string
 //
 // go-yaml does not export its rules for reading numbers, booleans, and dates, so
 // those scalars are loaded one at a time to read them exactly as go-yaml does.
-func scalarValue(n *yaml.Node) (any, error) {
+func ScalarValue(n *yaml.Node) (any, error) {
 	tag := n.ShortTag()
 	if n.Tag == "" {
 		tag = "" // !include-text leaves its node untagged: the type comes from the text

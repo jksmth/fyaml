@@ -1,4 +1,4 @@
-package pack
+package filetree
 
 import (
 	"testing"

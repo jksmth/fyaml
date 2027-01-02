@@ -93,7 +93,7 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 
 	mergeTag(dst, src, opts)
 
-	preserve := opts != nil && !opts.canonical()
+	preserve := opts != nil && !opts.Canonical()
 	if preserve {
 		ensureMergeState(dst, opts, id)
 	}
@@ -132,7 +132,7 @@ func mergeMapping(dst, src *yaml.Node, opts *Options, id keyID) {
 		}
 
 		// Existing key - deep merge if both are maps, otherwise replace
-		if opts.deepMerge() {
+		if opts.DeepMerge() {
 			dstVal := dst.Content[dstKeyPos+1]
 			if dstVal.Kind == yaml.MappingNode && srcVal.Kind == yaml.MappingNode {
 				mergeMapping(dstVal, srcVal, opts, id)
@@ -200,7 +200,7 @@ func (n *Node) marshalParentNode(opts *Options) (*yaml.Node, error) {
 			mappingSet(subtree, DerivedKey(childName, opts), dv)
 		} else if child.Info.IsDir() && isMappingValue(dv) {
 			expandAliasMapping(dv)
-		} else if opts.canonical() && dv.Kind != yaml.MappingNode {
+		} else if opts.Canonical() && dv.Kind != yaml.MappingNode {
 			// The file replaces a scalar or list that an earlier file set under
 			// its name. Preserve mode keeps the earlier value.
 			*dv = *newMapping()

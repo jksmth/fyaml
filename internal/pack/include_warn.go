@@ -50,9 +50,9 @@ func warnDisabledIncludes(n *yaml.Node, file string, opts *Options) {
 	if includeSyntax(n) {
 		switch n.Tag {
 		case "!include", "!include-text":
-			opts.log().Warnf("%s at %s requires --includes to process it", n.Tag, nodeAt(file, n))
+			opts.Log().Warnf("%s at %s requires --includes to process it", n.Tag, nodeAt(file, n))
 		default:
-			opts.log().Warnf("<<include()>> at %s requires --includes to process it", nodeAt(file, n))
+			opts.Log().Warnf("<<include()>> at %s requires --includes to process it", nodeAt(file, n))
 		}
 	}
 	for _, child := range n.Content {

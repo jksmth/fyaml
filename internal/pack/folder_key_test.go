@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"testing"
 
 	"github.com/jksmth/fyaml/v2/internal/logger"
@@ -63,7 +64,7 @@ func TestFolderKey_MapAndMapStillMerge(t *testing.T) {
 	}, ModeCanonical)
 	assertNoError(t, err)
 	opts := &Options{Mode: ModeCanonical}
-	out, err := EncodeYAML(node, opts)
+	out, err := filetree.EncodeYAML(node, opts)
 	assertNoError(t, err)
 	if want := "foo:\n  a: 1\n  x:\n    y: 2\n"; string(out) != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
@@ -115,7 +116,7 @@ func TestFolderKey_AliasMapMerges(t *testing.T) {
 	}
 	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-	out, err := EncodeYAML(node, opts)
+	out, err := filetree.EncodeYAML(node, opts)
 	assertNoError(t, err)
 	if want := "v: &v {a: 1}\nfoo: {a: 1, x: {y: 2}}\n"; string(out) != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out, want)

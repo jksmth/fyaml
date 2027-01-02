@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,9 +15,9 @@ import (
 
 func TestOptions_Log(t *testing.T) {
 	t.Run("nil options", func(t *testing.T) {
-		log := (*Options)(nil).log()
+		log := (*Options)(nil).Log()
 		if log == nil {
-			t.Error("Options.log() should return a logger, not nil")
+			t.Error("Options.Log() should return a logger, not nil")
 		}
 		log.Debugf("test")
 		log.Warnf("test")
@@ -26,12 +27,12 @@ func TestOptions_Log(t *testing.T) {
 		opts := &Options{
 			EnableIncludes: false,
 			Chroot:         "/tmp",
-			YAMLVersion:    yamlVersion12,
+			YAMLVersion:    filetree.YAMLVersion12,
 			Logger:         nil,
 		}
-		log := opts.log()
+		log := opts.Log()
 		if log == nil {
-			t.Error("Options.log() should return a logger, not nil")
+			t.Error("Options.Log() should return a logger, not nil")
 		}
 		log.Debugf("test")
 		log.Warnf("test")
@@ -43,16 +44,16 @@ func TestOptions_Log(t *testing.T) {
 		opts := &Options{
 			EnableIncludes: false,
 			Chroot:         "/tmp",
-			YAMLVersion:    yamlVersion12,
+			YAMLVersion:    filetree.YAMLVersion12,
 			Logger:         testLogger,
 		}
-		log := opts.log()
+		log := opts.Log()
 		if log != testLogger {
-			t.Error("Options.log() should return the configured logger")
+			t.Error("Options.Log() should return the configured logger")
 		}
 		log.Debugf("test message")
 		if !strings.Contains(buf.String(), "test message") {
-			t.Error("Options.log() should return the configured logger that actually logs")
+			t.Error("Options.Log() should return the configured logger that actually logs")
 		}
 	})
 }
@@ -73,7 +74,7 @@ func TestMarshal_DefaultsToCanonical(t *testing.T) {
 	result, err := tree.Marshal(opts)
 	assertNoError(t, err)
 
-	out, err := EncodeYAML(result, opts)
+	out, err := filetree.EncodeYAML(result, opts)
 	assertNoError(t, err)
 	if string(out) != "a: 2\nz: 1\n" {
 		t.Errorf("Default mode should be canonical, got:\n%s", out)
@@ -91,7 +92,7 @@ func TestMarshal_NilOptsDefaultsToCanonical(t *testing.T) {
 	result, err := tree.Marshal(nil)
 	assertNoError(t, err)
 
-	out, err := EncodeYAML(result, nil)
+	out, err := filetree.EncodeYAML(result, nil)
 	assertNoError(t, err)
 	if string(out) != "a: 2\nz: 1\n" {
 		t.Errorf("nil opts should default to canonical mode, got:\n%s", out)

@@ -10,26 +10,26 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// anchorHintPolicy is the Alias-Data policy used when anchors stay document-scoped.
+// AnchorHintPolicy is the Alias-Data policy used when anchors stay document-scoped.
 // Aliases resolve against anchors defined earlier in the same document, which
 // is go-yaml's ordinary document scope. An alias that is not in that document
 // consults a name index of the pack and reports another file that defines it.
 // The index is built once, on the first unknown alias, so a pack that already
 // succeeds does not parse every file again.
-type anchorHintPolicy struct {
+type AnchorHintPolicy struct {
 	once  sync.Once
 	build func() map[string][]string
 	idx   map[string][]string
 	built bool
 }
 
-func newAnchorHint(root *Node, opts *Options) *anchorHintPolicy {
-	return &anchorHintPolicy{build: func() map[string][]string {
+func newAnchorHint(root *Node, opts *Options) *AnchorHintPolicy {
+	return &AnchorHintPolicy{build: func() map[string][]string {
 		return indexAnchorNames(root, opts)
 	}}
 }
 
-func (h *anchorHintPolicy) index() map[string][]string {
+func (h *AnchorHintPolicy) index() map[string][]string {
 	h.once.Do(func() {
 		h.built = true
 		if h.build != nil {
@@ -46,7 +46,7 @@ func (h *anchorHintPolicy) index() map[string][]string {
 // Search uses the same nearest-first order as lookup: the alias folder, then
 // each parent folder, then anywhere else. At one level the last file is named.
 // An empty result means no other file defines it.
-func (h *anchorHintPolicy) definingFile(name, current string) string {
+func (h *AnchorHintPolicy) definingFile(name, current string) string {
 	files := h.index()[name]
 	aliasDir := anchorDir(current)
 	for _, dir := range ancestorDirs(aliasDir) {
@@ -72,44 +72,44 @@ func (h *anchorHintPolicy) definingFile(name, current string) string {
 // forFile returns a plugin that attributes unknown aliases to rel, a path
 // relative to the pack directory. The path is captured per context so two
 // files can be parsed without sharing a mutable "current file".
-func (h *anchorHintPolicy) forFile(rel string) yaml.AliasDataPlugin {
-	return anchorHintFile{h: h, file: rel}
+func (h *AnchorHintPolicy) forFile(rel string) yaml.AliasDataPlugin {
+	return AnchorHintFile{h: h, file: rel}
 }
 
-// anchorHintPlugin is the per-file hint plugin, or nil when hints are off.
-func anchorHintPlugin(opts *Options, n *Node) yaml.AliasDataPlugin {
-	if opts == nil || opts.anchorHint == nil || n == nil {
+// AnchorHintPlugin is the per-file hint plugin, or nil when hints are off.
+func AnchorHintPlugin(opts *Options, n *Node) yaml.AliasDataPlugin {
+	if opts == nil || opts.AnchorHint == nil || n == nil {
 		return nil
 	}
-	return opts.anchorHint.forFile(n.packRelPath(opts))
+	return anchorHintOf(opts).forFile(n.packRelPath(opts))
 }
 
-type anchorHintFile struct {
-	h    *anchorHintPolicy
+type AnchorHintFile struct {
+	h    *AnchorHintPolicy
 	file string
 }
 
-func (f anchorHintFile) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
-	return &anchorHintCtx{h: f.h, file: f.file, cur: map[string]*yaml.Node{}, prior: map[string]*yaml.Node{}}, nil
+func (f AnchorHintFile) NewAliasDataContext(yaml.AliasDataServices) (yaml.AliasDataContext, error) {
+	return &AnchorHintCtx{h: f.h, file: f.file, cur: map[string]*yaml.Node{}, prior: map[string]*yaml.Node{}}, nil
 }
 
-type anchorHintCtx struct {
-	h          *anchorHintPolicy
+type AnchorHintCtx struct {
+	h          *AnchorHintPolicy
 	file       string
 	cur, prior map[string]*yaml.Node
 }
 
-func (c *anchorHintCtx) BeginDocument() error {
+func (c *AnchorHintCtx) BeginDocument() error {
 	c.cur = map[string]*yaml.Node{}
 	return nil
 }
 
-func (c *anchorHintCtx) DefineAnchor(name string, n *yaml.Node) error {
+func (c *AnchorHintCtx) DefineAnchor(name string, n *yaml.Node) error {
 	c.cur[name] = n
 	return nil
 }
 
-func (c *anchorHintCtx) EndDocument() error {
+func (c *AnchorHintCtx) EndDocument() error {
 	if c.prior == nil {
 		c.prior = map[string]*yaml.Node{}
 	}
@@ -119,7 +119,7 @@ func (c *anchorHintCtx) EndDocument() error {
 	return nil
 }
 
-func (c *anchorHintCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
+func (c *AnchorHintCtx) ResolveAlias(name string) (*yaml.Node, bool, error) {
 	if n, ok := c.cur[name]; ok {
 		return n, true, nil
 	}
@@ -242,7 +242,7 @@ func walkAnchors(n *yaml.Node, fn func(string)) {
 // suggestion names the --anchors value that would make the definition visible.
 // Folder scope is enough when another file in the alias folder or a parent
 // folder defines the name. A definition outside that chain needs global scope.
-func (h *anchorHintPolicy) suggestion(name, aliasFile string) string {
+func (h *AnchorHintPolicy) suggestion(name, aliasFile string) string {
 	if h == nil {
 		return "use --anchors global"
 	}
@@ -254,8 +254,8 @@ func (h *anchorHintPolicy) suggestion(name, aliasFile string) string {
 }
 
 var (
-	_ yaml.AliasDataPlugin  = anchorHintFile{}
-	_ yaml.AliasDataContext = (*anchorHintCtx)(nil)
+	_ yaml.AliasDataPlugin  = AnchorHintFile{}
+	_ yaml.AliasDataContext = (*AnchorHintCtx)(nil)
 	_ yaml.AliasDataPlugin  = permissiveAnchors{}
 	_ yaml.AliasDataContext = (*permissiveCtx)(nil)
 )

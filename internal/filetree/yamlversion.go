@@ -1,4 +1,4 @@
-package pack
+package filetree
 
 import (
 	"bytes"
@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	yamlVersionAuto = "auto"
-	yamlVersion11   = "1.1"
-	yamlVersion12   = "1.2"
+	YAMLVersionAuto = "auto"
+	YAMLVersion11   = "1.1"
+	YAMLVersion12   = "1.2"
 )
 
 // yaml11Base60Int matches YAML 1.1 base-60 integers such as 1:20 and 12:30:45.
@@ -29,26 +29,26 @@ var yamlDirectiveLine = regexp.MustCompile("^(?:\uFEFF)?%YAML[ \t]+(1\\.[0-9]{1,
 
 func (o *Options) yamlVersion() string {
 	if o == nil || o.YAMLVersion == "" {
-		return yamlVersionAuto
+		return YAMLVersionAuto
 	}
 	return o.YAMLVersion
 }
 
 // honorYAML11 reports whether a document declaring fileVersion is read as YAML 1.1.
-func (o *Options) honorYAML11(fileVersion string) bool {
+func (o *Options) HonorYAML11(fileVersion string) bool {
 	switch o.yamlVersion() {
-	case yamlVersion11:
+	case YAMLVersion11:
 		return true
-	case yamlVersion12:
+	case YAMLVersion12:
 		return false
 	default:
-		return fileVersion == yamlVersion11
+		return fileVersion == YAMLVersion11
 	}
 }
 
 // documentVersions returns the %YAML version declared for each document in data.
 // A document with no directive has an empty version. The slice includes empty documents.
-func documentVersions(data []byte) []string {
+func DocumentVersions(data []byte) []string {
 	var versions []string
 	pending := ""
 	started := false
@@ -91,17 +91,17 @@ func splitYAMLLines(data []byte) []string {
 
 // applyYAMLVersion converts YAML 1.1 booleans when this document is read as 1.1,
 // and warns about 1.1 forms that are still read as strings.
-func applyYAMLVersion(n *yaml.Node, file, fileVersion string, opts *Options, warn bool) {
-	if n == nil || !opts.honorYAML11(fileVersion) {
+func ApplyYAMLVersion(n *yaml.Node, file, fileVersion string, opts *Options, warn bool) {
+	if n == nil || !opts.HonorYAML11(fileVersion) {
 		return
 	}
-	convertYAML11Booleans(n, file, opts, warn)
+	ConvertYAML11Booleans(n, file, opts, warn)
 	if warn {
 		warnYAML11Forms(n, file, opts)
 	}
 }
 
-func convertYAML11Booleans(n *yaml.Node, file string, opts *Options, warn bool) {
+func ConvertYAML11Booleans(n *yaml.Node, file string, opts *Options, warn bool) {
 	if n == nil || n.Kind == yaml.AliasNode {
 		return
 	}
@@ -115,13 +115,13 @@ func convertYAML11Booleans(n *yaml.Node, file string, opts *Options, warn bool) 
 			if warn {
 				warnYAML11BoolKey(key, file, opts)
 			}
-			convertYAML11Booleans(key, file, opts, warn)
-			convertYAML11Booleans(n.Content[i+1], file, opts, warn)
+			ConvertYAML11Booleans(key, file, opts, warn)
+			ConvertYAML11Booleans(n.Content[i+1], file, opts, warn)
 		}
 		return
 	}
 	for _, child := range n.Content {
-		convertYAML11Booleans(child, file, opts, warn)
+		ConvertYAML11Booleans(child, file, opts, warn)
 	}
 }
 
@@ -143,10 +143,10 @@ func warnYAML11BoolKey(key *yaml.Node, file string, opts *Options) {
 	}
 	value, _ := yaml11Bool(key.Value)
 	at := nodeAt(file, key)
-	if opts != nil && !opts.noteYAML11KeyWarn(at+"\x00"+key.Value) {
+	if opts != nil && !opts.NoteYAML11KeyWarn(at+"\x00"+key.Value) {
 		return
 	}
-	opts.log().Warnf("key %q at %s is read as boolean %s under YAML 1.1", key.Value, at, strconv.FormatBool(value))
+	opts.Log().Warnf("key %q at %s is read as boolean %s under YAML 1.1", key.Value, at, strconv.FormatBool(value))
 }
 
 // yaml11BoolScalar reports whether n is an unquoted YAML 1.1 boolean spelling,
@@ -167,9 +167,9 @@ func warnYAML11Forms(n *yaml.Node, file string, opts *Options) {
 	if n == nil {
 		return
 	}
-	if n.Kind == yaml.ScalarNode && n.Style == 0 && customTag(n) == "" {
+	if n.Kind == yaml.ScalarNode && n.Style == 0 && CustomTag(n) == "" {
 		if reason := yaml11Unhonored(n.Value); reason != "" {
-			opts.log().Warnf("%s at %s is read as a string", reason, nodeAt(file, n))
+			opts.Log().Warnf("%s at %s is read as a string", reason, nodeAt(file, n))
 		}
 	}
 	for _, child := range n.Content {
@@ -190,7 +190,7 @@ func yaml11Unhonored(s string) string {
 }
 
 // documentVersion picks the version for document index i.
-func documentVersion(versions []string, i int) string {
+func DocumentVersion(versions []string, i int) string {
 	if i >= 0 && i < len(versions) {
 		return versions[i]
 	}

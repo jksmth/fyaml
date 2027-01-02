@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -263,7 +264,7 @@ func TestMarshal_DirectoryNamesKeepDots(t *testing.T) {
 			opts := &Options{Chroot: tmpDir, Mode: mode}
 			node, err := tree.Marshal(opts)
 			assertNoError(t, err)
-			out, err := EncodeYAML(node, opts)
+			out, err := filetree.EncodeYAML(node, opts)
 			assertNoError(t, err)
 			got := string(out)
 
@@ -286,7 +287,7 @@ func TestMarshal_DirectoryNamesKeepDots(t *testing.T) {
 				}
 			}
 
-			jsonOut, err := EncodeJSON(node, opts)
+			jsonOut, err := filetree.EncodeJSON(node, opts)
 			assertNoError(t, err)
 			jsonGot := string(jsonOut)
 			for _, want := range []string{`"v1.0"`, `"v1.1"`, `"a.b.c"`, `"1.0"`, `"h.j"`} {

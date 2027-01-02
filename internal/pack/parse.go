@@ -20,7 +20,7 @@ func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 		return nil, nil
 	}
 
-	opts.log().Debugf("Processing: %s", n.FullPath)
+	opts.Log().Debugf("Processing: %s", n.FullPath)
 
 	documents, err := n.decodeYAMLDocuments(opts)
 	if err != nil {
@@ -41,10 +41,10 @@ func (n *Node) parseYAMLFile(opts *Options) (*yaml.Node, error) {
 	// Preserve mode keeps <<, so each document needs an order before maps merge.
 	// Canonical mode rejects duplicate keys while resolving each document.
 	// Preserve mode keeps the authored tree, so it applies the same text rule here.
-	if opts != nil && !opts.canonical() {
-		if origins := opts.origins(); origins != nil {
+	if opts != nil && !opts.Canonical() {
+		if origins := opts.Origins(); origins != nil {
 			for _, doc := range documents {
-				origins.stamp(doc, origins.nextOrder())
+				origins.Stamp(doc, origins.NextOrder())
 			}
 		}
 		for _, doc := range documents {
@@ -81,21 +81,21 @@ func (n *Node) decodeYAMLDocuments(opts *Options) ([]*yaml.Node, error) {
 	// YAML's own rule and, on an unknown alias, reports when another file
 	// defines the name.
 	loaderOpts := []yaml.Option{}
-	if opts != nil && opts.collectingAnchors && opts.sharedAnchors() {
+	if opts != nil && opts.CollectingAnchors && opts.SharedAnchors() {
 		// Collection only needs anchor definitions. Unresolved aliases must not
 		// stop a file from contributing its anchors, including a later document.
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(permissiveAnchors{}))
-	} else if opts != nil && opts.sharedAnchors() {
-		loaderOpts = append(loaderOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
-	} else if plugin := anchorHintPlugin(opts, n); plugin != nil {
+	} else if opts != nil && opts.SharedAnchors() {
+		loaderOpts = append(loaderOpts, yaml.WithPlugin(AnchorPluginForFile(opts, n)))
+	} else if plugin := AnchorHintPlugin(opts, n); plugin != nil {
 		loaderOpts = append(loaderOpts, yaml.WithPlugin(plugin))
 	}
 
-	dirLog := opts.log()
-	if opts != nil && opts.collectingAnchors {
+	dirLog := opts.Log()
+	if opts != nil && opts.CollectingAnchors {
 		dirLog = nil
 	}
-	warn := opts == nil || !opts.collectingAnchors
+	warn := opts == nil || !opts.CollectingAnchors
 	return decodeYAMLBytes(buf, n.FullPath, n.packRelPath(opts), opts, loaderOpts, dirLog, warn, true)
 }
 
@@ -131,10 +131,10 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 		// alias in a file reached only via !include resolves against the tree
 		// anchor table when anchors are enabled (#135).
 		var loadOpts []yaml.Option
-		if opts.collectingAnchors && opts.sharedAnchors() {
+		if opts.CollectingAnchors && opts.SharedAnchors() {
 			loadOpts = append(loadOpts, yaml.WithPlugin(permissiveAnchors{}))
-		} else if opts.sharedAnchors() {
-			loadOpts = append(loadOpts, yaml.WithPlugin(anchorPluginForFile(opts, n)))
+		} else if opts.SharedAnchors() {
+			loadOpts = append(loadOpts, yaml.WithPlugin(AnchorPluginForFile(opts, n)))
 		}
 		included := func(node *yaml.Node, file, siteAnchor string) error {
 			if err := recordTags(node, file, opts); err != nil {
@@ -143,8 +143,8 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 			// An anchor written on the !include belongs to the file that wrote it,
 			// not to the included fragment.
 			if siteAnchor != "" {
-				if origins := opts.origins(); origins != nil {
-					origins.files[node] = n.packRelPath(opts)
+				if origins := opts.Origins(); origins != nil {
+					origins.Files[node] = n.packRelPath(opts)
 				}
 			}
 			return nil
@@ -157,7 +157,7 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 				}
 			}
 			versions := documentVersions(data)
-			warn := opts == nil || !opts.collectingAnchors
+			warn := opts == nil || !opts.CollectingAnchors
 			applyYAMLVersion(node, rel, documentVersion(versions, 0), opts, warn)
 			return nil
 		}
@@ -168,9 +168,9 @@ func (n *Node) processIncludesForDocuments(documents []*yaml.Node, opts *Options
 			// Document became empty after includes, skip it
 			continue
 		}
-		if opts.anchorDocs != nil && doc.Content[0] != docNode {
-			if idx, ok := opts.anchorDocs[docNode]; ok {
-				opts.anchorDocs[doc.Content[0]] = idx
+		if opts.AnchorDocs != nil && doc.Content[0] != docNode {
+			if idx, ok := opts.AnchorDocs[docNode]; ok {
+				opts.AnchorDocs[doc.Content[0]] = idx
 			}
 		}
 		validDocuments = append(validDocuments, doc.Content[0])
@@ -193,7 +193,7 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 	}
 
 	id := keyValue
-	canonical := opts.canonical()
+	canonical := opts.Canonical()
 
 	// Validate and merge all documents in a single loop
 	merged := documents[0]
@@ -202,7 +202,7 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 			return nil, fmt.Errorf("expected map for document %d, got %v in %s", i+1, doc.Kind, n.FullPath)
 		}
 		if canonical {
-			resolved, err := resolveNode(doc, opts.origins())
+			resolved, err := resolveNode(doc, opts.Origins())
 			if err != nil {
 				return nil, formatYAMLError(err, n.FullPath, n.packRelPath(opts))
 			}
@@ -220,19 +220,6 @@ func (n *Node) mergeDocuments(documents []*yaml.Node, opts *Options) (*yaml.Node
 }
 
 // yaml11Bool reports whether s is a boolean that only YAML 1.1 recognizes, and its value.
-func yaml11Bool(s string) (value, ok bool) {
-	switch s {
-	case "y", "Y", "yes", "Yes", "YES", "on", "On", "ON":
-		return true, true
-	case "n", "N", "no", "No", "NO", "off", "Off", "OFF":
-		return false, true
-	}
-	return false, false
-}
-
-// formatYAMLError formats a yaml error with position information if available.
-// Unknown-anchor errors are not syntax errors: they keep a located
-// `unknown anchor "name"` message and drop the YAML/JSON syntax prefix.
 func formatYAMLError(err error, filePath, anchorPath string) error {
 	if err == nil {
 		return nil

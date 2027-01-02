@@ -25,7 +25,7 @@ func newFolderKeyError(key *yaml.Node, folder string, opts *Options) error {
 }
 
 func keyAt(opts *Options, n *yaml.Node) string {
-	return nodeAt(fileOf(opts.origins(), n), n)
+	return nodeAt(fileOf(opts.Origins(), n), n)
 }
 
 // followAlias returns the node an alias points at. Other nodes are returned as-is.
@@ -73,30 +73,30 @@ func mappingLookupID(m *yaml.Node, want any, id keyID) (key, val *yaml.Node, ok 
 }
 
 func folderOf(opts *Options, m *yaml.Node, key any) string {
-	origins := opts.origins()
+	origins := opts.Origins()
 	if origins == nil || m == nil {
 		return ""
 	}
-	return origins.folders[m][key]
+	return origins.Folders[m][key]
 }
 
 func markFolder(opts *Options, m *yaml.Node, key any, folder string) {
-	origins := opts.origins()
+	origins := opts.Origins()
 	if origins == nil || m == nil || folder == "" {
 		return
 	}
-	if origins.folders[m] == nil {
-		origins.folders[m] = map[any]string{}
+	if origins.Folders[m] == nil {
+		origins.Folders[m] = map[any]string{}
 	}
-	origins.folders[m][key] = folder
+	origins.Folders[m][key] = folder
 }
 
 func copyFolders(opts *Options, dst, src *yaml.Node) {
-	origins := opts.origins()
+	origins := opts.Origins()
 	if origins == nil || dst == nil || src == nil {
 		return
 	}
-	for key, folder := range origins.folders[src] {
+	for key, folder := range origins.Folders[src] {
 		markFolder(opts, dst, key, folder)
 	}
 }
@@ -148,7 +148,7 @@ func checkMergedFolderClash(dst, src *yaml.Node, opts *Options, id keyID) error 
 }
 
 func checkSrcMergeFolderClash(dst, mergeVal *yaml.Node, opts *Options, id keyID) error {
-	if opts == nil || opts.canonical() {
+	if opts == nil || opts.Canonical() {
 		return nil
 	}
 	resolved, err := resolveMergeMap(mergeVal, opts)
@@ -167,7 +167,7 @@ func checkSrcMergeFolderClash(dst, mergeVal *yaml.Node, opts *Options, id keyID)
 }
 
 func checkDstMergeFolderClash(dst *yaml.Node, want any, folder string, opts *Options, id keyID) error {
-	if opts == nil || opts.canonical() || folder == "" {
+	if opts == nil || opts.Canonical() || folder == "" {
 		return nil
 	}
 	_, mergeVal, _, ok := mappingMerge(dst)

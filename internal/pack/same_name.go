@@ -36,10 +36,10 @@ func warnSameNameFiles(n *Node, opts *Options) {
 			quant = "both"
 		}
 		if files[0].rootFile() || files[0].specialCase() {
-			opts.log().Warnf("%s %s merge into the parent map; they are merged in that order, later files win", list, quant)
+			opts.Log().Warnf("%s %s merge into the parent map; they are merged in that order, later files win", list, quant)
 			continue
 		}
-		opts.log().Warnf("%s %s set key %q; they are merged in that order, later files win", list, quant, key)
+		opts.Log().Warnf("%s %s set key %q; they are merged in that order, later files win", list, quant, key)
 	}
 }
 

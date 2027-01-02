@@ -22,13 +22,13 @@ import (
 // Each registry lookup is recorded so callers can see which shared anchors
 // were actually used.
 type fyamlAnchors struct {
-	registry *anchorRegistry
+	registry *AnchorRegistry
 	scope    string
 	mu       sync.Mutex
 	used     map[string]int
 }
 
-func newFyamlAnchors(reg *anchorRegistry, scope string) *fyamlAnchors {
+func newFyamlAnchors(reg *AnchorRegistry, scope string) *fyamlAnchors {
 	return &fyamlAnchors{registry: reg, scope: scope, used: map[string]int{}}
 }
 
@@ -160,20 +160,20 @@ func (f scopedAnchorFile) NewAliasDataContext(yaml.AliasDataServices) (yaml.Alia
 	return f.p.contextFor(f.file), nil
 }
 
-// anchorPlugin returns the plugin for opts, creating it once per Options.
+// AnchorPlugin returns the plugin for opts, creating it once per Options.
 // The registry pointer is refreshed on each call so a replaced registry is visible.
 // opts must be non-nil.
-func anchorPlugin(opts *Options) *fyamlAnchors {
-	if opts.anchorPlugin == nil {
-		opts.anchorPlugin = newFyamlAnchors(opts.anchorRegistry, opts.anchorScope())
+func AnchorPlugin(opts *Options) *fyamlAnchors {
+	if opts.AnchorPlugin == nil {
+		opts.AnchorPlugin = newFyamlAnchors(anchorRegistryOf(opts), opts.AnchorScope())
 	}
-	opts.anchorPlugin.registry = opts.anchorRegistry
-	opts.anchorPlugin.scope = opts.anchorScope()
-	return opts.anchorPlugin
+	anchorPluginOf(opts).registry = anchorRegistryOf(opts)
+	anchorPluginOf(opts).scope = opts.AnchorScope()
+	return anchorPluginOf(opts)
 }
 
-func anchorPluginForFile(opts *Options, n *Node) yaml.AliasDataPlugin {
-	p := anchorPlugin(opts)
+func AnchorPluginForFile(opts *Options, n *Node) yaml.AliasDataPlugin {
+	p := AnchorPlugin(opts)
 	if n == nil {
 		return p
 	}

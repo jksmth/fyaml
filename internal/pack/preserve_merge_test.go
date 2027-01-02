@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func preservePack(t *testing.T, files map[string]string, anchors bool) (string, 
 	if err != nil {
 		return "", err
 	}
-	out, err := EncodeYAML(node, opts)
+	out, err := filetree.EncodeYAML(node, opts)
 	assertNoError(t, err)
 	return string(out), nil
 }

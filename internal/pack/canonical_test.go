@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -66,7 +67,7 @@ name: on_call_service`,
 	opts := &Options{
 		EnableIncludes: false,
 		Chroot:         absDir,
-		YAMLVersion:    yamlVersion11,
+		YAMLVersion:    filetree.YAMLVersion11,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -102,7 +103,7 @@ disabled: off`,
 	opts := &Options{
 		EnableIncludes: false,
 		Chroot:         absDir,
-		YAMLVersion:    yamlVersion12,
+		YAMLVersion:    filetree.YAMLVersion12,
 	}
 
 	tree, err := NewTree(tmpDir)
@@ -198,7 +199,7 @@ m: 3`,
 	result, err := tree.Marshal(opts)
 	assertNoError(t, err)
 
-	out, err := EncodeYAML(result, opts)
+	out, err := filetree.EncodeYAML(result, opts)
 	assertNoError(t, err)
 	outStr := string(out)
 
@@ -526,8 +527,8 @@ func marshalCanonical(t *testing.T, files map[string]string, strategy MergeStrat
 	opts := &Options{Mode: ModeCanonical, MergeStrategy: strategy}
 	node, err := tree.Marshal(opts)
 	assertNoError(t, err)
-	j, err := EncodeJSON(node, opts)
-	y, yamlErr := EncodeYAML(node, opts)
+	j, err := filetree.EncodeJSON(node, opts)
+	y, yamlErr := filetree.EncodeYAML(node, opts)
 	assertNoError(t, yamlErr)
 	if err != nil {
 		return string(y), err.Error()

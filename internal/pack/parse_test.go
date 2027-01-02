@@ -3,6 +3,7 @@ package pack
 
 import (
 	"errors"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -220,8 +221,8 @@ letter_n: n
 		name    string
 		version string
 	}{
-		{name: "yaml 1.2", version: yamlVersion12},
-		{name: "yaml 1.1", version: yamlVersion11},
+		{name: "yaml 1.2", version: filetree.YAMLVersion12},
+		{name: "yaml 1.1", version: filetree.YAMLVersion11},
 	}
 
 	for _, tt := range tests {
@@ -265,7 +266,7 @@ letter_n: n
 					t.Errorf("%s bool = %v, want %v (tag %s)", name, gotBool, wantBool, n.Tag)
 				}
 			}
-			if tt.version == yamlVersion11 {
+			if tt.version == filetree.YAMLVersion11 {
 				if _, ok := keys["true"]; !ok {
 					t.Fatal("YAML 1.1 should convert key on to true")
 				}
