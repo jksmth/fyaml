@@ -10,7 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
@@ -154,7 +154,7 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 
 	// Build the filetree
-	tree, err := filetree.NewTree(opts.Dir)
+	tree, err := pack.NewTree(opts.Dir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build filetree: %w", err)
 	}
@@ -165,18 +165,18 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	}
 
 	// Convert public types to internal types
-	mode := filetree.ModeCanonical
+	mode := pack.ModeCanonical
 	if opts.Mode == ModePreserve {
-		mode = filetree.ModePreserve
+		mode = pack.ModePreserve
 	}
 
-	mergeStrategy := filetree.MergeShallow
+	mergeStrategy := pack.MergeShallow
 	if opts.Merge == MergeDeep {
-		mergeStrategy = filetree.MergeDeep
+		mergeStrategy = pack.MergeDeep
 	}
 
 	// Create processing options
-	procOpts := &filetree.Options{
+	procOpts := &pack.Options{
 		EnableIncludes:         opts.Includes == IncludesOn,
 		Chroot:                 chroot,
 		PackDir:                absDir,
@@ -202,15 +202,15 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 	// Get the marshaled data structure (avoids circular references)
 	node, err := tree.Marshal(procOpts)
 	if err != nil {
-		var reserved *filetree.ReservedTagError
+		var reserved *pack.ReservedTagError
 		if errors.As(err, &reserved) {
 			return nil, reserved
 		}
-		var mergeConflict *filetree.PreserveMergeError
+		var mergeConflict *pack.PreserveMergeError
 		if errors.As(err, &mergeConflict) {
 			return nil, mergeConflict
 		}
-		var folderClash *filetree.FolderKeyError
+		var folderClash *pack.FolderKeyError
 		if errors.As(err, &folderClash) {
 			return nil, folderClash
 		}
@@ -284,7 +284,7 @@ func checkPreserveReadsBack(ctx context.Context, opts PackOptions, preserve []by
 
 // duplicateAnchorLocs returns a description of the first anchor name written
 // twice in n, with both line:col positions, or "" if every name is unique.
-func duplicateAnchorLocs(n *yaml.Node, opts *filetree.Options) string {
+func duplicateAnchorLocs(n *yaml.Node, opts *pack.Options) string {
 	seen := map[string]*yaml.Node{}
 	var found string
 	var walk func(*yaml.Node)
@@ -294,7 +294,7 @@ func duplicateAnchorLocs(n *yaml.Node, opts *filetree.Options) string {
 		}
 		if n.Anchor != "" {
 			if prev, ok := seen[n.Anchor]; ok {
-				found = fmt.Sprintf("%q at %s and %s", n.Anchor, filetree.PackedAnchorLoc(prev, opts), filetree.PackedAnchorLoc(n, opts))
+				found = fmt.Sprintf("%q at %s and %s", n.Anchor, pack.PackedAnchorLoc(prev, opts), pack.PackedAnchorLoc(n, opts))
 				return
 			}
 			seen[n.Anchor] = n
@@ -361,12 +361,12 @@ func handleEmptyOutput(dir string, format Format, log Logger) ([]byte, error) {
 // marshalToFormat encodes the node returned by filetree's Marshal.
 // styleOpts provides the mode, indent, indentLists, quotePreference, and lineWidth.
 // Only the mode and indent apply to JSON. Line width, quoting, and sequence style are YAML-only.
-func marshalToFormat(node *yaml.Node, format Format, styleOpts *filetree.Options) ([]byte, error) {
+func marshalToFormat(node *yaml.Node, format Format, styleOpts *pack.Options) ([]byte, error) {
 	switch format {
 	case FormatJSON:
-		return filetree.EncodeJSON(node, styleOpts)
+		return pack.EncodeJSON(node, styleOpts)
 	case FormatYAML:
-		return filetree.EncodeYAML(node, styleOpts)
+		return pack.EncodeYAML(node, styleOpts)
 	default:
 		// Should never happen due to early validation, but be safe
 		return nil, fmt.Errorf("%w: %s", ErrInvalidFormat, format)
@@ -378,7 +378,7 @@ func marshalToFormat(node *yaml.Node, format Format, styleOpts *filetree.Options
 // If validation fails and the logger is verbose, logs the invalid YAML to stderr.
 // Keys are unique by type and value, so 1 and "1" may both appear.
 func validateYAML(yamlBytes []byte, log Logger) error {
-	if err := filetree.CheckPackedYAML(yamlBytes); err != nil {
+	if err := pack.CheckPackedYAML(yamlBytes); err != nil {
 		// Log invalid YAML to stderr if verbose logging is enabled
 		if log != nil {
 			log.Debugf("Invalid YAML content:\n%s", string(yamlBytes))

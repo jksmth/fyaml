@@ -11,7 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 	"github.com/jksmth/fyaml/v2/internal/logger"
 )
 
@@ -318,9 +318,9 @@ func unpackExt(file string) (string, error) {
 	lowerExt := strings.ToLower(ext)
 	classified := strings.TrimSuffix(base, ext) + lowerExt
 	switch {
-	case lowerExt == ".json" && filetree.IsYAMLFileName(classified):
+	case lowerExt == ".json" && pack.IsYAMLFileName(classified):
 		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("%s: JSON input is not supported (unpack reads a .yml or .yaml file)", file))
-	case (lowerExt == ".yml" || lowerExt == ".yaml") && filetree.IsYAMLFileName(classified):
+	case (lowerExt == ".yml" || lowerExt == ".yaml") && pack.IsYAMLFileName(classified):
 		return lowerExt, nil
 	default:
 		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("unpack input must be a .yml or .yaml file: %s", file))
@@ -356,9 +356,9 @@ func rejectListSplits(specs [][]SplitSeg, originals []string) error {
 }
 
 func loadUnpackDocument(data []byte, filename string, version string, log logger.Logger) (*yaml.Node, error) {
-	docs, err := filetree.DecodeDocuments(data, filename, version, log)
+	docs, err := pack.DecodeDocuments(data, filename, version, log)
 	if err != nil {
-		var reserved *filetree.ReservedTagError
+		var reserved *pack.ReservedTagError
 		if errors.As(err, &reserved) {
 			return nil, unpackError{sentinel: ErrUnpackUnsupportedInput, cause: err, msg: reserved.Error()}
 		}
@@ -370,7 +370,7 @@ func loadUnpackDocument(data []byte, filename string, version string, log logger
 	if len(docs) > 1 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("multi-document input is not supported: %s", filename))
 	}
-	if key, first := filetree.DuplicateKey(docs[0]); key != nil {
+	if key, first := pack.DuplicateKey(docs[0]); key != nil {
 		return nil, unpackFail(ErrUnpackInvalidYAML, fmt.Sprintf("cannot unpack %s: line %d:%d: mapping key %q already defined at line %d", filename, key.Line, key.Column, key.Value, first.Line))
 	}
 	return docs[0], nil

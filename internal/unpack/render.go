@@ -12,7 +12,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 func renderPlan(plan *unpackPlan) (map[string][]byte, error) {
@@ -28,11 +28,11 @@ func renderPlan(plan *unpackPlan) (map[string][]byte, error) {
 }
 
 func dumpPreserve(n *yaml.Node) ([]byte, error) {
-	opts := &filetree.Options{
-		Mode:   filetree.ModePreserve,
+	opts := &pack.Options{
+		Mode:   pack.ModePreserve,
 		Indent: 2,
 	}
-	return filetree.EncodeYAML(n, opts)
+	return pack.EncodeYAML(n, opts)
 }
 
 // PackRequest is what the self-check asks Pack to pack.
@@ -308,7 +308,7 @@ func sortedLines(data []byte) []string {
 
 // redump reads rendered YAML and renders it again, as a second pack would.
 func redump(data []byte) ([]byte, error) {
-	docs, err := filetree.DecodeDocuments(data, "unpack.yml", "auto", nil)
+	docs, err := pack.DecodeDocuments(data, "unpack.yml", "auto", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -464,7 +464,7 @@ func sortedKeys(files map[string][]byte) []string {
 		keys = append(keys, k)
 	}
 	sort.Slice(keys, func(i, j int) bool {
-		return filetree.PathLess(keys[i], keys[j])
+		return pack.PathLess(keys[i], keys[j])
 	})
 	return keys
 }

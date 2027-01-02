@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 func nfcName(s string) string {
@@ -39,7 +39,7 @@ func UnsafeNameReason(name string) (Reason, string) {
 		return ReasonUnsafeName, "empty key"
 	}
 	// Pack skips dotfiles and treats @ names as parent files or folders.
-	if filetree.IsDotName(name) || strings.HasPrefix(name, "@") {
+	if pack.IsDotName(name) || strings.HasPrefix(name, "@") {
 		return ReasonUnsafeName, "unsafe file name"
 	}
 	// Write-safety rules: a key becomes a file or folder name on disk.

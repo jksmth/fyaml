@@ -11,7 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 func WriteInput(t *testing.T, name, body string) string {
@@ -30,7 +30,7 @@ func Dest(t *testing.T) string {
 
 func DecodeValue(t *testing.T, data []byte) any {
 	t.Helper()
-	docs, err := filetree.DecodeDocuments(data, "test.yml", "auto", nil)
+	docs, err := pack.DecodeDocuments(data, "test.yml", "auto", nil)
 	if err != nil {
 		t.Fatalf("decode: %v\n%s", err, data)
 	}

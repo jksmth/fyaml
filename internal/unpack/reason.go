@@ -7,7 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 func extractBlockReason(key, val *yaml.Node) (Reason, string) {
@@ -134,7 +134,7 @@ func derivedKeyChanges(key *yaml.Node) bool {
 }
 
 func derivedKeyNode(key *yaml.Node) *yaml.Node {
-	return filetree.DerivedKey(key.Value, nil)
+	return pack.DerivedKey(key.Value, nil)
 }
 
 func dumpKey(key *yaml.Node) (string, error) {
