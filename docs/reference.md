@@ -64,6 +64,7 @@ fyaml [global flags] [DIR] [flags]
 **Flags:**
 
 - `-c, --check` - Compare generated output to `--output` file or stdin (if `--output` omitted or set to `-`), exit non-zero if different
+- `--diff` - Print a unified diff on `--check` mismatch (default: false). `--diff=false` and `--no-diff` turn it off. The config key is `diff`. The environment variable is `FYAML_DIFF`.
 - `--chroot string` - Security/confinement boundary for includes (default: same as DIR)
 - `--yaml-version string` - YAML version used to read files: `auto`, `1.1`, or `1.2` (default: `auto`). `--convert-booleans` is an alias: true is `1.1`, false is `1.2`.
 - `--dir string` - Explicitly specify directory to pack (avoids subcommand conflicts)
@@ -101,6 +102,9 @@ fyaml config/ --mode preserve -o output.yml
 
 # Verify output matches file
 fyaml -o output.yml --check
+
+# Verify output matches file and print a unified diff on mismatch
+fyaml -o output.yml --check --diff
 
 # Verify output matches stdin
 fyaml --check < expected.yml
@@ -263,8 +267,10 @@ fyaml -o output.yml --check
 
 - Requires `--output` to be specified
 - Reads the existing file (if it exists)
+- Pack writes LF line endings
 - Compares byte-by-byte with generated output
-- Prints "output mismatch" to stderr if different (no output if same)
+- Prints `fyaml check: output is not up to date` to stderr if different (no output if same)
+- `--diff` also prints a unified diff to stderr on a mismatch
 - Exits with code 2 if different, exits with code 0 if same
 - Useful in CI/CD to verify configuration hasn't changed
 
@@ -280,6 +286,9 @@ fyaml -o output.yml --check
 # Verify in CI
 fyaml -o config.yml --check
 
+# Print a unified diff when the file is out of date
+fyaml -o config.yml --check --diff
+
 # Check exit code to distinguish between errors and mismatches
 fyaml -o config.yml --check
 exit_code=$?
@@ -291,6 +300,22 @@ elif [ $exit_code -ne 0 ]; then
     exit $exit_code
 fi
 ```
+
+### `--diff`
+
+Print a unified diff to stderr when `--check` finds a mismatch. Off by default. `--check` still prints `fyaml check: output is not up to date` first, then the diff.
+
+**Usage:**
+
+```bash
+fyaml -o output.yml --check --diff
+```
+
+**Default:** `false`
+
+`--diff=false` and `--no-diff` turn the flag off. The config key is `diff`. The environment variable is `FYAML_DIFF`. Precedence is flag, environment, config file, then the default.
+
+The diff is from the expected content to the packed output. Pack writes LF line endings.
 
 ### `--yaml-version`
 

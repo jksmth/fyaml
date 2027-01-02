@@ -89,18 +89,6 @@ type PackOptions struct {
 	Logger Logger
 }
 
-// CheckOptions configures how Check compares content.
-// Zero value provides default behavior (exact byte comparison, YAML format).
-type CheckOptions struct {
-	// Format specifies the format used for normalization.
-	// Defaults to FormatYAML if empty.
-	// Used to normalize empty expected content to match format-specific empty output.
-	Format Format
-
-	// Future options can be added here without breaking changes.
-	// For example: IgnoreWhitespace bool
-}
-
 // Pack compiles a directory of YAML/JSON files into a single document.
 //
 // Pack is safe for concurrent use by multiple goroutines, provided that
@@ -241,35 +229,6 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		Chroot:                 opts.Chroot,
 		Logger:                 log,
 	})
-}
-
-// Check compares generated output with expected content using exact byte comparison.
-// Returns ErrCheckMismatch if contents don't match.
-// Whitespace differences will be detected as mismatches.
-// opts.Format is used to normalize empty expected content to match format-specific empty output.
-// opts defaults to FormatYAML if Format is empty.
-func Check(generated []byte, expected []byte, opts CheckOptions) error {
-	// Apply format default
-	format := opts.Format
-	if format == "" {
-		format = FormatYAML
-	}
-
-	// Normalize empty input to match format-specific empty output
-	// JSON format returns "null\n" for empty output, YAML returns empty bytes
-	if len(expected) == 0 {
-		if format == FormatJSON {
-			expected = []byte("null\n")
-		}
-		// YAML format returns empty bytes, so no change needed
-	}
-
-	// Compare contents
-	// TODO: When adding options like IgnoreWhitespace, implement them here
-	if string(expected) != string(generated) {
-		return ErrCheckMismatch
-	}
-	return nil
 }
 
 func validateIndent(format Format, indent int) error {

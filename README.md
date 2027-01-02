@@ -93,6 +93,9 @@ fyaml config/ -o packed.yml
 
 # Check if output matches existing file (exits 2 if different)
 fyaml config/ -o packed.yml --check
+
+# Print a unified diff when the file is out of date
+fyaml config/ -o packed.yml --check --diff
 ```
 
 ### Example
@@ -250,6 +253,9 @@ fyaml config/ --normalize-values
 
 # Check if output matches existing file (exits 2 if different)
 fyaml config/ -o output.yml --check
+
+# Print a unified diff when the file is out of date
+fyaml config/ -o output.yml --check --diff
 
 # Verbose output (show files being processed)
 fyaml -v config/

@@ -531,16 +531,24 @@ func TestWriteOutput_CreateTempError(t *testing.T) {
 }
 
 func TestHandleCheck_Success(t *testing.T) {
+	packDir := createTestDir(t, map[string]string{
+		"test.yml": "test: value\n",
+	}, nil)
+	opts := fyaml.PackOptions{Dir: packDir}
+	content, err := fyaml.Pack(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("Pack() error = %v", err)
+	}
+
 	tmpDir := t.TempDir()
 	outputFile := filepath.Join(tmpDir, "output.yml")
-	content := []byte("test: value\n")
 
 	// Create existing file with matching content
 	if err := os.WriteFile(outputFile, content, 0644); err != nil {
 		t.Fatalf("Failed to create file: %v", err)
 	}
 
-	err := handleCheck(outputFile, content, "yaml")
+	err = handleCheck(outputFile, opts)
 	if err != nil {
 		t.Errorf("handleCheck() error = %v, want nil", err)
 	}
@@ -578,7 +586,7 @@ func TestHandleCheck_EmptyOutput_WithPipe(t *testing.T) {
 
 	// Test with empty output - should read from stdin (empty) and compare
 	// YAML format: empty stdin should match empty result
-	err = handleCheck("", []byte(""), "yaml")
+	err = handleCheck("", fyaml.PackOptions{Dir: t.TempDir()})
 	if err != nil {
 		t.Errorf("handleCheck() with empty stdin and empty result should succeed, got error: %v", err)
 	}
@@ -596,17 +604,23 @@ func TestHandleCheck_StdinSuccess(t *testing.T) {
 	os.Stdin = r
 	defer func() { os.Stdin = oldStdin }()
 
-	content := []byte("test: value\n")
-	expected := []byte("test: value\n")
+	packDir := createTestDir(t, map[string]string{
+		"test.yml": "test: value\n",
+	}, nil)
+	opts := fyaml.PackOptions{Dir: packDir}
+	expected, err := fyaml.Pack(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("Pack() error = %v", err)
+	}
 
 	// Write content to pipe in goroutine
 	go func() {
 		defer func() { _ = w.Close() }()
-		_, _ = w.Write(content)
+		_, _ = w.Write(expected)
 	}()
 
 	// Test with empty output (implicit stdin)
-	err = handleCheck("", expected, "yaml")
+	err = handleCheck("", opts)
 	if err != nil {
 		t.Errorf("handleCheck() with matching stdin should succeed, got error: %v", err)
 	}
@@ -624,17 +638,23 @@ func TestHandleCheck_StdinSuccess_ExplicitDash(t *testing.T) {
 	os.Stdin = r
 	defer func() { os.Stdin = oldStdin }()
 
-	content := []byte("test: value\n")
-	expected := []byte("test: value\n")
+	packDir := createTestDir(t, map[string]string{
+		"test.yml": "test: value\n",
+	}, nil)
+	opts := fyaml.PackOptions{Dir: packDir}
+	expected, err := fyaml.Pack(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("Pack() error = %v", err)
+	}
 
 	// Write content to pipe in goroutine
 	go func() {
 		defer func() { _ = w.Close() }()
-		_, _ = w.Write(content)
+		_, _ = w.Write(expected)
 	}()
 
 	// Test with explicit dash
-	err = handleCheck("-", expected, "yaml")
+	err = handleCheck("-", opts)
 	if err != nil {
 		t.Errorf("handleCheck() with matching stdin and explicit dash should succeed, got error: %v", err)
 	}
@@ -657,7 +677,7 @@ func TestHandleCheck_StdinEmpty(t *testing.T) {
 		_ = w.Close()
 
 		// Compare against empty result - should match (YAML format)
-		err = handleCheck("", []byte{}, "yaml")
+		err = handleCheck("", fyaml.PackOptions{Dir: t.TempDir()})
 		if err != nil {
 			t.Errorf("handleCheck() with empty stdin and empty result should succeed, got error: %v", err)
 		}
@@ -678,7 +698,7 @@ func TestHandleCheck_StdinEmpty(t *testing.T) {
 		_ = w.Close()
 
 		// Compare against null\n result - should match (JSON format normalizes empty to null\n)
-		err = handleCheck("", []byte("null\n"), "json")
+		err = handleCheck("", fyaml.PackOptions{Dir: t.TempDir(), Format: fyaml.FormatJSON})
 		if err != nil {
 			t.Errorf("handleCheck() with empty stdin and null\\n result should succeed for JSON, got error: %v", err)
 		}
@@ -693,7 +713,7 @@ func TestHandleCheck_ReadFileError(t *testing.T) {
 	// Use a directory path instead of file to trigger read error
 	tmpDir := t.TempDir()
 
-	err := handleCheck(tmpDir, []byte("test"), "yaml")
+	err := handleCheck(tmpDir, fyaml.PackOptions{Dir: t.TempDir()})
 	assertErrorContains(t, err, "failed to read output file")
 }
 

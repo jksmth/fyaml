@@ -67,7 +67,7 @@
 //		}
 //	}
 //
-//	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
+//	err := fyaml.Check(ctx, opts, expected)
 //	if err != nil {
 //		if errors.Is(err, fyaml.ErrCheckMismatch) {
 //			// Handle output mismatch

@@ -252,40 +252,43 @@ if err != nil {
 ### `Check`
 
 ```go
-func Check(generated []byte, expected []byte, opts CheckOptions) error
+func Check(ctx context.Context, opts PackOptions, expected []byte) error
 ```
 
-Compares generated output with expected content. Returns `ErrCheckMismatch` if contents don't match.
+Packs `opts` the same way `Pack` does and reports whether `expected` matches the packed output. Check does not read or write files.
 
 **Parameters:**
 
-- `generated` - The generated output bytes to check
-- `expected` - The expected content bytes
-- `opts` - Options for comparison behavior. Format defaults to FormatYAML if empty.
+- `ctx` - Context for cancellation
+- `opts` - PackOptions used to pack the directory
+- `expected` - The expected content bytes. The caller reads any file or stdin.
 
 **Returns:**
 
-- `error` - Returns `ErrCheckMismatch` if contents don't match, `nil` if they match
+- `error` - `nil` if they match. A mismatch returns `*CheckMismatchError`, which matches `ErrCheckMismatch`. Any other error means packing failed or `ctx` was canceled.
 
 **Behavior:**
 
-- Normalizes empty expected content based on opts.Format:
-  - JSON format: empty expected is normalized to `"null\n"` (matches empty Pack() output)
-  - YAML format: empty expected stays empty (matches empty Pack() output)
-- Performs byte-by-byte comparison after normalization (whitespace differences are detected)
+- Pack writes LF line endings
+- An empty expected is treated as the output of an empty pack: empty for YAML, `"null\n"` for JSON
+- Otherwise the comparison is exact bytes, so whitespace, line endings and a missing final newline are differences
 - Useful for programmatic validation in tests and CI/CD
 
 **Example:**
 
 ```go
-generated := []byte("key: value\n")
-expected := []byte("key: value\n")
+opts := fyaml.PackOptions{Dir: "./config"}
+expected, err := os.ReadFile("config.yml")
+if err != nil && !os.IsNotExist(err) {
+    log.Fatal(err)
+}
 
-err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
-if err != nil {
-    if errors.Is(err, fyaml.ErrCheckMismatch) {
-        // Output doesn't match expected
-    }
+err = fyaml.Check(context.Background(), opts, expected)
+var mm *fyaml.CheckMismatchError
+if errors.As(err, &mm) {
+    log.Fatalf("config.yml is out of date:\n%s", mm.Diff)
+} else if err != nil {
+    log.Fatal(err)
 }
 ```
 
@@ -667,42 +670,22 @@ func (l *CustomLogger) Warnf(format string, args ...interface{}) {
 logger := &CustomLogger{}
 ```
 
-### `CheckOptions`
+### `CheckMismatchError`
 
-Configures how `Check` compares content.
+Returned by `Check` when the packed output differs from the expected content.
 
 ```go
-type CheckOptions struct {
-    Format Format  // Format used for normalization (defaults to FormatYAML if empty)
-    // Future options can be added here without breaking changes.
+type CheckMismatchError struct {
+    // Diff is a unified diff from expected to the packed output, for
+    // display. Its exact format may change.
+    Diff string
 }
+
+func (e *CheckMismatchError) Error() string
+func (e *CheckMismatchError) Unwrap() error // ErrCheckMismatch
 ```
 
-**Fields:**
-
-- **Format** - Format used for normalization of empty expected content. Defaults to `FormatYAML` if empty.
-
-**Future Extensibility:**
-
-The struct is designed to allow adding options in the future without breaking changes. For example, options like `IgnoreWhitespace bool` could be added later.
-
-**Example:**
-
-```go
-// With explicit format
-err := fyaml.Check(generated, expected, fyaml.CheckOptions{
-    Format: fyaml.FormatYAML,
-})
-
-// Default format (YAML)
-err := fyaml.Check(generated, expected, fyaml.CheckOptions{})
-
-// Future usage (when options are added):
-// err := fyaml.Check(generated, expected, fyaml.CheckOptions{
-//     Format:           fyaml.FormatYAML,
-//     IgnoreWhitespace: true,
-// })
-```
+`errors.Is(err, ErrCheckMismatch)` keeps working for callers who do not need the diff. Use `errors.As` to read `Diff`.
 
 ## Errors
 
@@ -760,7 +743,7 @@ if err != nil {
     }
 }
 
-err = fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
+err = fyaml.Check(ctx, opts, expected)
 if err != nil {
     if errors.Is(err, fyaml.ErrCheckMismatch) {
         // Handle output mismatch
@@ -781,7 +764,7 @@ if err != nil {
 - **ErrInvalidAnchors** - Returned when `Anchors` is not `document`, `folder`, or `global`
 - **ErrNormalizeValuesPreserve** - Returned when `NormalizeValues` is true and `Mode` is `ModePreserve`
 - **ErrInvalidIndent** - Returned when `Indent` is outside the allowed range (YAML 2-9, JSON 1 and above)
-- **ErrCheckMismatch** - Returned when `Check()` finds differences between generated and expected content
+- **ErrCheckMismatch** - Returned when `Check()` finds differences between packed output and expected content. The error is a `*CheckMismatchError` that unwraps to this sentinel
 - **ErrFileRequired** - Returned when unpack `File` is empty
 - **ErrDestinationNotEmpty** - Returned when the unpack destination exists and is not empty
 - **ErrDestinationSymlink** - Returned when the unpack destination is a symlink
@@ -884,24 +867,17 @@ result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 ### Validating Output
 
 ```go
-// Pack and validate against expected output
-result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
-    Dir: "./config",
-})
-if err != nil {
-    log.Fatal(err)
-}
-
+opts := fyaml.PackOptions{Dir: "./config"}
 expected, err := os.ReadFile("expected.yml")
 if err != nil {
     log.Fatal(err)
 }
 
-err = fyaml.Check(result, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
-if err != nil {
-    if errors.Is(err, fyaml.ErrCheckMismatch) {
-        log.Fatal("Generated output doesn't match expected")
-    }
+err = fyaml.Check(context.Background(), opts, expected)
+var mm *fyaml.CheckMismatchError
+if errors.As(err, &mm) {
+    log.Fatalf("generated output doesn't match expected:\n%s", mm.Diff)
+} else if err != nil {
     log.Fatal(err)
 }
 ```

@@ -47,7 +47,8 @@ var (
 	ErrInvalidIndent = errors.New("invalid indent")
 
 	// ErrCheckMismatch is returned when Check() finds differences between
-	// generated output and expected content.
+	// packed output and expected content. A mismatch is a *CheckMismatchError
+	// that unwraps to this sentinel.
 	ErrCheckMismatch = errors.New("output mismatch")
 
 	// ErrFileRequired is returned when Unpack File is empty.

@@ -76,6 +76,8 @@ func registerPackFlags(cmd *cobra.Command) {
 		"Write output to file, or '-' for stdout (with --check, '-' reads stdin)")
 	cmd.Flags().BoolVarP(&check, "check", "c", false,
 		"Compare generated output to --output file or stdin (if --output omitted or set to '-'), exit non-zero if different")
+	cmd.Flags().BoolVar(&diff, "diff", false,
+		"Print a unified diff on --check mismatch")
 	cmd.Flags().StringVarP(&format, "format", "f", "yaml",
 		"Output format: yaml or json")
 	cmd.Flags().BoolVar(&includes, "includes", true,
