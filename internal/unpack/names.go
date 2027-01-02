@@ -41,6 +41,8 @@ func extractBlockReason(key, val *yaml.Node) (Reason, string) {
 }
 
 func fileMapKeepReason(val *yaml.Node) (Reason, string) {
+	// extractBlockReason already keeps aliases, lists, and scalars. This
+	// guard stays so a non-map does not look like an empty or flow map.
 	if val == nil || val.Kind != yaml.MappingNode {
 		return "", ""
 	}
@@ -57,6 +59,8 @@ func fileMapKeepReason(val *yaml.Node) (Reason, string) {
 }
 
 func folderMapKeepReason(val *yaml.Node) (Reason, string) {
+	// Same guard as fileMapKeepReason: extractBlockReason runs first, and
+	// this function still refuses to treat a non-map as a folder map.
 	if val == nil || val.Kind != yaml.MappingNode {
 		return "", ""
 	}
@@ -235,7 +239,8 @@ func losesComment(m *yaml.Node) (bool, error) {
 	packed, err := redump(body)
 	if err != nil {
 		// The file uses an anchor from another file, so it can't be read alone.
-		// The self-check still catches a lost comment.
+		// The self-check still catches a lost comment. Keep this path: a
+		// cross-file alias is valid unpack input.
 		return false, nil
 	}
 	return !sameLines(body, packed), nil

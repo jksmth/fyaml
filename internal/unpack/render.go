@@ -131,6 +131,8 @@ func emptyRootFile(result *Result) string {
 			return rel
 		}
 	}
+	// Empty-root unpack writes @.yml or @.yaml. The fallback stays for a
+	// Result whose Files list does not name that parent file.
 	return "@.yml"
 }
 

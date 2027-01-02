@@ -400,6 +400,8 @@ func decodeUnpackDocuments(data []byte, filename string, version string, log log
 }
 
 func oneUnpackDocument(docs []*yaml.Node, filename string) (*yaml.Node, error) {
+	// readUnpackInput already rejects blank files. Decode can still return
+	// no documents, so this empty check stays.
 	if len(docs) == 0 {
 		return nil, unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: it is empty", filename))
 	}

@@ -60,6 +60,9 @@ func retryAliasOrder(root *yaml.Node, ext string, specs [][]SplitSeg, originals 
 			return plan, nil
 		}
 		if !recordAliasOrderKeeps(aliasKeep, conflicts, log) {
+			// Every conflicting path was already kept, yet a conflict remains.
+			// That should not happen: each pass keeps at least one new key.
+			// The error stays because a stuck retry must not loop forever.
 			return nil, fmt.Errorf("%w: a cross-file alias would pack before its anchor", ErrUnpackSelfCheck)
 		}
 	}
@@ -140,6 +143,8 @@ func planWholeRootFile(st *planState, root *yaml.Node, ext string) *unpackPlan {
 }
 
 func rootTagNeedsParent(root, stayed *yaml.Node) bool {
+	// stayed is the parent map planMap built. The nil checks stay because
+	// this helper is also used when deciding whether to write that parent file.
 	return root != nil && root.Tag != "" && root.Tag != "!!map" && stayed != nil
 }
 
@@ -150,9 +155,9 @@ func planRootTag(root *yaml.Node, mapped mapPlan, st *planState) mapPlan {
 	if !rootTagNeedsParent(root, mapped.stayed) || len(mapped.stayed.Content) > 0 || mapped.stayed.HeadComment != "" {
 		return mapped
 	}
-	if len(mapped.extracted) == 0 {
-		return mapped
-	}
+	// planOnce calls planRootTag only after mapped.wrote, and planMap sets
+	// wrote only when extracted is non-empty. The last extracted name is
+	// therefore always present.
 	last := strings.TrimSuffix(mapped.extracted[len(mapped.extracted)-1], "/")
 	var keptFiles []plannedFile
 	for _, f := range mapped.files {
@@ -179,6 +184,8 @@ func planRootTag(root *yaml.Node, mapped mapPlan, st *planState) mapPlan {
 
 func attachRootFiles(st *planState, root *yaml.Node, ext string, mapped mapPlan) {
 	st.plan.files = append(st.plan.files, mapped.files...)
+	// planMap always returns a stayed map. The nil check stays because this
+	// helper does not reconstruct that node.
 	if mapped.stayed != nil && (len(mapped.stayed.Content) > 0 || mapped.stayed.HeadComment != "" || rootTagNeedsParent(root, mapped.stayed)) {
 		st.plan.files = append(st.plan.files, plannedFile{Rel: filetree.ParentFileName(ext), Node: mapped.stayed})
 	}
@@ -350,6 +357,8 @@ func (st *planState) dropNestedKeeps(keptMark int) {
 }
 
 func childrenAreMaps(m *yaml.Node) bool {
+	// Callers pass mapping values. The guard stays because a nil or non-map
+	// node is not proven impossible if a later caller skips extractBlockReason.
 	if m == nil || m.Kind != yaml.MappingNode {
 		return false
 	}
@@ -535,6 +544,8 @@ func mapValue(m, key *yaml.Node) *yaml.Node {
 			return m.Content[i+1]
 		}
 	}
+	// describe looks up folder keys that reorderedMap copied from the same
+	// node pointers. A miss is kept as a nil return rather than a panic.
 	return nil
 }
 
@@ -601,6 +612,8 @@ func entryPath(e packEntry, path string, match func(*yaml.Node) bool) string {
 }
 
 func aliasName(n *yaml.Node) string {
+	// The decoder usually fills Value. The Alias pointer is kept for a node
+	// whose alias name is only on that pointer.
 	if n.Value == "" && n.Alias != nil {
 		return n.Alias.Anchor
 	}
@@ -608,6 +621,7 @@ func aliasName(n *yaml.Node) string {
 }
 
 func walkNode(n *yaml.Node, fn func(*yaml.Node)) {
+	// Mapping content can theoretically hold a nil child. Keep the guard.
 	if n == nil {
 		return
 	}
@@ -642,6 +656,8 @@ func (s SplitSeg) matches(key string) bool {
 	case SegField:
 		return s.Key == key
 	default:
+		// List forms parse and are rejected before planning. They stay for
+		// later list splitting, and they never match a map key.
 		return false
 	}
 }
