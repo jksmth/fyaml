@@ -5,14 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jksmth/fyaml/v2/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/pack"
+	"go.yaml.in/yaml/v4"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"go.yaml.in/yaml/v4"
-
-	"github.com/jksmth/fyaml/v2/internal/logger"
-	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 // afterTempWrite is a test seam. When set, it runs after the planned
@@ -381,30 +379,29 @@ func checkUnpackTopLevel(root *yaml.Node, filename string) error {
 	return unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("cannot unpack %s: the top level is %s, and fyaml folders need a map at the top", filename, kind))
 }
 
-func checkDest(dir string) error {
-	// Clean drops a trailing slash, which would make Lstat follow a symlink.
-	info, err := os.Lstat(filepath.Clean(dir))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return fmt.Errorf("failed to stat destination %s: %w", dir, err)
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return unpackFail(ErrDestinationSymlink, fmt.Sprintf("destination %s is a symlink", dir))
-	}
-	if !info.IsDir() {
-		return unpackFail(ErrDestinationNotDir, fmt.Sprintf("destination %s is not a directory", dir))
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return fmt.Errorf("failed to read destination %s: %w", dir, err)
-	}
-	if len(entries) > 0 {
-		return unpackFail(ErrDestinationNotEmpty, fmt.Sprintf("destination %s is not empty: choose an empty or new folder", dir))
-	}
-	return nil
-}
-
 // SetAfterTempWrite sets the self-check test hook.
 func SetAfterTempWrite(fn func(tempDir string)) { afterTempWrite = fn }
+
+// Sentinel errors for unpack. The root package maps these to its public sentinels.
+var (
+	ErrFileRequired           = errors.New("file is required")
+	ErrDirectoryRequired      = errors.New("directory is required")
+	ErrDestinationNotEmpty    = errors.New("destination is not empty")
+	ErrDestinationSymlink     = errors.New("destination is a symlink")
+	ErrDestinationNotDir      = errors.New("destination is not a directory")
+	ErrUnpackInvalidYAML      = errors.New("invalid YAML input")
+	ErrUnpackUnsupportedInput = errors.New("unsupported unpack input")
+	ErrInvalidSplitPath       = errors.New("invalid split path")
+	ErrSplitPathUnmatched     = errors.New("split path matched no key")
+	ErrUnpackSelfCheck        = errors.New("unpack self-check failed")
+	ErrInvalidYAMLVersion     = errors.New("invalid YAML version")
+)
+
+func validateYAMLVersion(v string) error {
+	switch v {
+	case "", "auto", "1.1", "1.2":
+		return nil
+	default:
+		return fmt.Errorf("%w: %q (must be 'auto', '1.1', or '1.2')", ErrInvalidYAMLVersion, v)
+	}
+}
