@@ -1,14 +1,81 @@
-package fyaml
+package unpack_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jksmth/fyaml/v2"
+	"github.com/jksmth/fyaml/v2/internal/unpack"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2/internal/testutil"
 )
+
+func packDir(ctx context.Context, dir, mode, yamlVersion string, includesOff bool) ([]byte, error) {
+	includes := fyaml.IncludesOn
+	if includesOff {
+		includes = fyaml.IncludesOff
+	}
+	return fyaml.Pack(ctx, fyaml.PackOptions{Dir: dir, Mode: fyaml.Mode(mode), Includes: includes, YAMLVersion: fyaml.YAMLVersion(yamlVersion), Logger: fyaml.NopLogger()})
+}
+
+func packPreserve(t *testing.T, dir string) []byte {
+	t.Helper()
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve, Includes: fyaml.IncludesOff})
+	if err != nil {
+		t.Fatalf("Pack: %v", err)
+	}
+	return got
+}
+
+func assertPackBack(t *testing.T, file, dest string) {
+	t.Helper()
+	source, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packed := packPreserve(t, dest)
+	want, got := testutil.DecodeValue(t, source), testutil.DecodeValue(t, packed)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("packed values differ\npacked:\n%s\nsource:\n%s", packed, source)
+	}
+	canonical, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dest, Mode: fyaml.ModeCanonical})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.DecodeValue(t, canonical); !reflect.DeepEqual(got, want) {
+		t.Fatalf("canonical values differ\npacked:\n%s\nsource:\n%s", canonical, source)
+	}
+	if got, want := testutil.CommentTexts(packed), testutil.CommentTexts(source); !reflect.DeepEqual(got, want) {
+		t.Fatalf("comments differ\npacked: %q\nsource: %q", got, want)
+	}
+}
+
+func packForUnpack(ctx context.Context, req unpack.PackRequest) ([]byte, error) {
+	return packDir(ctx, req.Dir, req.Mode, req.YAMLVersion, req.IncludesOff)
+}
+
+func withPack(opts unpack.Options) unpack.Options {
+	if opts.Pack == nil {
+		opts.Pack = packForUnpack
+	}
+	return opts
+}
+
+func unpackTo(t *testing.T, file, dest string, opts unpack.Options) *unpack.Result {
+	t.Helper()
+	opts.File = file
+	opts.Dir = dest
+	result, err := unpack.Unpack(context.Background(), withPack(opts))
+	if err != nil {
+		t.Fatalf("unpack.Unpack: %v", err)
+	}
+	return result
+}
 
 func TestUnpack_StayReasons(t *testing.T) {
 	tests := []struct {
@@ -16,7 +83,7 @@ func TestUnpack_StayReasons(t *testing.T) {
 		body    string
 		split   []string
 		want    []string
-		reason  UnpackReason
+		reason  unpack.Reason
 		path    string
 		present string
 		parent  string
@@ -24,49 +91,49 @@ func TestUnpack_StayReasons(t *testing.T) {
 		{
 			name: "not selected", body: "name: ci\njobs:\n  build:\n    x: 1\n",
 			split:  []string{"jobs"},
-			reason: UnpackReasonNotSelected, path: "name", parent: "@.yml", present: "name: ci",
+			reason: unpack.ReasonNotSelected, path: "name", parent: "@.yml", present: "name: ci",
 		},
 		{
 			name: "not a map", body: "jobs:\n  build:\n    x: 1\n  name: ci\n",
 			split:  []string{"jobs"},
-			reason: UnpackReasonScalar, path: "jobs.name", parent: filepath.Join("jobs", "@.yml"), present: "name: ci",
+			reason: unpack.ReasonScalar, path: "jobs.name", parent: filepath.Join("jobs", "@.yml"), present: "name: ci",
 		},
 		{
 			name: "empty map", body: "a:\n  e: {}\n  g:\n    y: 2\n",
 			split: []string{"a"}, want: []string{"kept a.e: empty map"},
-			reason: UnpackReasonEmptyMap, path: "a.e", parent: filepath.Join("a", "@.yml"), present: "e: {}",
+			reason: unpack.ReasonEmptyMap, path: "a.e", parent: filepath.Join("a", "@.yml"), present: "e: {}",
 		},
 		{
 			name: "unsafe name", body: "jobs:\n  \"a/b\":\n    x: 1\n  ok:\n    y: 2\n",
 			split: []string{"jobs"}, want: []string{"unsafe file name"},
-			reason: UnpackReasonUnsafeName, path: "jobs.a/b", parent: filepath.Join("jobs", "@.yml"), present: `"a/b"`,
+			reason: unpack.ReasonUnsafeName, path: "jobs.a/b", parent: filepath.Join("jobs", "@.yml"), present: `"a/b"`,
 		},
 		{
 			name: "comment", body: "jobs:\n  # lint job\n  lint:\n    y: 2\n  build:\n    x: 1\n",
 			split: []string{"jobs"}, want: []string{"kept jobs.lint: has a comment that a file or folder can't hold"},
-			reason: UnpackReasonComment, path: "jobs.lint", parent: filepath.Join("jobs", "@.yml"), present: "# lint job",
+			reason: unpack.ReasonComment, path: "jobs.lint", parent: filepath.Join("jobs", "@.yml"), present: "# lint job",
 		},
 		{
 			name: "alias order", body: "jobs:\n  zzz:\n    def: &perm\n      x: 1\n  aaa:\n    use: *perm\n",
 			split: []string{"jobs"}, want: []string{"kept jobs.zzz:", "jobs.aaa"},
-			reason: UnpackReasonAliasOrder, path: "jobs.zzz", parent: filepath.Join("jobs", "@.yml"), present: "&perm",
+			reason: unpack.ReasonAliasOrder, path: "jobs.zzz", parent: filepath.Join("jobs", "@.yml"), present: "&perm",
 		},
 		{
 			name: "key style", body: "jobs:\n  \"quoted\":\n    x: 1\n  ok:\n    y: 2\n",
 			split: []string{"jobs"}, want: []string{"kept jobs.quoted: its quoting can't be kept in a file name"},
-			reason: UnpackReasonKeyStyle, path: "jobs.quoted", parent: filepath.Join("jobs", "@.yml"), present: `"quoted"`,
+			reason: unpack.ReasonKeyStyle, path: "jobs.quoted", parent: filepath.Join("jobs", "@.yml"), present: `"quoted"`,
 		},
 		{
 			name: "value style", body: "a:\n  f: {x: 1}\n  g:\n    y: 2\n",
 			split: []string{"a"}, want: []string{"kept a.f: flow style can't be kept in a file"},
-			reason: UnpackReasonValueStyle, path: "a.f", parent: filepath.Join("a", "@.yml"), present: "f: {x: 1}",
+			reason: unpack.ReasonValueStyle, path: "a.f", parent: filepath.Join("a", "@.yml"), present: "f: {x: 1}",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			file := writeUnpackInput(t, "in.yml", tt.body)
-			dest := unpackDest(t)
-			result := unpackTo(t, file, dest, UnpackOptions{Split: tt.split})
+			file := testutil.WriteInput(t, "in.yml", tt.body)
+			dest := testutil.Dest(t)
+			result := unpackTo(t, file, dest, unpack.Options{Split: tt.split})
 			for _, want := range tt.want {
 				if !strings.Contains(result.Summary(), want) {
 					t.Errorf("summary missing %q:\n%s", want, result.Summary())
@@ -82,7 +149,7 @@ func TestUnpack_StayReasons(t *testing.T) {
 				}
 			}
 			if !found {
-				t.Fatalf("Kept = %#v, want %s %s", result.Kept, tt.path, tt.reason)
+				t.Fatalf("unpack.Kept = %#v, want %s %s", result.Kept, tt.path, tt.reason)
 			}
 			body, err := os.ReadFile(filepath.Join(dest, tt.parent))
 			if err != nil {
@@ -99,18 +166,18 @@ func TestUnpack_StayReasons(t *testing.T) {
 func TestUnpack_ReasonPerCause(t *testing.T) {
 	tests := []struct {
 		name, body, path string
-		want             UnpackReason
+		want             unpack.Reason
 	}{
-		{"alias", "jobs:\n  one: &x\n    a: 1\n  two: *x\n  three:\n    a: 1\n", "jobs.two", UnpackReasonAlias},
-		{"non-string key", "jobs:\n  1:\n    a: 1\n  two:\n    a: 1\n", "jobs.1", UnpackReasonNonStringKey},
-		{"case collision", "jobs:\n  A:\n    a: 1\n  a:\n    a: 1\n  two:\n    a: 1\n", "jobs.A", UnpackReasonNameCollision},
-		{"file and folder share a name", "jobs:\n  foo:\n    a: 1\n  foo.yml:\n    a: 1\n  two:\n    a: 1\n", `jobs["foo.yml"]`, UnpackReasonNameCollision},
-		{"anchor on value", "jobs:\n  one: &x\n    a: 1\n  two:\n    a: 1\n", "jobs.one", UnpackReasonAnchor},
+		{"alias", "jobs:\n  one: &x\n    a: 1\n  two: *x\n  three:\n    a: 1\n", "jobs.two", unpack.ReasonAlias},
+		{"non-string key", "jobs:\n  1:\n    a: 1\n  two:\n    a: 1\n", "jobs.1", unpack.ReasonNonStringKey},
+		{"case collision", "jobs:\n  A:\n    a: 1\n  a:\n    a: 1\n  two:\n    a: 1\n", "jobs.A", unpack.ReasonNameCollision},
+		{"file and folder share a name", "jobs:\n  foo:\n    a: 1\n  foo.yml:\n    a: 1\n  two:\n    a: 1\n", `jobs["foo.yml"]`, unpack.ReasonNameCollision},
+		{"anchor on value", "jobs:\n  one: &x\n    a: 1\n  two:\n    a: 1\n", "jobs.one", unpack.ReasonAnchor},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			file := writeUnpackInput(t, "a.yml", tt.body)
-			result := unpackTo(t, file, unpackDest(t), UnpackOptions{Split: []string{"jobs"}})
+			file := testutil.WriteInput(t, "a.yml", tt.body)
+			result := unpackTo(t, file, testutil.Dest(t), unpack.Options{Split: []string{"jobs"}})
 			for _, k := range result.Kept {
 				if k.Path == tt.path {
 					if k.Reason != tt.want {
@@ -125,12 +192,12 @@ func TestUnpack_ReasonPerCause(t *testing.T) {
 }
 
 func TestUnpack_EmptyFolderMapIsEmptyMap(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "a: {}\nb:\n  z: 1\n")
-	result := unpackTo(t, file, unpackDest(t), UnpackOptions{Split: []string{"a", "b"}})
+	file := testutil.WriteInput(t, "a.yml", "a: {}\nb:\n  z: 1\n")
+	result := unpackTo(t, file, testutil.Dest(t), unpack.Options{Split: []string{"a", "b"}})
 	for _, k := range result.Kept {
 		if k.Path == "a" {
-			if k.Reason != UnpackReasonEmptyMap {
-				t.Fatalf("reason = %q, want %q", k.Reason, UnpackReasonEmptyMap)
+			if k.Reason != unpack.ReasonEmptyMap {
+				t.Fatalf("reason = %q, want %q", k.Reason, unpack.ReasonEmptyMap)
 			}
 			return
 		}
@@ -150,10 +217,10 @@ func TestUnpack_RefusesDuplicateKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			file := writeUnpackInput(t, "a.yml", tt.body)
-			_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: unpackDest(t)})
-			if !errors.Is(err, ErrUnpackInvalidYAML) || !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("err = %v, want ErrUnpackInvalidYAML containing %q", err, tt.want)
+			file := testutil.WriteInput(t, "a.yml", tt.body)
+			_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: testutil.Dest(t)}))
+			if !errors.Is(err, unpack.ErrUnpackInvalidYAML) || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want unpack.ErrUnpackInvalidYAML containing %q", err, tt.want)
 			}
 		})
 	}
@@ -216,9 +283,9 @@ func TestUnpack_KeyAndValueStyles(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			file := writeUnpackInput(t, "in.yml", tt.body)
-			dest := unpackDest(t)
-			result := unpackTo(t, file, dest, UnpackOptions{Split: tt.split})
+			file := testutil.WriteInput(t, "in.yml", tt.body)
+			dest := testutil.Dest(t)
+			result := unpackTo(t, file, dest, unpack.Options{Split: tt.split})
 			for _, want := range tt.want {
 				if !strings.Contains(result.Summary(), want) {
 					t.Errorf("summary missing %q:\n%s", want, result.Summary())
@@ -233,9 +300,9 @@ func TestUnpack_KeyAndValueStyles(t *testing.T) {
 }
 
 func TestUnpack_CustomTagMapFileStillSplits(t *testing.T) {
-	file := writeUnpackInput(t, "in.yml", "a:\n  t: !MyMap\n    x: 1\n  g:\n    y: 2\n")
-	dest := unpackDest(t)
-	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"a"}})
+	file := testutil.WriteInput(t, "in.yml", "a:\n  t: !MyMap\n    x: 1\n  g:\n    y: 2\n")
+	dest := testutil.Dest(t)
+	result := unpackTo(t, file, dest, unpack.Options{Split: []string{"a"}})
 	if _, err := os.Stat(filepath.Join(dest, "a", "t.yml")); err != nil {
 		t.Fatalf("custom-tagged map should become a file: %v\n%s", err, result.Summary())
 	}
@@ -243,7 +310,7 @@ func TestUnpack_CustomTagMapFileStillSplits(t *testing.T) {
 }
 
 func TestUnpack_DottedAndUnsafeKeys(t *testing.T) {
-	file := writeUnpackInput(t, "cfg.yml", `config:
+	file := testutil.WriteInput(t, "cfg.yml", `config:
   app.yaml:
     server:
       port: 80
@@ -260,8 +327,8 @@ jobs:
   "":
     e: 4
 `)
-	dest := unpackDest(t)
-	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{`config["app.yaml"]`, "jobs"}})
+	dest := testutil.Dest(t)
+	result := unpackTo(t, file, dest, unpack.Options{Split: []string{`config["app.yaml"]`, "jobs"}})
 	if _, err := os.Stat(filepath.Join(dest, "config", "app.yaml", "server.yml")); err != nil {
 		t.Errorf("dotted key should become a folder: %v\n%s", err, result.Summary())
 	}
@@ -274,18 +341,18 @@ jobs:
 }
 
 func TestUnpack_NameSafety(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "jobs:\n  café:\n    x: 1\n  cafe\u0301:\n    y: 2\n  CON:\n    z: 3\n  \"trail.\":\n    w: 4\n  Foo:\n    a: 1\n  foo:\n    b: 2\n  ok:\n    q: 5\n")
-	dest := unpackDest(t)
-	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
-	want := map[string]UnpackReason{
-		"jobs.café":       UnpackReasonNameCollision,
-		"jobs.cafe\u0301": UnpackReasonNameCollision,
-		"jobs.CON":        UnpackReasonUnsafeName,
-		`jobs["trail."]`:  UnpackReasonUnsafeName,
-		"jobs.Foo":        UnpackReasonNameCollision,
-		"jobs.foo":        UnpackReasonNameCollision,
+	file := testutil.WriteInput(t, "a.yml", "jobs:\n  café:\n    x: 1\n  cafe\u0301:\n    y: 2\n  CON:\n    z: 3\n  \"trail.\":\n    w: 4\n  Foo:\n    a: 1\n  foo:\n    b: 2\n  ok:\n    q: 5\n")
+	dest := testutil.Dest(t)
+	result := unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs"}})
+	want := map[string]unpack.Reason{
+		"jobs.café":       unpack.ReasonNameCollision,
+		"jobs.cafe\u0301": unpack.ReasonNameCollision,
+		"jobs.CON":        unpack.ReasonUnsafeName,
+		`jobs["trail."]`:  unpack.ReasonUnsafeName,
+		"jobs.Foo":        unpack.ReasonNameCollision,
+		"jobs.foo":        unpack.ReasonNameCollision,
 	}
-	got := map[string]UnpackReason{}
+	got := map[string]unpack.Reason{}
 	for _, k := range result.Kept {
 		got[k.Path] = k.Reason
 	}
@@ -305,10 +372,10 @@ func TestUnpack_NameSafety(t *testing.T) {
 func TestUnpack_FileNameLengthIncludesExtension(t *testing.T) {
 	for _, n := range []int{252, 253, 254, 255} {
 		key := strings.Repeat("a", n)
-		file := writeUnpackInput(t, "long.yml", "jobs:\n  "+key+":\n    x: 1\n  ok:\n    y: 2\n")
-		result, err := Unpack(context.Background(), UnpackOptions{
-			File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
-		})
+		file := testutil.WriteInput(t, "long.yml", "jobs:\n  "+key+":\n    x: 1\n  ok:\n    y: 2\n")
+		result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+			File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
+		}))
 		if err != nil {
 			t.Fatalf("%d-byte key: %v", n, err)
 		}
@@ -317,17 +384,17 @@ func TestUnpack_FileNameLengthIncludesExtension(t *testing.T) {
 		}
 	}
 	key := strings.Repeat("b", 251)
-	file := writeUnpackInput(t, "ok.yml", "jobs:\n  "+key+":\n    x: 1\n")
-	dest := unpackDest(t)
-	unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	file := testutil.WriteInput(t, "ok.yml", "jobs:\n  "+key+":\n    x: 1\n")
+	dest := testutil.Dest(t)
+	unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs"}})
 	if _, err := os.Stat(filepath.Join(dest, "jobs", key+".yml")); err != nil {
 		t.Fatalf("251-byte .yml key should split: %v", err)
 	}
 
-	file = writeUnpackInput(t, "long.yaml", "jobs:\n  "+key+":\n    x: 1\n  ok:\n    y: 2\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
-		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
-	})
+	file = testutil.WriteInput(t, "long.yaml", "jobs:\n  "+key+":\n    x: 1\n  ok:\n    y: 2\n")
+	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+		File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,12 +418,12 @@ func TestUnpack_PackedOrderUsesPackSort(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			file := writeUnpackInput(t, "in.yml", tt.body)
-			result, err := Unpack(context.Background(), UnpackOptions{
-				File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
-			})
+			file := testutil.WriteInput(t, "in.yml", tt.body)
+			result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+				File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
+			}))
 			if tt.name == "kept scalar then extracted map" {
-				result, err = Unpack(context.Background(), UnpackOptions{File: file, Dir: unpackDest(t), DryRun: true})
+				result, err = unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: testutil.Dest(t), DryRun: true}))
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -369,10 +436,10 @@ func TestUnpack_PackedOrderUsesPackSort(t *testing.T) {
 }
 
 func TestUnpack_NestedReorderAndStays(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    env:\n      A:\n        x: 1\n  test:\n    z: 3\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
-		File: file, Dir: unpackDest(t), Split: []string{"jobs.build"}, DryRun: true,
-	})
+	file := testutil.WriteInput(t, "a.yml", "jobs:\n  build:\n    env:\n      A:\n        x: 1\n  test:\n    z: 3\n")
+	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+		File: file, Dir: testutil.Dest(t), Split: []string{"jobs.build"}, DryRun: true,
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +448,7 @@ func TestUnpack_NestedReorderAndStays(t *testing.T) {
 	}
 	found := false
 	for _, k := range result.Kept {
-		if k.Path == "jobs.test" && k.Reason == UnpackReasonNotSelected {
+		if k.Path == "jobs.test" && k.Reason == unpack.ReasonNotSelected {
 			found = true
 		}
 	}
@@ -391,9 +458,9 @@ func TestUnpack_NestedReorderAndStays(t *testing.T) {
 }
 
 func TestUnpack_RoundTripUsesReportedReorders(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "jobs:\n  lint:\n    y: 2\n  build:\n    x: 1\n")
-	dest := unpackDest(t)
-	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	file := testutil.WriteInput(t, "a.yml", "jobs:\n  lint:\n    y: 2\n  build:\n    x: 1\n")
+	dest := testutil.Dest(t)
+	result := unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs"}})
 	if len(result.Reordered) != 1 || result.Reordered[0] != "jobs" {
 		t.Fatalf("Reordered = %v, want [jobs]", result.Reordered)
 	}
@@ -428,13 +495,13 @@ func TestUnpack_TrailingComments(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			file := writeUnpackInput(t, "a.yml", tt.body)
-			dest := unpackDest(t)
-			result := unpackTo(t, file, dest, UnpackOptions{Split: tt.split})
+			file := testutil.WriteInput(t, "a.yml", tt.body)
+			dest := testutil.Dest(t)
+			result := unpackTo(t, file, dest, unpack.Options{Split: tt.split})
 			assertPackBack(t, file, dest)
 			kept := ""
 			for _, k := range result.Kept {
-				if k.Reason == UnpackReasonComment && kept == "" {
+				if k.Reason == unpack.ReasonComment && kept == "" {
 					kept = k.Path
 				}
 			}
@@ -448,11 +515,11 @@ func TestUnpack_TrailingComments(t *testing.T) {
 func TestUnpack_RefusesReboundAlias(t *testing.T) {
 	// Pack reads jobs/alpha.yml before jobs/build.yml, so the alias in build would
 	// read the second &env. Preserve output alone looks the same.
-	file := writeUnpackInput(t, "a.yml", "defaults: &env\n  T: 1\njobs:\n  build:\n    env: *env\n  alpha:\n    env: &env\n      T: 2\n")
-	dest := unpackDest(t)
-	_, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: dest})
-	if !errors.Is(err, ErrUnpackSelfCheck) || !strings.Contains(err.Error(), "T: 1") {
-		t.Fatalf("err = %v, want ErrUnpackSelfCheck showing T: 1", err)
+	file := testutil.WriteInput(t, "a.yml", "defaults: &env\n  T: 1\njobs:\n  build:\n    env: *env\n  alpha:\n    env: &env\n      T: 2\n")
+	dest := testutil.Dest(t)
+	_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: dest}))
+	if !errors.Is(err, unpack.ErrUnpackSelfCheck) || !strings.Contains(err.Error(), "T: 1") {
+		t.Fatalf("err = %v, want unpack.ErrUnpackSelfCheck showing T: 1", err)
 	}
 	if _, err := os.Stat(dest); !os.IsNotExist(err) {
 		t.Fatalf("destination was written: %v", err)
@@ -460,7 +527,7 @@ func TestUnpack_RefusesReboundAlias(t *testing.T) {
 }
 
 func TestUnpack_Aliases(t *testing.T) {
-	file := writeUnpackInput(t, "ci.yml", `permissions: &default_permissions
+	file := testutil.WriteInput(t, "ci.yml", `permissions: &default_permissions
   contents: read
 jobs:
   lint:
@@ -468,8 +535,8 @@ jobs:
   build:
     permissions: *default_permissions
 `)
-	dest := unpackDest(t)
-	result := unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	dest := testutil.Dest(t)
+	result := unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs"}})
 	if strings.Contains(result.Summary(), "enable-anchors") {
 		t.Errorf("did not expect --enable-anchors:\n%s", result.Summary())
 	}
@@ -479,9 +546,9 @@ jobs:
 	}
 	assertPackBack(t, file, dest)
 
-	file = writeUnpackInput(t, "cross.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\n  aaa:\n    use: *perm\n")
-	dest = unpackDest(t)
-	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	file = testutil.WriteInput(t, "cross.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\n  aaa:\n    use: *perm\n")
+	dest = testutil.Dest(t)
+	result = unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs"}})
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "aaa.yml")); err != nil {
 		t.Fatalf("alias user should still split: %v\n%s", err, result.Summary())
 	}
@@ -498,17 +565,17 @@ jobs:
 		fmt.Fprintf(&b, "    def: &a%02d\n      prev: *a%02d\n", i, i-1)
 	}
 	b.WriteString("  aaa:\n    use: *a99\n")
-	file = writeUnpackInput(t, "chain.yml", b.String())
-	dest = unpackDest(t)
-	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	file = testutil.WriteInput(t, "chain.yml", b.String())
+	dest = testutil.Dest(t)
+	result = unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs"}})
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "aaa.yml")); err != nil {
 		t.Fatalf("alias user should still split: %v\n%s", err, result.Summary())
 	}
 	assertPackBack(t, file, dest)
 
-	file = writeUnpackInput(t, "ordered-chain.yml", "jobs:\n  a:\n    def: &p\n      x: 1\n  b:\n    def: &q\n      u: *p\n  c:\n    use: *q\n")
-	dest = unpackDest(t)
-	result = unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs"}})
+	file = testutil.WriteInput(t, "ordered-chain.yml", "jobs:\n  a:\n    def: &p\n      x: 1\n  b:\n    def: &q\n      u: *p\n  c:\n    use: *q\n")
+	dest = testutil.Dest(t)
+	result = unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs"}})
 	for _, name := range []string{"a.yml", "b.yml", "c.yml"} {
 		if _, err := os.Stat(filepath.Join(dest, "jobs", name)); err != nil {
 			t.Fatalf("chained alias should split into jobs/%s: %v\n%s", name, err, result.Summary())
@@ -516,10 +583,10 @@ jobs:
 	}
 	assertPackBack(t, file, dest)
 
-	file = writeUnpackInput(t, "root.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\nuse: *perm\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
-		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
-	})
+	file = testutil.WriteInput(t, "root.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\nuse: *perm\n")
+	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+		File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -531,8 +598,8 @@ jobs:
 		t.Fatalf("alias message should name the key or the root @ file:\n%s", summary)
 	}
 
-	file = writeUnpackInput(t, "alias.yml", "base: &k name\njobs:\n  *k:\n    x: 1\n  build:\n    y: 2\n")
-	result, err = Unpack(context.Background(), UnpackOptions{File: file, Dir: "out", Split: []string{"jobs"}, DryRun: true})
+	file = testutil.WriteInput(t, "alias.yml", "base: &k name\njobs:\n  *k:\n    x: 1\n  build:\n    y: 2\n")
+	result, err = unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: "out", Split: []string{"jobs"}, DryRun: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,10 +609,10 @@ jobs:
 }
 
 func TestUnpack_KeptChildrenWhenParentCannotSplit(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "jobs:\n  \"quoted\":\n    a: 1\n  \"q2\":\n    b: 1\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
-		File: file, Dir: unpackDest(t), Split: []string{"jobs"}, DryRun: true,
-	})
+	file := testutil.WriteInput(t, "a.yml", "jobs:\n  \"quoted\":\n    a: 1\n  \"q2\":\n    b: 1\n")
+	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+		File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,13 +626,13 @@ func TestUnpack_KeptChildrenWhenParentCannotSplit(t *testing.T) {
 	if strings.Contains(summary, "no map children to split") {
 		t.Errorf("parent should not hide the child reasons:\n%s", summary)
 	}
-	want := map[string]UnpackReason{
-		"jobs":        UnpackReasonNotExtracted,
-		"jobs.quoted": UnpackReasonKeyStyle,
-		"jobs.q2":     UnpackReasonKeyStyle,
+	want := map[string]unpack.Reason{
+		"jobs":        unpack.ReasonNotExtracted,
+		"jobs.quoted": unpack.ReasonKeyStyle,
+		"jobs.q2":     unpack.ReasonKeyStyle,
 	}
 	if len(result.Kept) != len(want) {
-		t.Fatalf("Kept = %#v", result.Kept)
+		t.Fatalf("unpack.Kept = %#v", result.Kept)
 	}
 	for _, k := range result.Kept {
 		if want[k.Path] != k.Reason {
@@ -575,22 +642,22 @@ func TestUnpack_KeptChildrenWhenParentCannotSplit(t *testing.T) {
 }
 
 func TestUnpack_KeptIncludesMapsThatStayWhole(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "jobs:\n  build:\n    env:\n      X: 1\n      Y:\n        z: 2\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
-		File: file, Dir: unpackDest(t), Split: []string{"jobs.build.env.X"}, DryRun: true,
-	})
+	file := testutil.WriteInput(t, "a.yml", "jobs:\n  build:\n    env:\n      X: 1\n      Y:\n        z: 2\n")
+	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+		File: file, Dir: testutil.Dest(t), Split: []string{"jobs.build.env.X"}, DryRun: true,
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]UnpackReason{
-		"jobs":             UnpackReasonNotExtracted,
-		"jobs.build":       UnpackReasonNotExtracted,
-		"jobs.build.env":   UnpackReasonNotExtracted,
-		"jobs.build.env.X": UnpackReasonScalar,
-		"jobs.build.env.Y": UnpackReasonNotSelected,
+	want := map[string]unpack.Reason{
+		"jobs":             unpack.ReasonNotExtracted,
+		"jobs.build":       unpack.ReasonNotExtracted,
+		"jobs.build.env":   unpack.ReasonNotExtracted,
+		"jobs.build.env.X": unpack.ReasonScalar,
+		"jobs.build.env.Y": unpack.ReasonNotSelected,
 	}
 	if len(result.Kept) != len(want) {
-		t.Fatalf("Kept = %#v", result.Kept)
+		t.Fatalf("unpack.Kept = %#v", result.Kept)
 	}
 	for _, k := range result.Kept {
 		if want[k.Path] != k.Reason {
@@ -600,10 +667,10 @@ func TestUnpack_KeptIncludesMapsThatStayWhole(t *testing.T) {
 }
 
 func TestUnpack_RootTagFallbackRebuildsResult(t *testing.T) {
-	file := writeUnpackInput(t, "tag.yml", "!Root\njobs:\n  build:\n    x: 1\n")
-	result, err := Unpack(context.Background(), UnpackOptions{
-		File: file, Dir: unpackDest(t), DryRun: true,
-	})
+	file := testutil.WriteInput(t, "tag.yml", "!Root\njobs:\n  build:\n    x: 1\n")
+	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+		File: file, Dir: testutil.Dest(t), DryRun: true,
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -618,8 +685,8 @@ func TestUnpack_RootTagFallbackRebuildsResult(t *testing.T) {
 		t.Fatalf("Splits = %#v", result.Splits)
 	}
 
-	dest := unpackDest(t)
-	written := unpackTo(t, file, dest, UnpackOptions{})
+	dest := testutil.Dest(t)
+	written := unpackTo(t, file, dest, unpack.Options{})
 	got := packPreserve(t, dest)
 	if !strings.Contains(string(got), "!Root") && !strings.Contains(written.Summary(), "kept") {
 		t.Fatalf("root tag was lost:\npacked:\n%s\nsummary:\n%s", got, written.Summary())
@@ -627,16 +694,16 @@ func TestUnpack_RootTagFallbackRebuildsResult(t *testing.T) {
 }
 
 func TestUnpack_DeeperSplitAndEmptyRoot(t *testing.T) {
-	file := writeUnpackInput(t, "deep.yml", "jobs:\n  build:\n    env:\n      A:\n        x: 1\n    steps:\n      y: 2\n  test:\n    z: 3\n")
-	dest := unpackDest(t)
-	unpackTo(t, file, dest, UnpackOptions{Split: []string{"jobs", "jobs.build"}})
+	file := testutil.WriteInput(t, "deep.yml", "jobs:\n  build:\n    env:\n      A:\n        x: 1\n    steps:\n      y: 2\n  test:\n    z: 3\n")
+	dest := testutil.Dest(t)
+	unpackTo(t, file, dest, unpack.Options{Split: []string{"jobs", "jobs.build"}})
 	if _, err := os.Stat(filepath.Join(dest, "jobs", "build", "env.yml")); err != nil {
 		t.Fatalf("deeper split should write jobs/build/env.yml: %v", err)
 	}
 
 	for _, name := range []string{"a.yml", "a.yaml"} {
-		file = writeUnpackInput(t, name, "{}\n")
-		result, err := Unpack(context.Background(), UnpackOptions{File: file, Dir: unpackDest(t), DryRun: true})
+		file = testutil.WriteInput(t, name, "{}\n")
+		result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: testutil.Dest(t), DryRun: true}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -649,9 +716,9 @@ func TestUnpack_DeeperSplitAndEmptyRoot(t *testing.T) {
 		}
 	}
 
-	file = writeUnpackInput(t, "empty.yml", "{}\n")
-	dest = unpackDest(t)
-	result := unpackTo(t, file, dest, UnpackOptions{})
+	file = testutil.WriteInput(t, "empty.yml", "{}\n")
+	dest = testutil.Dest(t)
+	result := unpackTo(t, file, dest, unpack.Options{})
 	body, err := os.ReadFile(filepath.Join(dest, "@.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -665,10 +732,8 @@ func TestUnpack_DeeperSplitAndEmptyRoot(t *testing.T) {
 }
 
 func TestUnpack_FolderKeyClashCannotTrigger(t *testing.T) {
-	file := writeUnpackInput(t, "a.yml", "foo: 1\nbar:\n  x: 1\n")
-	dest := unpackDest(t)
-	unpackTo(t, file, dest, UnpackOptions{})
-	if _, err := Pack(context.Background(), PackOptions{Dir: dest, Mode: ModePreserve}); err != nil {
-		t.Fatalf("unpack output should pack: %v", err)
-	}
+	file := testutil.WriteInput(t, "a.yml", "foo: 1\nbar:\n  x: 1\n")
+	dest := testutil.Dest(t)
+	unpackTo(t, file, dest, unpack.Options{})
+	_ = packPreserve(t, dest)
 }
