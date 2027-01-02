@@ -2,13 +2,15 @@ package unpack
 
 import (
 	"fmt"
-	"github.com/jksmth/fyaml/v2/internal/filetree"
-	"go.yaml.in/yaml/v4"
-	"golang.org/x/text/unicode/norm"
 	"runtime"
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/pack"
+	"go.yaml.in/yaml/v4"
+	"golang.org/x/text/unicode/norm"
 )
 
 func extractBlockReason(key, val *yaml.Node) (Reason, string) {
@@ -122,6 +124,10 @@ func derivedKeyStay(key *yaml.Node) (Reason, string) {
 	return ReasonKeyStyle, "a file name would quote this key"
 }
 
+// derivedKeyChanges reports whether packing key back from a file or folder
+// name would change the key's quoting, tag, or spelling. Planning calls this
+// through derivedKeyStay before it extracts a key. A dump error counts as a
+// change, so the key stays in the parent file.
 func derivedKeyChanges(key *yaml.Node) bool {
 	authored, err := dumpKey(key)
 	if err != nil {
@@ -153,6 +159,16 @@ func dumpKey(key *yaml.Node) (string, error) {
 	}
 	line, _, _ := strings.Cut(string(b), "\n")
 	return line, nil
+}
+
+// dumpPreserve encodes n the way pack writes a file in preserve mode.
+// Planning checks and render both use this encode. It is not a render step.
+func dumpPreserve(n *yaml.Node) ([]byte, error) {
+	opts := &pack.Options{
+		Mode:   pack.ModePreserve,
+		Indent: 2,
+	}
+	return pack.EncodeYAML(n, opts)
 }
 
 func isStringKey(key *yaml.Node) bool {
@@ -205,8 +221,12 @@ func copyMapMeta(dst, src *yaml.Node) {
 }
 
 // losesComment reports whether pack would drop a comment from m once m is a file
-// of its own. The YAML parser drops one of two trailing comments when they share
-// an indentation, which they do in a file but not under the parent key.
+// of its own. The planner calls this before it extracts a file or folder.
+// The YAML parser drops one of two trailing comments when they share an
+// indentation, which they do in a file but not under the parent key.
+// A dump error is returned. If the node cannot be read alone, because it
+// uses an anchor from another file, the check reports no loss and the
+// self-check still catches a lost comment.
 func losesComment(m *yaml.Node) (bool, error) {
 	body, err := dumpPreserve(m)
 	if err != nil {
@@ -219,6 +239,35 @@ func losesComment(m *yaml.Node) (bool, error) {
 		return false, nil
 	}
 	return !sameLines(body, packed), nil
+}
+
+// redump reads rendered YAML and renders it again, as a second pack would.
+func redump(data []byte) ([]byte, error) {
+	docs, err := pack.DecodeDocuments(data, "unpack.yml", "auto", nil)
+	if err != nil {
+		return nil, err
+	}
+	if len(docs) == 0 {
+		return nil, fmt.Errorf("rendered YAML is empty")
+	}
+	return dumpPreserve(docs[0])
+}
+
+// sameLines reports whether a and b hold the same lines, ignoring their order,
+// indentation, and blank lines.
+func sameLines(a, b []byte) bool {
+	return slices.Equal(sortedLines(a), sortedLines(b))
+}
+
+func sortedLines(data []byte) []string {
+	var out []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			out = append(out, line)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func nodeHasComment(n *yaml.Node) bool {

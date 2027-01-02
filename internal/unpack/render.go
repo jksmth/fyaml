@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
-
-	"go.yaml.in/yaml/v4"
 
 	"github.com/jksmth/fyaml/v2/internal/pack"
 )
@@ -25,14 +22,6 @@ func renderPlan(plan *unpackPlan) (map[string][]byte, error) {
 		out[f.Rel] = body
 	}
 	return out, nil
-}
-
-func dumpPreserve(n *yaml.Node) ([]byte, error) {
-	opts := &pack.Options{
-		Mode:   pack.ModePreserve,
-		Indent: 2,
-	}
-	return pack.EncodeYAML(n, opts)
 }
 
 // PackRequest is what the self-check asks Pack to pack.
@@ -284,35 +273,6 @@ func compareMovedComments(got, want []byte) error {
 		return newPackedDiff(got, want)
 	}
 	return nil
-}
-
-// sameLines reports whether a and b hold the same lines, ignoring their order,
-// indentation, and blank lines.
-func sameLines(a, b []byte) bool {
-	return slices.Equal(sortedLines(a), sortedLines(b))
-}
-
-func sortedLines(data []byte) []string {
-	var out []string
-	for _, line := range strings.Split(string(data), "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			out = append(out, line)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
-// redump reads rendered YAML and renders it again, as a second pack would.
-func redump(data []byte) ([]byte, error) {
-	docs, err := pack.DecodeDocuments(data, "unpack.yml", "auto", nil)
-	if err != nil {
-		return nil, err
-	}
-	if len(docs) == 0 {
-		return nil, fmt.Errorf("rendered YAML is empty")
-	}
-	return dumpPreserve(docs[0])
 }
 
 func packBoth(ctx context.Context, planned, input PackRequest) (got, want []byte, err error) {

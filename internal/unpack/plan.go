@@ -45,8 +45,14 @@ func planUnpack(root *yaml.Node, ext string, specs [][]SplitSeg, originals []str
 	if log == nil {
 		log = logger.Nop()
 	}
+	return retryAliasOrder(root, ext, specs, originals, log)
+}
+
+// retryAliasOrder plans the split, then keeps any entry that would pack an
+// alias before its anchor and plans again. Each pass keeps at least one more
+// key in a parent file, so the loop ends.
+func retryAliasOrder(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, log logger.Logger) (*unpackPlan, error) {
 	aliasStay := map[string]string{}
-	// Each pass keeps at least one more key in a parent file, so this ends.
 	for {
 		plan, err := planUnpackOnce(root, ext, specs, originals, aliasStay, log)
 		if err != nil {
@@ -57,19 +63,25 @@ func planUnpack(root *yaml.Node, ext string, specs [][]SplitSeg, originals []str
 			logPlan(log, plan)
 			return plan, nil
 		}
-		added := false
-		for _, c := range conflicts {
-			if _, ok := aliasStay[c.path]; ok {
-				continue
-			}
-			aliasStay[c.path] = c.message
-			added = true
-			log.Debugf("keep %s: %s", c.path, c.message)
-		}
-		if !added {
+		if !recordAliasOrderKeeps(aliasStay, conflicts, log) {
 			return nil, fmt.Errorf("%w: a cross-file alias would pack before its anchor", ErrUnpackSelfCheck)
 		}
 	}
+}
+
+// recordAliasOrderKeeps adds newly found alias-order stays. It reports whether
+// this pass kept at least one more key.
+func recordAliasOrderKeeps(aliasStay map[string]string, conflicts []stayAlias, log logger.Logger) bool {
+	added := false
+	for _, c := range conflicts {
+		if _, ok := aliasStay[c.path]; ok {
+			continue
+		}
+		aliasStay[c.path] = c.message
+		added = true
+		log.Debugf("keep %s: %s", c.path, c.message)
+	}
+	return added
 }
 
 func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, aliasStay map[string]string, log logger.Logger) (*unpackPlan, error) {
