@@ -99,11 +99,8 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals [
 			reordered:  []string{},
 		},
 	}
-	if root.Kind == yaml.MappingNode && len(root.Content) == 0 && defaultSplit(originals) {
-		st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
-		st.plan.emptyRoot = true
-		st.plan.packed = root
-		return st.plan, nil
+	if emptyRootPlan(root, originals) {
+		return planEmptyRoot(st, root, ext), nil
 	}
 	mapped, err := st.planMap(root, nil, "", true, false)
 	if err != nil {
@@ -113,15 +110,10 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals [
 		return nil, err
 	}
 	if !mapped.wrote {
-		st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
-		finalizePlan(root, st.plan)
-		return st.plan, nil
+		return planWholeRootFile(st, root, ext), nil
 	}
-	files, stayed := keepRootTag(root, mapped.files, mapped.stayed, mapped.extracted, st)
-	st.plan.files = append(st.plan.files, files...)
-	if stayed != nil && (len(stayed.Content) > 0 || stayed.HeadComment != "" || rootTagNeedsParent(root, stayed)) {
-		st.plan.files = append(st.plan.files, plannedFile{Rel: filetree.ParentFileName(ext), Node: stayed})
-	}
+	mapped = planRootTag(root, mapped, st)
+	attachRootFiles(st, root, ext, mapped)
 	finalizePlan(root, st.plan)
 	return st.plan, nil
 }
@@ -130,22 +122,44 @@ func defaultSplit(originals []string) bool {
 	return len(originals) == 1 && originals[0] == "*"
 }
 
+// emptyRootPlan reports whether the input is an empty map split with the
+// default --split. That case writes one parent @ file and sets EmptyRoot.
+func emptyRootPlan(root *yaml.Node, originals []string) bool {
+	return root.Kind == yaml.MappingNode && len(root.Content) == 0 && defaultSplit(originals)
+}
+
+func planEmptyRoot(st *planState, root *yaml.Node, ext string) *unpackPlan {
+	st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
+	st.plan.emptyRoot = true
+	st.plan.packed = root
+	return st.plan
+}
+
+// planWholeRootFile is the planned outcome when the root map extracted
+// nothing: write the original root as one parent @ file.
+func planWholeRootFile(st *planState, root *yaml.Node, ext string) *unpackPlan {
+	st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
+	finalizePlan(root, st.plan)
+	return st.plan
+}
+
 func rootTagNeedsParent(root, stayed *yaml.Node) bool {
 	return root != nil && root.Tag != "" && root.Tag != "!!map" && stayed != nil
 }
 
-func keepRootTag(root *yaml.Node, files []plannedFile, stayed *yaml.Node, extracted []string, st *planState) ([]plannedFile, *yaml.Node) {
-	if !rootTagNeedsParent(root, stayed) || len(stayed.Content) > 0 || stayed.HeadComment != "" {
-		return files, stayed
+// planRootTag is the planned outcome for an explicit root tag. The tag cannot
+// live on a folder, so it stays on a parent @ file. If that parent would be
+// empty, pack would drop it, so one extracted key stays with the tag.
+func planRootTag(root *yaml.Node, mapped mapPlan, st *planState) mapPlan {
+	if !rootTagNeedsParent(root, mapped.stayed) || len(mapped.stayed.Content) > 0 || mapped.stayed.HeadComment != "" {
+		return mapped
 	}
-	// An explicit root tag cannot live on a folder. Keep it on an @ file.
-	// If the parent would be empty, pack drops it, so keep one extracted key.
-	if len(extracted) == 0 {
-		return files, stayed
+	if len(mapped.extracted) == 0 {
+		return mapped
 	}
-	last := strings.TrimSuffix(extracted[len(extracted)-1], "/")
+	last := strings.TrimSuffix(mapped.extracted[len(mapped.extracted)-1], "/")
 	var keptFiles []plannedFile
-	for _, f := range files {
+	for _, f := range mapped.files {
 		base := f.Rel
 		if i := strings.IndexByte(base, '/'); i >= 0 {
 			base = base[:i]
@@ -158,12 +172,20 @@ func keepRootTag(root *yaml.Node, files []plannedFile, stayed *yaml.Node, extrac
 	}
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		if root.Content[i].Value == last {
-			appendMap(stayed, root.Content[i], root.Content[i+1])
+			appendMap(mapped.stayed, root.Content[i], root.Content[i+1])
 			st.keep(JoinPath("", root.Content[i]), ReasonValueStyle, "its tag can't be kept without a key in the parent file")
 			break
 		}
 	}
-	return keptFiles, stayed
+	mapped.files = keptFiles
+	return mapped
+}
+
+func attachRootFiles(st *planState, root *yaml.Node, ext string, mapped mapPlan) {
+	st.plan.files = append(st.plan.files, mapped.files...)
+	if mapped.stayed != nil && (len(mapped.stayed.Content) > 0 || mapped.stayed.HeadComment != "" || rootTagNeedsParent(root, mapped.stayed)) {
+		st.plan.files = append(st.plan.files, plannedFile{Rel: filetree.ParentFileName(ext), Node: mapped.stayed})
+	}
 }
 
 func unmatchedSplit(matched []bool, originals []string) error {
@@ -203,9 +225,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 		}
 	}
 	if len(extracted) == 0 {
-		if !atRoot && !childrenAreMaps(m) {
-			st.plan.kept = st.plan.kept[:keptMark]
-		}
+		st.dropChildKeepsWhenParentStaysWhole(m, atRoot, keptMark)
 		return mapPlan{stayed: stayed}, nil
 	}
 	if !atRoot && len(stayed.Content) > 0 {
@@ -293,20 +313,24 @@ func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, ch
 		return nil, "", err
 	}
 	if !child.wrote {
-		return st.folderFallback(key, val, childDisplay, atRoot, splitOne, stayed)
+		return st.planUnwrittenFolder(key, val, childDisplay, atRoot, splitOne, stayed)
 	}
 	lost, err := losesComment(child.stayed)
 	if err != nil {
 		return nil, "", err
 	}
 	if lost {
-		st.plan.kept = st.plan.kept[:keptMark]
+		st.dropNestedKeeps(keptMark)
 		return st.stay(stayed, key, val, childDisplay, ReasonComment, "a folder would lose a comment inside it"), "", nil
 	}
 	return prefixFiles(key.Value, child.files), key.Value + "/", nil
 }
 
-func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, atRoot, splitOne bool, stayed *yaml.Node) ([]plannedFile, string, error) {
+// planUnwrittenFolder is the planned outcome when a folder child extracted
+// nothing. A nested split-one child is planned as a file. Otherwise the map
+// stays whole, either because no child could be split or because it has no
+// map children.
+func (st *planState) planUnwrittenFolder(key, val *yaml.Node, childDisplay string, atRoot, splitOne bool, stayed *yaml.Node) ([]plannedFile, string, error) {
 	if !atRoot && splitOne {
 		return st.planFileChild(key, val, childDisplay, stayed)
 	}
@@ -314,6 +338,19 @@ func (st *planState) folderFallback(key, val *yaml.Node, childDisplay string, at
 		return st.stay(stayed, key, val, childDisplay, ReasonNotExtracted, "no child could be split"), "", nil
 	}
 	return st.stay(stayed, key, val, childDisplay, ReasonNoMapChildren, "no map children to split"), "", nil
+}
+
+// dropChildKeepsWhenParentStaysWhole discards child Kept records when a nested
+// map extracted nothing and has no map children. The parent then stays whole,
+// so those child records are not part of the result.
+func (st *planState) dropChildKeepsWhenParentStaysWhole(m *yaml.Node, atRoot bool, keptMark int) {
+	if !atRoot && !childrenAreMaps(m) {
+		st.dropNestedKeeps(keptMark)
+	}
+}
+
+func (st *planState) dropNestedKeeps(keptMark int) {
+	st.plan.kept = st.plan.kept[:keptMark]
 }
 
 func childrenAreMaps(m *yaml.Node) bool {
