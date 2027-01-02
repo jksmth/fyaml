@@ -11,8 +11,8 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/pack"
 	"github.com/jksmth/fyaml/v2/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 // afterTempWrite is a test seam. When set, it runs after the planned
@@ -49,9 +49,6 @@ type Options struct {
 	// Logger is an optional logger for warnings and verbose output. If nil, no logging
 	// is performed.
 	Logger logger.Logger
-
-	// Pack packs a directory for the self-check.
-	Pack PackFunc
 }
 
 // SplitKind is the kind of value a split extracted.
@@ -235,9 +232,6 @@ func Unpack(ctx context.Context, opts Options) (*Result, error) {
 	}
 	if err := validateYAMLVersion(opts.YAMLVersion); err != nil {
 		return nil, err
-	}
-	if opts.Pack == nil {
-		return nil, fmt.Errorf("pack function is required")
 	}
 
 	log := opts.Logger

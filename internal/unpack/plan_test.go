@@ -15,14 +15,6 @@ import (
 	"github.com/jksmth/fyaml/v2/internal/testutil"
 )
 
-func packDir(ctx context.Context, dir, mode, yamlVersion string, includesOff bool) ([]byte, error) {
-	includes := fyaml.IncludesOn
-	if includesOff {
-		includes = fyaml.IncludesOff
-	}
-	return fyaml.Pack(ctx, fyaml.PackOptions{Dir: dir, Mode: fyaml.Mode(mode), Includes: includes, YAMLVersion: fyaml.YAMLVersion(yamlVersion), Logger: fyaml.NopLogger()})
-}
-
 func packPreserve(t *testing.T, dir string) []byte {
 	t.Helper()
 	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve, Includes: fyaml.IncludesOff})
@@ -55,22 +47,11 @@ func assertPackBack(t *testing.T, file, dest string) {
 	}
 }
 
-func packForUnpack(ctx context.Context, req unpack.PackRequest) ([]byte, error) {
-	return packDir(ctx, req.Dir, req.Mode, req.YAMLVersion, req.IncludesOff)
-}
-
-func withPack(opts unpack.Options) unpack.Options {
-	if opts.Pack == nil {
-		opts.Pack = packForUnpack
-	}
-	return opts
-}
-
 func unpackTo(t *testing.T, file, dest string, opts unpack.Options) *unpack.Result {
 	t.Helper()
 	opts.File = file
 	opts.Dir = dest
-	result, err := unpack.Unpack(context.Background(), withPack(opts))
+	result, err := unpack.Unpack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("unpack.Unpack: %v", err)
 	}
@@ -218,7 +199,7 @@ func TestUnpack_RefusesDuplicateKeys(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			file := testutil.WriteInput(t, "a.yml", tt.body)
-			_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: testutil.Dest(t)}))
+			_, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: testutil.Dest(t)})
 			if !errors.Is(err, unpack.ErrUnpackInvalidYAML) || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("err = %v, want unpack.ErrUnpackInvalidYAML containing %q", err, tt.want)
 			}
@@ -373,9 +354,9 @@ func TestUnpack_FileNameLengthIncludesExtension(t *testing.T) {
 	for _, n := range []int{252, 253, 254, 255} {
 		key := strings.Repeat("a", n)
 		file := testutil.WriteInput(t, "long.yml", "jobs:\n  "+key+":\n    x: 1\n  ok:\n    y: 2\n")
-		result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+		result, err := unpack.Unpack(context.Background(), unpack.Options{
 			File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
-		}))
+		})
 		if err != nil {
 			t.Fatalf("%d-byte key: %v", n, err)
 		}
@@ -392,9 +373,9 @@ func TestUnpack_FileNameLengthIncludesExtension(t *testing.T) {
 	}
 
 	file = testutil.WriteInput(t, "long.yaml", "jobs:\n  "+key+":\n    x: 1\n  ok:\n    y: 2\n")
-	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+	result, err := unpack.Unpack(context.Background(), unpack.Options{
 		File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,11 +400,11 @@ func TestUnpack_PackedOrderUsesPackSort(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			file := testutil.WriteInput(t, "in.yml", tt.body)
-			result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+			result, err := unpack.Unpack(context.Background(), unpack.Options{
 				File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
-			}))
+			})
 			if tt.name == "kept scalar then extracted map" {
-				result, err = unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: testutil.Dest(t), DryRun: true}))
+				result, err = unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: testutil.Dest(t), DryRun: true})
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -437,9 +418,9 @@ func TestUnpack_PackedOrderUsesPackSort(t *testing.T) {
 
 func TestUnpack_NestedReorderAndStays(t *testing.T) {
 	file := testutil.WriteInput(t, "a.yml", "jobs:\n  build:\n    env:\n      A:\n        x: 1\n  test:\n    z: 3\n")
-	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+	result, err := unpack.Unpack(context.Background(), unpack.Options{
 		File: file, Dir: testutil.Dest(t), Split: []string{"jobs.build"}, DryRun: true,
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +498,7 @@ func TestUnpack_RefusesReboundAlias(t *testing.T) {
 	// read the second &env. Preserve output alone looks the same.
 	file := testutil.WriteInput(t, "a.yml", "defaults: &env\n  T: 1\njobs:\n  build:\n    env: *env\n  alpha:\n    env: &env\n      T: 2\n")
 	dest := testutil.Dest(t)
-	_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: dest}))
+	_, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: dest})
 	if !errors.Is(err, unpack.ErrUnpackSelfCheck) || !strings.Contains(err.Error(), "T: 1") {
 		t.Fatalf("err = %v, want unpack.ErrUnpackSelfCheck showing T: 1", err)
 	}
@@ -584,9 +565,9 @@ jobs:
 	assertPackBack(t, file, dest)
 
 	file = testutil.WriteInput(t, "root.yml", "jobs:\n  zzz:\n    def: &perm\n      x: 1\nuse: *perm\n")
-	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+	result, err := unpack.Unpack(context.Background(), unpack.Options{
 		File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +580,7 @@ jobs:
 	}
 
 	file = testutil.WriteInput(t, "alias.yml", "base: &k name\njobs:\n  *k:\n    x: 1\n  build:\n    y: 2\n")
-	result, err = unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: "out", Split: []string{"jobs"}, DryRun: true}))
+	result, err = unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: "out", Split: []string{"jobs"}, DryRun: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,9 +591,9 @@ jobs:
 
 func TestUnpack_KeptChildrenWhenParentCannotSplit(t *testing.T) {
 	file := testutil.WriteInput(t, "a.yml", "jobs:\n  \"quoted\":\n    a: 1\n  \"q2\":\n    b: 1\n")
-	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+	result, err := unpack.Unpack(context.Background(), unpack.Options{
 		File: file, Dir: testutil.Dest(t), Split: []string{"jobs"}, DryRun: true,
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -643,9 +624,9 @@ func TestUnpack_KeptChildrenWhenParentCannotSplit(t *testing.T) {
 
 func TestUnpack_KeptIncludesMapsThatStayWhole(t *testing.T) {
 	file := testutil.WriteInput(t, "a.yml", "jobs:\n  build:\n    env:\n      X: 1\n      Y:\n        z: 2\n")
-	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+	result, err := unpack.Unpack(context.Background(), unpack.Options{
 		File: file, Dir: testutil.Dest(t), Split: []string{"jobs.build.env.X"}, DryRun: true,
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -668,9 +649,9 @@ func TestUnpack_KeptIncludesMapsThatStayWhole(t *testing.T) {
 
 func TestUnpack_RootTagFallbackRebuildsResult(t *testing.T) {
 	file := testutil.WriteInput(t, "tag.yml", "!Root\njobs:\n  build:\n    x: 1\n")
-	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{
+	result, err := unpack.Unpack(context.Background(), unpack.Options{
 		File: file, Dir: testutil.Dest(t), DryRun: true,
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -703,7 +684,7 @@ func TestUnpack_DeeperSplitAndEmptyRoot(t *testing.T) {
 
 	for _, name := range []string{"a.yml", "a.yaml"} {
 		file = testutil.WriteInput(t, name, "{}\n")
-		result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: testutil.Dest(t), DryRun: true}))
+		result, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: testutil.Dest(t), DryRun: true})
 		if err != nil {
 			t.Fatal(err)
 		}

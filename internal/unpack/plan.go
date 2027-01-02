@@ -8,8 +8,8 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/pack"
 	"github.com/jksmth/fyaml/v2/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 // plannedFile is one file the planner intends to write.

@@ -3,15 +3,12 @@ package fyaml
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"path/filepath"
-	"strings"
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/jksmth/fyaml/v2/internal/pack"
 	"github.com/jksmth/fyaml/v2/internal/logger"
+	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 // Pack compiles a directory of YAML/JSON files into a single document.
@@ -137,255 +134,23 @@ func Pack(ctx context.Context, opts PackOptions) ([]byte, error) {
 		return nil, fmt.Errorf("context canceled: %w", err)
 	}
 
-	// Resolve dir to absolute path
-	absDir, err := filepath.Abs(opts.Dir)
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve directory path: %w", err)
-	}
-
-	// Determine chroot boundary (defaults to Dir if not set)
-	chroot := absDir // Default to Dir (backward compatible)
-	if opts.Chroot != "" {
-		absChroot, err := filepath.Abs(opts.Chroot)
-		if err != nil {
-			return nil, fmt.Errorf("failed to resolve chroot path: %w", err)
-		}
-		chroot = absChroot
-	}
-
-	// Build the filetree
-	tree, err := pack.NewTree(opts.Dir)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build filetree: %w", err)
-	}
-
-	// Handle empty directory
-	if tree == nil {
-		return handleEmptyOutput(opts.Dir, opts.Format, log)
-	}
-
-	// Convert public types to internal types
-	mode := pack.ModeCanonical
-	if opts.Mode == ModePreserve {
-		mode = pack.ModePreserve
-	}
-
-	mergeStrategy := pack.MergeShallow
-	if opts.Merge == MergeDeep {
-		mergeStrategy = pack.MergeDeep
-	}
-
-	// Create processing options
-	procOpts := &pack.Options{
-		EnableIncludes:         opts.Includes == IncludesOn,
-		Chroot:                 chroot,
-		PackDir:                absDir,
+	return pack.Run(ctx, pack.Request{
+		Dir:                    opts.Dir,
+		Format:                 string(opts.Format),
+		Mode:                   string(opts.Mode),
+		Merge:                  string(opts.Merge),
+		Includes:               opts.Includes == IncludesOn,
 		YAMLVersion:            string(opts.YAMLVersion),
-		NormalizeValues:        opts.NormalizeValues,
-		Mode:                   mode,
-		MergeStrategy:          mergeStrategy,
 		Anchors:                string(opts.Anchors),
+		NormalizeValues:        opts.NormalizeValues,
 		FollowExternalSymlinks: opts.FollowExternalSymlinks,
 		Indent:                 opts.Indent,
 		IndentLists:            string(opts.IndentLists),
-		QuotePreference:        string(opts.Quote),
+		Quote:                  string(opts.Quote),
 		LineWidth:              opts.LineWidth,
-		JSON:                   opts.Format == FormatJSON,
+		Chroot:                 opts.Chroot,
 		Logger:                 log,
-	}
-
-	// Check for context cancellation before marshaling
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("context canceled: %w", err)
-	}
-
-	// Get the marshaled data structure (avoids circular references)
-	node, err := tree.Marshal(procOpts)
-	if err != nil {
-		var reserved *pack.ReservedTagError
-		if errors.As(err, &reserved) {
-			return nil, reserved
-		}
-		var mergeConflict *pack.PreserveMergeError
-		if errors.As(err, &mergeConflict) {
-			return nil, mergeConflict
-		}
-		var folderClash *pack.FolderKeyError
-		if errors.As(err, &folderClash) {
-			return nil, folderClash
-		}
-		return nil, fmt.Errorf("failed to marshal tree: %w", err)
-	}
-
-	// Marshal based on format
-	result, err := marshalToFormat(node, opts.Format, procOpts)
-	if err != nil {
-		return nil, err
-	}
-
-	// Check if result is effectively empty and handle accordingly
-	if strings.TrimSpace(string(result)) == "null" {
-		return handleEmptyOutput(opts.Dir, opts.Format, log)
-	}
-
-	// Validate output in preserve mode with YAML format
-	// This catches issues like invalid anchor/alias ordering
-	if opts.Mode == ModePreserve && opts.Format == FormatYAML {
-		if err := validateYAML(result, log); err != nil {
-			baseErr := fmt.Errorf("output YAML is invalid: %w\n"+
-				"Enable --verbose flag to see the invalid YAML content", err)
-			if opts.Anchors == AnchorsFile || opts.Anchors == AnchorsFolder || opts.Anchors == AnchorsGlobal {
-				return nil, fmt.Errorf("%w\n"+
-					"In preserve mode with --anchors file, folder, or global, anchor definitions must appear before their aliases.\n"+
-					"Consider reorganizing files or using --mode canonical", baseErr)
-			}
-			return nil, baseErr
-		}
-		if dup := duplicateAnchorLocs(node, procOpts); dup != "" {
-			if err := checkPreserveReadsBack(ctx, opts, result, dup); err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	return result, nil
-}
-
-// checkPreserveReadsBack re-parses preserve YAML and compares the resolved
-// values with a canonical pack of the same tree. Folder-scoped reuse of an
-// anchor name can write two &name definitions into one document; a YAML
-// reader would then bind aliases to the later definition. Fail instead of
-// writing output that reads back differently.
-func checkPreserveReadsBack(ctx context.Context, opts PackOptions, preserve []byte, dup string) error {
-	if len(bytes.TrimSpace(preserve)) == 0 {
-		return nil
-	}
-	var preserved any
-	if err := yaml.Unmarshal(preserve, &preserved); err != nil {
-		return nil
-	}
-	canonOpts := opts
-	canonOpts.Mode = ModeCanonical
-	canonOpts.Format = FormatYAML
-	canonOpts.Logger = logger.Nop()
-	canonical, err := Pack(ctx, canonOpts)
-	if err != nil {
-		return err
-	}
-	var canon any
-	if err := yaml.Unmarshal(canonical, &canon); err != nil {
-		return err
-	}
-	if !yamlValuesEqual(preserved, canon) {
-		return fmt.Errorf("preserve output defines anchor %s more than once and would read back differently; use --mode canonical or unique anchor names", dup)
-	}
-	return nil
-}
-
-// duplicateAnchorLocs returns a description of the first anchor name written
-// twice in n, with both line:col positions, or "" if every name is unique.
-func duplicateAnchorLocs(n *yaml.Node, opts *pack.Options) string {
-	seen := map[string]*yaml.Node{}
-	var found string
-	var walk func(*yaml.Node)
-	walk = func(n *yaml.Node) {
-		if n == nil || found != "" {
-			return
-		}
-		if n.Anchor != "" {
-			if prev, ok := seen[n.Anchor]; ok {
-				found = fmt.Sprintf("%q at %s and %s", n.Anchor, pack.PackedAnchorLoc(prev, opts), pack.PackedAnchorLoc(n, opts))
-				return
-			}
-			seen[n.Anchor] = n
-		}
-		for _, child := range n.Content {
-			walk(child)
-		}
-	}
-	walk(n)
-	return found
-}
-
-func yamlValuesEqual(a, b any) bool {
-	return fmt.Sprintf("%#v", normalizeYAMLValue(a)) == fmt.Sprintf("%#v", normalizeYAMLValue(b))
-}
-
-func normalizeYAMLValue(v any) any {
-	switch x := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(x))
-		for k, val := range x {
-			out[k] = normalizeYAMLValue(val)
-		}
-		return out
-	case map[any]any:
-		out := make(map[string]any, len(x))
-		for k, val := range x {
-			out[fmt.Sprint(k)] = normalizeYAMLValue(val)
-		}
-		return out
-	case []any:
-		out := make([]any, len(x))
-		for i, val := range x {
-			out[i] = normalizeYAMLValue(val)
-		}
-		return out
-	default:
-		return v
-	}
-}
-
-func validateIndent(format Format, indent int) error {
-	if format == FormatJSON {
-		if indent < 1 {
-			return fmt.Errorf("%w: %d (must be at least 1)", ErrInvalidIndent, indent)
-		}
-		return nil
-	}
-	if indent < 2 || indent > 9 {
-		return fmt.Errorf("%w: %d (must be 2-9 for YAML)", ErrInvalidIndent, indent)
-	}
-	return nil
-}
-
-// handleEmptyOutput returns the appropriate empty output for the given format.
-func handleEmptyOutput(dir string, format Format, log Logger) ([]byte, error) {
-	log.Warnf("no YAML/JSON files found in directory: %s", dir)
-	if format == FormatJSON {
-		return []byte("null\n"), nil
-	}
-	return []byte{}, nil
-}
-
-// marshalToFormat encodes the node returned by filetree's Marshal.
-// styleOpts provides the mode, indent, indentLists, quotePreference, and lineWidth.
-// Only the mode and indent apply to JSON. Line width, quoting, and sequence style are YAML-only.
-func marshalToFormat(node *yaml.Node, format Format, styleOpts *pack.Options) ([]byte, error) {
-	switch format {
-	case FormatJSON:
-		return pack.EncodeJSON(node, styleOpts)
-	case FormatYAML:
-		return pack.EncodeYAML(node, styleOpts)
-	default:
-		// Should never happen due to early validation, but be safe
-		return nil, fmt.Errorf("%w: %s", ErrInvalidFormat, format)
-	}
-}
-
-// validateYAML attempts to decode the YAML to check if it's valid.
-// Returns an error if the YAML is invalid, nil if valid.
-// If validation fails and the logger is verbose, logs the invalid YAML to stderr.
-// Keys are unique by type and value, so 1 and "1" may both appear.
-func validateYAML(yamlBytes []byte, log Logger) error {
-	if err := pack.CheckPackedYAML(yamlBytes); err != nil {
-		// Log invalid YAML to stderr if verbose logging is enabled
-		if log != nil {
-			log.Debugf("Invalid YAML content:\n%s", string(yamlBytes))
-		}
-		return err
-	}
-	return nil
+	})
 }
 
 // Check compares generated output with expected content using exact byte comparison.
@@ -415,4 +180,72 @@ func Check(generated []byte, expected []byte, opts CheckOptions) error {
 		return ErrCheckMismatch
 	}
 	return nil
+}
+
+func validateIndent(format Format, indent int) error {
+	if format == FormatJSON {
+		if indent < 1 {
+			return fmt.Errorf("%w: %d (must be at least 1)", ErrInvalidIndent, indent)
+		}
+		return nil
+	}
+	if indent < 2 || indent > 9 {
+		return fmt.Errorf("%w: %d (must be 2-9 for YAML)", ErrInvalidIndent, indent)
+	}
+	return nil
+}
+
+func checkPreserveReadsBack(ctx context.Context, opts PackOptions, preserve []byte, dup string) error {
+	if len(bytes.TrimSpace(preserve)) == 0 {
+		return nil
+	}
+	var preserved any
+	if err := yaml.Unmarshal(preserve, &preserved); err != nil {
+		return nil
+	}
+	canonOpts := opts
+	canonOpts.Mode = ModeCanonical
+	canonOpts.Format = FormatYAML
+	canonOpts.Logger = logger.Nop()
+	canonical, err := Pack(ctx, canonOpts)
+	if err != nil {
+		return err
+	}
+	var canon any
+	if err := yaml.Unmarshal(canonical, &canon); err != nil {
+		return err
+	}
+	if !yamlValuesEqual(preserved, canon) {
+		return fmt.Errorf("preserve output defines anchor %s more than once and would read back differently; use --mode canonical or unique anchor names", dup)
+	}
+	return nil
+}
+
+func yamlValuesEqual(a, b any) bool {
+	return fmt.Sprintf("%#v", normalizeYAMLValue(a)) == fmt.Sprintf("%#v", normalizeYAMLValue(b))
+}
+
+func normalizeYAMLValue(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			out[k] = normalizeYAMLValue(val)
+		}
+		return out
+	case map[any]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			out[fmt.Sprint(k)] = normalizeYAMLValue(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, val := range x {
+			out[i] = normalizeYAMLValue(val)
+		}
+		return out
+	default:
+		return v
+	}
 }

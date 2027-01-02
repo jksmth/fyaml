@@ -214,26 +214,11 @@ func Unpack(ctx context.Context, opts UnpackOptions) (*UnpackResult, error) {
 		DryRun:      opts.DryRun,
 		YAMLVersion: string(opts.YAMLVersion),
 		Logger:      log,
-		Pack:        packForUnpack,
 	})
 	if err != nil {
 		return nil, mapUnpackError(err)
 	}
 	return publicUnpackResult(result), nil
-}
-
-func packForUnpack(ctx context.Context, req unpack.PackRequest) ([]byte, error) {
-	includes := IncludesOn
-	if req.IncludesOff {
-		includes = IncludesOff
-	}
-	return Pack(ctx, PackOptions{
-		Dir:         req.Dir,
-		Mode:        Mode(req.Mode),
-		Includes:    includes,
-		YAMLVersion: YAMLVersion(req.YAMLVersion),
-		Logger:      logger.Nop(),
-	})
 }
 
 func publicUnpackResult(r *unpack.Result) *UnpackResult {

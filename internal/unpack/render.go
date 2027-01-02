@@ -43,9 +43,6 @@ type PackRequest struct {
 	YAMLVersion string
 }
 
-// PackFunc packs a directory. Unpack uses it for the pack-back self-check.
-type PackFunc func(ctx context.Context, req PackRequest) ([]byte, error)
-
 // packBackOptions are the options that pack the planned tree back.
 func packBackOptions(plan *unpackPlan, opts Options) PackRequest {
 	return PackRequest{Dir: opts.Dir, Mode: "preserve", IncludesOff: plan.hasInclude, YAMLVersion: opts.YAMLVersion}
@@ -229,7 +226,7 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 	packOpts.Dir = tmp
 	expectedOpts := packOpts
 	expectedOpts.Dir = expectedDir
-	if err := comparePacked(ctx, opts.Pack, packOpts, expectedOpts, plan); err != nil {
+	if err := comparePacked(ctx, packOpts, expectedOpts, plan); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("context canceled: %w", ctxErr)
 		}
@@ -242,8 +239,8 @@ func selfCheckUnpack(ctx context.Context, ext string, data []byte, rendered map[
 // the bytes. Preserve mode covers comments, styles, and order. Canonical mode
 // covers values: it expands aliases, so it shows an alias that now reads a
 // different anchor of the same name.
-func comparePacked(ctx context.Context, pack PackFunc, planned, input PackRequest, plan *unpackPlan) error {
-	got, want, err := packBoth(ctx, pack, planned, input)
+func comparePacked(ctx context.Context, planned, input PackRequest, plan *unpackPlan) error {
+	got, want, err := packBoth(ctx, planned, input)
 	if err != nil {
 		return err
 	}
@@ -260,7 +257,7 @@ func comparePacked(ctx context.Context, pack PackFunc, planned, input PackReques
 		}
 	}
 	planned.Mode, input.Mode = "canonical", "canonical"
-	got, want, err = packBoth(ctx, pack, planned, input)
+	got, want, err = packBoth(ctx, planned, input)
 	if err != nil {
 		return err
 	}
@@ -318,14 +315,30 @@ func redump(data []byte) ([]byte, error) {
 	return dumpPreserve(docs[0])
 }
 
-func packBoth(ctx context.Context, pack PackFunc, planned, input PackRequest) (got, want []byte, err error) {
-	if got, err = pack(ctx, planned); err != nil {
+func packBoth(ctx context.Context, planned, input PackRequest) (got, want []byte, err error) {
+	if got, err = packForSelfCheck(ctx, planned); err != nil {
 		return nil, nil, fmt.Errorf("packing the planned tree in %s mode: %w", planned.Mode, err)
 	}
-	if want, err = pack(ctx, input); err != nil {
+	if want, err = packForSelfCheck(ctx, input); err != nil {
 		return nil, nil, fmt.Errorf("packing the input in %s mode: %w", input.Mode, err)
 	}
 	return got, want, nil
+}
+
+func packForSelfCheck(ctx context.Context, req PackRequest) ([]byte, error) {
+	return pack.Run(ctx, pack.Request{
+		Dir:         req.Dir,
+		Format:      "yaml",
+		Mode:        req.Mode,
+		Merge:       "shallow",
+		Includes:    !req.IncludesOff,
+		YAMLVersion: req.YAMLVersion,
+		Anchors:     "global",
+		Indent:      2,
+		IndentLists: "off",
+		Quote:       "single",
+		Logger:      nil,
+	})
 }
 
 // packedDiffError is the first line where the planned tree packs differently.

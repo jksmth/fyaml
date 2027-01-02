@@ -18,7 +18,7 @@ func TestUnpack_DestinationMustBeEmpty(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dest, "keep.txt"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: dest}))
+	_, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: dest})
 	if !errors.Is(err, unpack.ErrDestinationNotEmpty) {
 		t.Fatalf("error = %v, want ErrDestinationNotEmpty", err)
 	}
@@ -29,13 +29,13 @@ func TestUnpack_DestinationMustBeEmpty(t *testing.T) {
 		t.Fatal("unpack wrote into a non-empty dest")
 	}
 
-	_, err = unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: dest, DryRun: true, Split: []string{"jobs"}}))
+	_, err = unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: dest, DryRun: true, Split: []string{"jobs"}})
 	if !errors.Is(err, unpack.ErrDestinationNotEmpty) {
 		t.Fatalf("dry-run on a non-empty dest: %v, want ErrDestinationNotEmpty", err)
 	}
 
 	emptyDest := testutil.Dest(t)
-	result, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: emptyDest, DryRun: true, Split: []string{"jobs"}}))
+	result, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: emptyDest, DryRun: true, Split: []string{"jobs"}})
 	if err != nil {
 		t.Fatalf("dry-run: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestUnpack_RefusesSymlinkedDestination(t *testing.T) {
 		t.Skipf("symlinks are not available: %v", err)
 	}
 	for _, dir := range []string{dest, dest + string(filepath.Separator)} {
-		_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: dir}))
+		_, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: dir})
 		if !errors.Is(err, unpack.ErrDestinationSymlink) {
 			t.Errorf("Dir %q: err = %v, want ErrDestinationSymlink", dir, err)
 		}
@@ -79,7 +79,7 @@ func TestUnpack_DryRunDestinationChecks(t *testing.T) {
 	if err := os.WriteFile(asFile, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: asFile, DryRun: true}))
+	_, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: asFile, DryRun: true})
 	if !errors.Is(err, unpack.ErrDestinationNotDir) {
 		t.Fatalf("dry-run dest file: %v, want ErrDestinationNotDir", err)
 	}
@@ -125,7 +125,7 @@ func TestUnpack_SelfCheckFailureHook(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(tempDir, "jobs", "build.yml"), []byte("x: 99\n"), 0o600)
 	})
 	t.Cleanup(func() { unpack.SetAfterTempWrite(nil) })
-	_, err := unpack.Unpack(context.Background(), withPack(unpack.Options{File: file, Dir: dest, Split: []string{"jobs"}}))
+	_, err := unpack.Unpack(context.Background(), unpack.Options{File: file, Dir: dest, Split: []string{"jobs"}})
 	if !errors.Is(err, unpack.ErrUnpackSelfCheck) {
 		t.Fatalf("error = %v, want ErrUnpackSelfCheck", err)
 	}
@@ -144,7 +144,7 @@ func TestUnpack_CanceledDuringSelfCheck(t *testing.T) {
 	t.Cleanup(func() { unpack.SetAfterTempWrite(nil) })
 
 	file := testutil.WriteInput(t, "a.yml", "jobs:\n  build:\n    x: 1\n")
-	_, err := unpack.Unpack(ctx, withPack(unpack.Options{File: file, Dir: testutil.Dest(t)}))
+	_, err := unpack.Unpack(ctx, unpack.Options{File: file, Dir: testutil.Dest(t)})
 	if !errors.Is(err, context.Canceled) || errors.Is(err, unpack.ErrUnpackSelfCheck) {
 		t.Fatalf("err = %v, want only context.Canceled", err)
 	}
