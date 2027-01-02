@@ -1,11 +1,8 @@
 package fyaml
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-
-	"go.yaml.in/yaml/v4"
 
 	"github.com/jksmth/fyaml/v2/internal/logger"
 	"github.com/jksmth/fyaml/v2/internal/pack"
@@ -286,59 +283,4 @@ func validateIndent(format Format, indent int) error {
 		return fmt.Errorf("%w: %d (must be 2-9 for YAML)", ErrInvalidIndent, indent)
 	}
 	return nil
-}
-
-func checkPreserveReadsBack(ctx context.Context, opts PackOptions, preserve []byte, dup string) error {
-	if len(bytes.TrimSpace(preserve)) == 0 {
-		return nil
-	}
-	var preserved any
-	if err := yaml.Unmarshal(preserve, &preserved); err != nil {
-		return nil
-	}
-	canonOpts := opts
-	canonOpts.Mode = ModeCanonical
-	canonOpts.Format = FormatYAML
-	canonOpts.Logger = logger.Nop()
-	canonical, err := Pack(ctx, canonOpts)
-	if err != nil {
-		return err
-	}
-	var canon any
-	if err := yaml.Unmarshal(canonical, &canon); err != nil {
-		return err
-	}
-	if !yamlValuesEqual(preserved, canon) {
-		return fmt.Errorf("preserve output defines anchor %s more than once and would read back differently; use --mode canonical or unique anchor names", dup)
-	}
-	return nil
-}
-
-func yamlValuesEqual(a, b any) bool {
-	return fmt.Sprintf("%#v", normalizeYAMLValue(a)) == fmt.Sprintf("%#v", normalizeYAMLValue(b))
-}
-
-func normalizeYAMLValue(v any) any {
-	switch x := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(x))
-		for k, val := range x {
-			out[k] = normalizeYAMLValue(val)
-		}
-		return out
-	case map[any]any:
-		out := make(map[string]any, len(x))
-		for k, val := range x {
-			out[fmt.Sprint(k)] = normalizeYAMLValue(val)
-		}
-		return out
-	case []any:
-		out := make([]any, len(x))
-		for i, val := range x {
-			out[i] = normalizeYAMLValue(val)
-		}
-		return out
-	default:
-		return v
-	}
 }

@@ -1,7 +1,6 @@
-package fyaml
+package fyaml_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,11 +8,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 // Helper to create PackOptions for tests.
-func testOpts(dir string, format Format, enableIncludes, convertBooleans bool, mode Mode, mergeStrategy MergeStrategy) PackOptions {
-	return PackOptions{
+func testOpts(dir string, format fyaml.Format, enableIncludes, convertBooleans bool, mode fyaml.Mode, mergeStrategy fyaml.MergeStrategy) fyaml.PackOptions {
+	return fyaml.PackOptions{
 		Dir:         dir,
 		Format:      format,
 		Includes:    includesSetting(enableIncludes),
@@ -24,18 +25,18 @@ func testOpts(dir string, format Format, enableIncludes, convertBooleans bool, m
 	}
 }
 
-func yamlVersionSetting(convert bool) YAMLVersion {
+func yamlVersionSetting(convert bool) fyaml.YAMLVersion {
 	if convert {
-		return YAMLVersion11
+		return fyaml.YAMLVersion11
 	}
 	return ""
 }
 
-func includesSetting(enabled bool) Includes {
+func includesSetting(enabled bool) fyaml.Includes {
 	if enabled {
-		return IncludesOn
+		return fyaml.IncludesOn
 	}
-	return IncludesOff
+	return fyaml.IncludesOff
 }
 
 // Helper to create a test directory with files.
@@ -67,7 +68,7 @@ func TestPack_Basic(t *testing.T) {
     name: another name`,
 	})
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
+	result, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -92,7 +93,7 @@ func TestPack_Basic(t *testing.T) {
 func TestPack_EmptyDirectory(t *testing.T) {
 	dir := t.TempDir()
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
+	result, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -105,7 +106,7 @@ func TestPack_EmptyDirectory(t *testing.T) {
 func TestPack_EmptyDirectory_JSON(t *testing.T) {
 	dir := t.TempDir()
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatJSON, false, false, ModeCanonical, MergeShallow))
+	result, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatJSON, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -117,7 +118,7 @@ func TestPack_EmptyDirectory_JSON(t *testing.T) {
 }
 
 func TestPack_InvalidDirectory(t *testing.T) {
-	_, err := Pack(context.Background(), testOpts("/nonexistent/path", FormatYAML, false, false, ModeCanonical, MergeShallow))
+	_, err := fyaml.Pack(context.Background(), testOpts("/nonexistent/path", fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
 	if err == nil {
 		t.Error("Pack() should return error for nonexistent directory")
 	}
@@ -125,14 +126,14 @@ func TestPack_InvalidDirectory(t *testing.T) {
 
 func TestPack_InvalidFormat(t *testing.T) {
 	dir := t.TempDir()
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Format = Format("invalid")
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
+	opts.Format = fyaml.Format("invalid")
 
-	_, err := Pack(context.Background(), opts)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil {
 		t.Error("Pack() should return error for invalid format")
 	}
-	if !errors.Is(err, ErrInvalidFormat) {
+	if !errors.Is(err, fyaml.ErrInvalidFormat) {
 		t.Errorf("error should be ErrInvalidFormat, got: %v", err)
 	}
 	if !strings.Contains(err.Error(), `"invalid"`) {
@@ -142,14 +143,14 @@ func TestPack_InvalidFormat(t *testing.T) {
 
 func TestPack_InvalidMode(t *testing.T) {
 	dir := t.TempDir()
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Mode = Mode("invalid")
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
+	opts.Mode = fyaml.Mode("invalid")
 
-	_, err := Pack(context.Background(), opts)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil {
 		t.Error("Pack() should return error for invalid mode")
 	}
-	if !errors.Is(err, ErrInvalidMode) {
+	if !errors.Is(err, fyaml.ErrInvalidMode) {
 		t.Errorf("error should be ErrInvalidMode, got: %v", err)
 	}
 	if !strings.Contains(err.Error(), `"invalid"`) {
@@ -159,14 +160,14 @@ func TestPack_InvalidMode(t *testing.T) {
 
 func TestPack_InvalidMergeStrategy(t *testing.T) {
 	dir := t.TempDir()
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Merge = MergeStrategy("invalid")
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
+	opts.Merge = fyaml.MergeStrategy("invalid")
 
-	_, err := Pack(context.Background(), opts)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil {
 		t.Error("Pack() should return error for invalid merge strategy")
 	}
-	if !errors.Is(err, ErrInvalidMergeStrategy) {
+	if !errors.Is(err, fyaml.ErrInvalidMergeStrategy) {
 		t.Errorf("error should be ErrInvalidMergeStrategy, got: %v", err)
 	}
 	if !strings.Contains(err.Error(), `"invalid"`) {
@@ -176,14 +177,14 @@ func TestPack_InvalidMergeStrategy(t *testing.T) {
 
 func TestPack_InvalidIndent(t *testing.T) {
 	dir := t.TempDir()
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
 	opts.Indent = -1
 
-	_, err := Pack(context.Background(), opts)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil {
 		t.Error("Pack() should return error for invalid indent")
 	}
-	if !errors.Is(err, ErrInvalidIndent) {
+	if !errors.Is(err, fyaml.ErrInvalidIndent) {
 		t.Errorf("error should be ErrInvalidIndent, got: %v", err)
 	}
 }
@@ -193,14 +194,14 @@ func TestPack_YAMLIndentRange(t *testing.T) {
 		"test.yml": "key: value",
 	})
 	for _, indent := range []int{1, 10} {
-		opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+		opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
 		opts.Indent = indent
-		_, err := Pack(context.Background(), opts)
+		_, err := fyaml.Pack(context.Background(), opts)
 		if err == nil {
 			t.Errorf("Pack() should reject YAML indent %d", indent)
 			continue
 		}
-		if !errors.Is(err, ErrInvalidIndent) {
+		if !errors.Is(err, fyaml.ErrInvalidIndent) {
 			t.Errorf("YAML indent %d: error should be ErrInvalidIndent, got: %v", indent, err)
 		}
 		if !strings.Contains(err.Error(), "2-9") {
@@ -208,9 +209,9 @@ func TestPack_YAMLIndentRange(t *testing.T) {
 		}
 	}
 
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
 	opts.Indent = 9
-	if _, err := Pack(context.Background(), opts); err != nil {
+	if _, err := fyaml.Pack(context.Background(), opts); err != nil {
 		t.Errorf("Pack() should accept YAML indent 9, got: %v", err)
 	}
 }
@@ -220,9 +221,9 @@ func TestPack_JSONIndentRange(t *testing.T) {
 		"test.yml": "key: value",
 	})
 	for _, indent := range []int{1, 10} {
-		opts := testOpts(dir, FormatJSON, false, false, ModeCanonical, MergeShallow)
+		opts := testOpts(dir, fyaml.FormatJSON, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
 		opts.Indent = indent
-		if _, err := Pack(context.Background(), opts); err != nil {
+		if _, err := fyaml.Pack(context.Background(), opts); err != nil {
 			t.Errorf("Pack() should accept JSON indent %d, got: %v", indent, err)
 		}
 	}
@@ -230,14 +231,14 @@ func TestPack_JSONIndentRange(t *testing.T) {
 
 func TestPack_InvalidQuote(t *testing.T) {
 	dir := t.TempDir()
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Quote = Quote("bogus")
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
+	opts.Quote = fyaml.Quote("bogus")
 
-	_, err := Pack(context.Background(), opts)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil {
 		t.Fatal("Pack() should return error for invalid quote")
 	}
-	if !errors.Is(err, ErrInvalidQuote) {
+	if !errors.Is(err, fyaml.ErrInvalidQuote) {
 		t.Errorf("error should be ErrInvalidQuote, got: %v", err)
 	}
 	if !strings.Contains(err.Error(), `"bogus"`) {
@@ -252,12 +253,12 @@ func TestPack_InvalidQuote(t *testing.T) {
 }
 
 func TestPack_EmptyDir(t *testing.T) {
-	opts := PackOptions{}
-	_, err := Pack(context.Background(), opts)
+	opts := fyaml.PackOptions{}
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil {
 		t.Error("Pack() should return error for empty directory")
 	}
-	if !errors.Is(err, ErrDirectoryRequired) {
+	if !errors.Is(err, fyaml.ErrDirectoryRequired) {
 		t.Errorf("error should be ErrDirectoryRequired, got: %v", err)
 	}
 }
@@ -268,11 +269,11 @@ func TestPack_Defaults(t *testing.T) {
 	})
 
 	// Test with zero values - should use defaults
-	opts := PackOptions{
+	opts := fyaml.PackOptions{
 		Dir: dir,
 	}
 
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() with defaults error = %v", err)
 	}
@@ -293,7 +294,7 @@ func TestPack_JSONFormat(t *testing.T) {
 		"test.yml": `key: value`,
 	})
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatJSON, false, false, ModeCanonical, MergeShallow))
+	result, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatJSON, false, false, fyaml.ModeCanonical, fyaml.MergeShallow))
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -311,12 +312,12 @@ func TestPack_WithLogger(t *testing.T) {
 	})
 
 	var logOutput strings.Builder
-	log := NewLogger(&logOutput, true)
+	log := fyaml.NewLogger(&logOutput, true)
 
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
 	opts.Logger = log
 
-	_, err := Pack(context.Background(), opts)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -332,11 +333,11 @@ func TestPack_NilLogger(t *testing.T) {
 		"test.yml": `key: value`,
 	})
 
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
 	opts.Logger = nil
 
 	// Should not panic
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -353,7 +354,7 @@ zebra: value-z
 alpha: value-a`,
 	})
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow))
+	result, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModePreserve, fyaml.MergeShallow))
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -383,7 +384,7 @@ func TestPack_MergeDeep(t *testing.T) {
     c: 3`,
 	})
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeDeep))
+	result, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeDeep))
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -415,16 +416,16 @@ retries: 3`,
 
 	tests := []struct {
 		name     string
-		includes Includes
+		includes fyaml.Includes
 		want     string
 	}{
 		{"unset", "", "config:\n        timeout: 30\n        retries: 3"},
-		{"on", IncludesOn, "config:\n        timeout: 30\n        retries: 3"},
-		{"off", IncludesOff, "config: !include ../shared/defaults.yml"},
+		{"on", fyaml.IncludesOn, "config:\n        timeout: 30\n        retries: 3"},
+		{"off", fyaml.IncludesOff, "config: !include ../shared/defaults.yml"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve, Includes: tt.includes})
+			result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve, Includes: tt.includes})
 			if err != nil {
 				t.Fatalf("Pack() error = %v", err)
 			}
@@ -436,10 +437,10 @@ retries: 3`,
 }
 
 func TestPack_InvalidIncludes(t *testing.T) {
-	for _, value := range []Includes{"invalid", "false", "ON"} {
+	for _, value := range []fyaml.Includes{"invalid", "false", "ON"} {
 		t.Run(string(value), func(t *testing.T) {
-			_, err := Pack(context.Background(), PackOptions{Dir: t.TempDir(), Includes: value})
-			if !errors.Is(err, ErrInvalidIncludes) {
+			_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: t.TempDir(), Includes: value})
+			if !errors.Is(err, fyaml.ErrInvalidIncludes) {
 				t.Errorf("error = %v, want ErrInvalidIncludes", err)
 			}
 			if err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", value)) {
@@ -450,10 +451,10 @@ func TestPack_InvalidIncludes(t *testing.T) {
 }
 
 func TestPack_InvalidIndentLists(t *testing.T) {
-	for _, value := range []IndentLists{"invalid", "true", "ON"} {
+	for _, value := range []fyaml.IndentLists{"invalid", "true", "ON"} {
 		t.Run(string(value), func(t *testing.T) {
-			_, err := Pack(context.Background(), PackOptions{Dir: t.TempDir(), IndentLists: value})
-			if !errors.Is(err, ErrInvalidIndentLists) {
+			_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: t.TempDir(), IndentLists: value})
+			if !errors.Is(err, fyaml.ErrInvalidIndentLists) {
 				t.Errorf("error = %v, want ErrInvalidIndentLists", err)
 			}
 			if err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", value)) {
@@ -469,7 +470,7 @@ func TestPack_DefaultStyle(t *testing.T) {
 		"dir/no.yml": "flag: no\n",
 	})
 
-	got, err := Pack(context.Background(), PackOptions{Dir: dir})
+	got, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -478,7 +479,7 @@ func TestPack_DefaultStyle(t *testing.T) {
 		t.Fatalf("default style\ngot:\n%s\nwant:\n%s", got, want)
 	}
 
-	got, err = Pack(context.Background(), PackOptions{Dir: dir, IndentLists: IndentListsOn, Quote: QuoteLegacy})
+	got, err = fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, IndentLists: fyaml.IndentListsOn, Quote: fyaml.QuoteLegacy})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,7 +488,7 @@ func TestPack_DefaultStyle(t *testing.T) {
 		t.Fatalf("v1 style\ngot:\n%s\nwant:\n%s", got, want)
 	}
 
-	got, err = Pack(context.Background(), PackOptions{Dir: dir, Mode: ModePreserve})
+	got, err = fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir, Mode: fyaml.ModePreserve})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +506,7 @@ func TestPack_ConvertBooleans(t *testing.T) {
 active: yes`,
 	})
 
-	result, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, true, ModeCanonical, MergeShallow))
+	result, err := fyaml.Pack(context.Background(), testOpts(dir, fyaml.FormatYAML, false, true, fyaml.ModeCanonical, fyaml.MergeShallow))
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -532,10 +533,10 @@ func TestPack_CustomIndent(t *testing.T) {
   nested: value`,
 	})
 
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
 	opts.Indent = 4
 
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() error = %v", err)
 	}
@@ -555,113 +556,11 @@ func TestPack_CustomIndent(t *testing.T) {
 	}
 }
 
-func TestParseFormat(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    Format
-		wantErr bool
-		errType error
-	}{
-		{"yaml", "yaml", FormatYAML, false, nil},
-		{"json", "json", FormatJSON, false, nil},
-		{"invalid", "invalid", "", true, ErrInvalidFormat},
-		{"empty", "", "", true, ErrInvalidFormat},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseFormat(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("ParseFormat() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("ParseFormat() = %v, want %v", got, tt.want)
-			}
-			if tt.wantErr && !errors.Is(err, tt.errType) {
-				t.Errorf("ParseFormat() error = %v, want %v", err, tt.errType)
-			}
-			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
-				t.Errorf("ParseFormat() error should quote the value, got: %v", err)
-			}
-		})
-	}
-}
-
-func TestParseMode(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    Mode
-		wantErr bool
-		errType error
-	}{
-		{"canonical", "canonical", ModeCanonical, false, nil},
-		{"preserve", "preserve", ModePreserve, false, nil},
-		{"invalid", "invalid", "", true, ErrInvalidMode},
-		{"empty", "", "", true, ErrInvalidMode},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseMode(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("ParseMode() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("ParseMode() = %v, want %v", got, tt.want)
-			}
-			if tt.wantErr && !errors.Is(err, tt.errType) {
-				t.Errorf("ParseMode() error = %v, want %v", err, tt.errType)
-			}
-			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
-				t.Errorf("ParseMode() error should quote the value, got: %v", err)
-			}
-		})
-	}
-}
-
-func TestParseMergeStrategy(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    MergeStrategy
-		wantErr bool
-		errType error
-	}{
-		{"shallow", "shallow", MergeShallow, false, nil},
-		{"deep", "deep", MergeDeep, false, nil},
-		{"invalid", "invalid", "", true, ErrInvalidMergeStrategy},
-		{"empty", "", "", true, ErrInvalidMergeStrategy},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseMergeStrategy(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("ParseMergeStrategy() error = %v, wantErr %v", err, tt.wantErr)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("ParseMergeStrategy() = %v, want %v", got, tt.want)
-			}
-			if tt.wantErr && !errors.Is(err, tt.errType) {
-				t.Errorf("ParseMergeStrategy() error = %v, want %v", err, tt.errType)
-			}
-			if tt.wantErr && err != nil && !strings.Contains(err.Error(), fmt.Sprintf("%q", tt.input)) {
-				t.Errorf("ParseMergeStrategy() error should quote the value, got: %v", err)
-			}
-		})
-	}
-}
-
 func TestCheck_Matching(t *testing.T) {
 	generated := []byte("key: value\n")
 	expected := []byte("key: value\n")
 
-	err := Check(generated, expected, CheckOptions{Format: FormatYAML})
+	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
 	if err != nil {
 		t.Errorf("Check() with matching content should not return error, got: %v", err)
 	}
@@ -671,11 +570,11 @@ func TestCheck_Mismatch(t *testing.T) {
 	generated := []byte("key: value\n")
 	expected := []byte("key: different\n")
 
-	err := Check(generated, expected, CheckOptions{Format: FormatYAML})
+	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
 	if err == nil {
 		t.Error("Check() with mismatched content should return error")
 	}
-	if !errors.Is(err, ErrCheckMismatch) {
+	if !errors.Is(err, fyaml.ErrCheckMismatch) {
 		t.Errorf("Check() should return ErrCheckMismatch, got: %v", err)
 	}
 }
@@ -685,7 +584,7 @@ func TestCheck_EmptyYAML(t *testing.T) {
 	generated := []byte{}
 	expected := []byte{}
 
-	err := Check(generated, expected, CheckOptions{Format: FormatYAML})
+	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatYAML})
 	if err != nil {
 		t.Errorf("Check() with empty YAML should not return error, got: %v", err)
 	}
@@ -696,7 +595,7 @@ func TestCheck_EmptyJSON(t *testing.T) {
 	generated := []byte("null\n")
 	expected := []byte{} // Empty
 
-	err := Check(generated, expected, CheckOptions{Format: FormatJSON})
+	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatJSON})
 	if err != nil {
 		t.Errorf("Check() with empty JSON (normalized) should not return error, got: %v", err)
 	}
@@ -707,11 +606,11 @@ func TestCheck_EmptyJSONMismatch(t *testing.T) {
 	generated := []byte("key: value\n")
 	expected := []byte{}
 
-	err := Check(generated, expected, CheckOptions{Format: FormatJSON})
+	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatJSON})
 	if err == nil {
 		t.Error("Check() with non-empty generated and empty expected should return error")
 	}
-	if !errors.Is(err, ErrCheckMismatch) {
+	if !errors.Is(err, fyaml.ErrCheckMismatch) {
 		t.Errorf("Check() should return ErrCheckMismatch, got: %v", err)
 	}
 }
@@ -720,7 +619,7 @@ func TestCheck_JSONFormat(t *testing.T) {
 	generated := []byte(`{"key": "value"}`)
 	expected := []byte(`{"key": "value"}`)
 
-	err := Check(generated, expected, CheckOptions{Format: FormatJSON})
+	err := fyaml.Check(generated, expected, fyaml.CheckOptions{Format: fyaml.FormatJSON})
 	if err != nil {
 		t.Errorf("Check() with matching JSON should not return error, got: %v", err)
 	}
@@ -742,10 +641,10 @@ func TestPack_ValidateYAML_PreserveMode_InvalidAnchors(t *testing.T) {
   timeout: 30`,
 	})
 
-	opts := testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow)
-	opts.Anchors = AnchorsGlobal
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModePreserve, fyaml.MergeShallow)
+	opts.Anchors = fyaml.AnchorsGlobal
 
-	_, err := Pack(context.Background(), opts)
+	_, err := fyaml.Pack(context.Background(), opts)
 	if err == nil {
 		t.Fatal("Pack() should return error for invalid YAML (aliases before anchors)")
 	}
@@ -778,10 +677,10 @@ common_template: &common_template
   template: *common_template`,
 	})
 
-	opts := testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow)
-	opts.Anchors = AnchorsGlobal
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModePreserve, fyaml.MergeShallow)
+	opts.Anchors = fyaml.AnchorsGlobal
 
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() should succeed with valid YAML, got error: %v", err)
 	}
@@ -807,11 +706,11 @@ func TestPack_ValidateYAML_CanonicalMode_NoValidation(t *testing.T) {
   timeout: 30`,
 	})
 
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Anchors = AnchorsGlobal
+	opts := testOpts(dir, fyaml.FormatYAML, false, false, fyaml.ModeCanonical, fyaml.MergeShallow)
+	opts.Anchors = fyaml.AnchorsGlobal
 
 	// Should succeed - canonical mode expands aliases, so no ordering issues
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() in canonical mode should succeed, got error: %v", err)
 	}
@@ -836,11 +735,11 @@ func TestPack_ValidateYAML_JSONFormat_NoValidation(t *testing.T) {
   timeout: 30`,
 	})
 
-	opts := testOpts(dir, FormatJSON, false, false, ModePreserve, MergeShallow)
-	opts.Anchors = AnchorsGlobal
+	opts := testOpts(dir, fyaml.FormatJSON, false, false, fyaml.ModePreserve, fyaml.MergeShallow)
+	opts.Anchors = fyaml.AnchorsGlobal
 
 	// Should succeed - JSON format expands aliases, so no ordering issues
-	result, err := Pack(context.Background(), opts)
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() with JSON format should succeed, got error: %v", err)
 	}
@@ -850,271 +749,28 @@ func TestPack_ValidateYAML_JSONFormat_NoValidation(t *testing.T) {
 	}
 }
 
-const yaml12Doc = "%YAML 1.2\n---\nname: svc\nport: 80\n"
-const yaml12Want = "name: svc\nport: 80\n"
-
-func TestPack_YAML12Directive(t *testing.T) {
-	for _, mode := range []Mode{ModePreserve, ModeCanonical} {
-		t.Run(string(mode), func(t *testing.T) {
-			dir := createTestDir(t, map[string]string{"svc.yml": yaml12Doc})
-			got, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, mode, MergeShallow))
-			if err != nil {
-				t.Fatalf("Pack() error = %v", err)
-			}
-			if string(got) != yaml12Want {
-				t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-			}
-		})
-	}
+// testLogger keeps debug and warning lines for tests.
+type testLogger struct {
+	debug strings.Builder
+	warn  strings.Builder
 }
 
-func TestPack_YAML12Directive_Anchors(t *testing.T) {
-	files := map[string]string{
-		"defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
-		"svc.yml":  "%YAML 1.2\n---\nname: svc\ncfg: *shared\n",
-	}
-	for _, mode := range []Mode{ModePreserve, ModeCanonical} {
-		t.Run(string(mode), func(t *testing.T) {
-			dir := createTestDir(t, files)
-			opts := testOpts(dir, FormatYAML, false, false, mode, MergeShallow)
-			opts.Anchors = AnchorsGlobal
-			got, err := Pack(context.Background(), opts)
-			if err != nil {
-				t.Fatalf("Pack() error = %v", err)
-			}
-			out := string(got)
-			if !strings.Contains(out, "name: svc") || !strings.Contains(out, "timeout: 30") {
-				t.Fatalf("output = %s", out)
-			}
-		})
-	}
+func (l *testLogger) Debugf(format string, args ...interface{}) {
+	fmt.Fprintf(&l.debug, format+"\n", args...)
 }
 
-func TestPack_YAML12Directive_Includes(t *testing.T) {
-	t.Run("unmarshal path", func(t *testing.T) {
-		root := createTestDir(t, map[string]string{
-			"pack/svc.yml": "%YAML 1.2\n---\nname: svc\nextra: !include ../piece.yml\n",
-			"piece.yml":    "%YAML 1.2\n---\nport: 80\n",
-		})
-		opts := testOpts(filepath.Join(root, "pack"), FormatYAML, true, false, ModeCanonical, MergeShallow)
-		opts.Chroot = root
-		got, err := Pack(context.Background(), opts)
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		want := "extra:\n  port: 80\nname: svc\n"
-		if string(got) != want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, want)
-		}
-	})
-
-	t.Run("load path with anchors", func(t *testing.T) {
-		root := createTestDir(t, map[string]string{
-			"pack/defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
-			"pack/svc.yml":  "%YAML 1.2\n---\nname: svc\nextra: !include ../piece.yml\n",
-			"piece.yml":     "%YAML 1.2\n---\nvalue: *shared\n",
-		})
-		opts := testOpts(filepath.Join(root, "pack"), FormatYAML, true, false, ModeCanonical, MergeShallow)
-		opts.Chroot = root
-		opts.Anchors = AnchorsGlobal
-		got, err := Pack(context.Background(), opts)
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		out := string(got)
-		if !strings.Contains(out, "name: svc") || !strings.Contains(out, "timeout: 30") {
-			t.Fatalf("output = %s", out)
-		}
-	})
+func (l *testLogger) Warnf(format string, args ...interface{}) {
+	fmt.Fprintf(&l.warn, format+"\n", args...)
 }
 
-func TestPack_YAML12Directive_Shapes(t *testing.T) {
-	t.Run("tag comment and preserve header", func(t *testing.T) {
-		body := "# header\n\n%TAG !e! tag:example.com,2000:app/\n%YAML 1.2\n---\nname: svc\nport: 80\n"
-		dir := createTestDir(t, map[string]string{"svc.yml": body})
-		got, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		out := string(got)
-		if !strings.Contains(out, "# header") || !strings.Contains(out, "name: svc") || !strings.Contains(out, "port: 80") {
-			t.Fatalf("output = %s", out)
-		}
-	})
-
-	t.Run("later document", func(t *testing.T) {
-		body := "%YAML 1.2\n---\nname: svc\n...\n# later\n%YAML 1.2\n---\nport: 80\n"
-		dir := createTestDir(t, map[string]string{"svc.yml": body})
-		got, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		if string(got) != yaml12Want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-		}
-	})
-
-	t.Run("1.1 matches a file without the directive", func(t *testing.T) {
-		plain := createTestDir(t, map[string]string{"svc.yml": "name: svc\nport: 80\n"})
-		with := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.1\n---\nname: svc\nport: 80\n"})
-		var buf bytes.Buffer
-		opts := testOpts(with, FormatYAML, false, false, ModeCanonical, MergeShallow)
-		opts.Logger = NewLogger(&buf, true)
-		gotPlain, err := Pack(context.Background(), testOpts(plain, FormatYAML, false, false, ModeCanonical, MergeShallow))
-		if err != nil {
-			t.Fatal(err)
-		}
-		gotWith, err := Pack(context.Background(), opts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(gotPlain, gotWith) {
-			t.Fatalf("1.1 output changed\nplain %q\nwith %q", gotPlain, gotWith)
-		}
-		if strings.Contains(buf.String(), "%YAML") {
-			t.Fatalf("1.1 should not log a directive line, got %s", buf.String())
-		}
-	})
-
-	t.Run("crlf", func(t *testing.T) {
-		dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.2\r\n---\r\nname: svc\r\nport: 80\r\n"})
-		got, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		if string(got) != yaml12Want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-		}
-	})
-
-	t.Run("bom", func(t *testing.T) {
-		dir := createTestDir(t, map[string]string{"svc.yml": "\uFEFF%YAML 1.2\n---\nname: svc\nport: 80\n"})
-		got, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
-		if err != nil {
-			t.Fatalf("Pack() error = %v", err)
-		}
-		if string(got) != yaml12Want {
-			t.Fatalf("output =\n%q\nwant\n%q", got, yaml12Want)
-		}
-	})
-
-	t.Run("scalar and block text stay", func(t *testing.T) {
-		inner := "note: |\n  %YAML 1.2\nquote: \"%YAML 1.2\"\nname: svc\n"
-		plain := createTestDir(t, map[string]string{"svc.yml": inner})
-		with := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.2\n---\n" + inner})
-		gotPlain, err := Pack(context.Background(), testOpts(plain, FormatYAML, false, false, ModeCanonical, MergeShallow))
-		if err != nil {
-			t.Fatal(err)
-		}
-		gotWith, err := Pack(context.Background(), testOpts(with, FormatYAML, false, false, ModeCanonical, MergeShallow))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(gotPlain, gotWith) {
-			t.Fatalf("directive changed scalar output\nplain %q\nwith %q", gotPlain, gotWith)
-		}
-		if !strings.Contains(string(gotWith), "%YAML 1.2") {
-			t.Fatalf("scalar text dropped: %s", gotWith)
-		}
-	})
+func (l *testLogger) String() string {
+	return l.debug.String() + l.warn.String()
 }
 
-func TestPack_YAML13PacksQuietly(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.3\n---\nname: svc\nport: 80\n"})
-	var buf bytes.Buffer
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Logger = NewLogger(&buf, false)
-	got, err := Pack(context.Background(), opts)
-	if err != nil {
-		t.Fatalf("Pack() error = %v", err)
+func (l *testLogger) lines() []string {
+	text := strings.TrimSuffix(l.warn.String(), "\n")
+	if text == "" {
+		return nil
 	}
-	if string(got) != yaml12Want {
-		t.Fatalf("output =\n%q", got)
-	}
-	if buf.Len() != 0 {
-		t.Fatalf("log = %s", buf.String())
-	}
-}
-
-func TestPack_YAML12Debug(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": yaml12Doc})
-	var buf bytes.Buffer
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Logger = NewLogger(&buf, true)
-	if _, err := Pack(context.Background(), opts); err != nil {
-		t.Fatal(err)
-	}
-	log := buf.String()
-	if strings.Count(log, "declares %YAML 1.2") != 1 || !strings.Contains(log, "[DEBUG]") || strings.Contains(log, "[WARN]") {
-		t.Fatalf("log = %s", log)
-	}
-
-	buf.Reset()
-	opts.Logger = NewLogger(&buf, false)
-	if _, err := Pack(context.Background(), opts); err != nil {
-		t.Fatal(err)
-	}
-	if buf.Len() != 0 {
-		t.Fatalf("quiet log = %s", buf.String())
-	}
-}
-
-func TestPack_YAML20Error(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 2.0\n---\nname: svc\nport: 80\n"})
-	_, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModePreserve, MergeShallow))
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-	msg := err.Error()
-	if !strings.Contains(msg, "svc.yml") || !strings.Contains(msg, "incompatible YAML document") {
-		t.Fatalf("error = %s", msg)
-	}
-}
-
-func TestPack_YAML12KeepsErrorLine(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.2\n---\nname: svc\nport: [\n"})
-	_, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-	if !strings.Contains(err.Error(), "svc.yml:5:1") {
-		t.Fatalf("error = %s", err)
-	}
-}
-
-func TestPack_YAML12DuplicateStillErrors(t *testing.T) {
-	dir := createTestDir(t, map[string]string{"svc.yml": "%YAML 1.1\n%YAML 1.1\n---\nname: svc\n"})
-	_, err := Pack(context.Background(), testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow))
-	if err == nil || !strings.Contains(err.Error(), "duplicate %YAML directive") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestPack_YAML12AnchorIndex(t *testing.T) {
-	dir := createTestDir(t, map[string]string{
-		"defs.yml": "%YAML 1.2\n---\nshared: &shared\n  timeout: 30\n",
-		"app.yml":  "got: *shared\n",
-	})
-	opts := testOpts(dir, FormatYAML, false, false, ModeCanonical, MergeShallow)
-	opts.Anchors = AnchorsDocument
-	_, err := Pack(context.Background(), opts)
-	if err == nil || !strings.Contains(err.Error(), "defined in defs.yml") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestPack_YAML13IncludedFilePacks(t *testing.T) {
-	root := createTestDir(t, map[string]string{
-		"pack/svc.yml": "name: svc\nextra: !include ../piece.yml\n",
-		"piece.yml":    "%YAML 1.3\n---\nport: 80\n",
-	})
-	opts := testOpts(filepath.Join(root, "pack"), FormatYAML, true, false, ModeCanonical, MergeShallow)
-	opts.Chroot = root
-	got, err := Pack(context.Background(), opts)
-	if err != nil {
-		t.Fatalf("Pack() error = %v", err)
-	}
-	if !strings.Contains(string(got), "port: 80") {
-		t.Fatalf("output = %s", got)
-	}
+	return strings.Split(text, "\n")
 }

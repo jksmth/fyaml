@@ -1,4 +1,4 @@
-package fyaml
+package fyaml_test
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/jksmth/fyaml/v2"
 )
 
 func TestPack_SymlinkOutsideAndFlag(t *testing.T) {
@@ -26,7 +28,7 @@ func TestPack_SymlinkOutsideAndFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := Pack(context.Background(), PackOptions{Dir: dir})
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir})
 	if err == nil {
 		t.Fatal("expected outside symlink to fail")
 	}
@@ -37,8 +39,8 @@ func TestPack_SymlinkOutsideAndFlag(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 
-	opts := PackOptions{Dir: dir, FollowExternalSymlinks: true}
-	result, err := Pack(context.Background(), opts)
+	opts := fyaml.PackOptions{Dir: dir, FollowExternalSymlinks: true}
+	result, err := fyaml.Pack(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Pack() with FollowExternalSymlinks: %v", err)
 	}
@@ -57,7 +59,7 @@ func TestPack_SymlinkDangling(t *testing.T) {
 	if err := os.Symlink(missing, filepath.Join(dir, "gone.yml")); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Pack(context.Background(), PackOptions{Dir: dir})
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: dir})
 	if err == nil {
 		t.Fatal("expected dangling symlink to fail")
 	}
@@ -91,7 +93,7 @@ func TestPack_SymlinkViaSymlinkedParent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := Pack(context.Background(), PackOptions{Dir: filepath.Join(via, "pack")})
+	result, err := fyaml.Pack(context.Background(), fyaml.PackOptions{Dir: filepath.Join(via, "pack")})
 	if err != nil {
 		t.Fatalf("Pack() via symlinked parent: %v", err)
 	}
@@ -119,7 +121,7 @@ func TestPack_FollowExternalSymlinksDoesNotAffectIncludes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := Pack(context.Background(), PackOptions{
+	_, err := fyaml.Pack(context.Background(), fyaml.PackOptions{
 		Dir:                    dir,
 		FollowExternalSymlinks: true,
 	})
