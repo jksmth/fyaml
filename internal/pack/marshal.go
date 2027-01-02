@@ -113,9 +113,7 @@ func newScalarKey(s string) *yaml.Node {
 // The name cannot carry quoting, so pack quotes spellings a YAML reader would
 // otherwise change.
 func DerivedKey(name string, opts *Options) *yaml.Node {
-	key := newScalarKey(name)
-	key.Style = stringStyle(name, opts)
-	return key
+	return filetree.DerivedKey(name, opts)
 }
 
 // mergeMapping merges src mapping node into dst mapping node.

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"github.com/jksmth/fyaml/v2/internal/logger"
 	"github.com/jksmth/fyaml/v2/internal/pack"
 	"go.yaml.in/yaml/v4"
@@ -310,9 +311,9 @@ func unpackExt(file string) (string, error) {
 	lowerExt := strings.ToLower(ext)
 	classified := strings.TrimSuffix(base, ext) + lowerExt
 	switch {
-	case lowerExt == ".json" && pack.IsYAMLFileName(classified):
+	case lowerExt == ".json" && filetree.IsYAMLFileName(classified):
 		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("%s: JSON input is not supported (unpack reads a .yml or .yaml file)", file))
-	case (lowerExt == ".yml" || lowerExt == ".yaml") && pack.IsYAMLFileName(classified):
+	case (lowerExt == ".yml" || lowerExt == ".yaml") && filetree.IsYAMLFileName(classified):
 		return lowerExt, nil
 	default:
 		return "", unpackFail(ErrUnpackUnsupportedInput, fmt.Sprintf("unpack input must be a .yml or .yaml file: %s", file))

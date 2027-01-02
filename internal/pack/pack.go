@@ -273,8 +273,6 @@ func isMergeKey(n *yaml.Node) bool { return filetree.IsMergeKey(n) }
 
 func scalarValue(n *yaml.Node) (any, error) { return filetree.ScalarValue(n) }
 
-func stringStyle(s string, opts *Options) yaml.Style { return filetree.StringStyle(s, opts) }
-
 func mergeTag(dst, src *yaml.Node, opts *Options) { filetree.MergeTag(dst, src, opts) }
 
 func customTag(n *yaml.Node) string { return filetree.CustomTag(n) }

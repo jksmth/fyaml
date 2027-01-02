@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 )
 
 // Node represents a node in the filetree
@@ -128,7 +129,7 @@ func buildTree(absRootPath string, pathNodes PathNodes) *Node {
 // PathLess reports whether pack walks path a before path b.
 // Pack sorts children by canonical path with forward slashes.
 func PathLess(a, b string) bool {
-	return filepath.ToSlash(a) < filepath.ToSlash(b)
+	return filetree.PathLess(a, b)
 }
 
 func sortChildren(node *Node) {
@@ -208,36 +209,30 @@ func isYaml(info os.FileInfo) bool {
 	return IsYAMLFileName(info.Name())
 }
 
-var (
-	yamlFileName   = regexp.MustCompile(`.+\.(yml|yaml|json)$`)
-	dotName        = regexp.MustCompile(`^\..+`)
-	parentFileName = regexp.MustCompile(`^@.*\.(yml|yaml|json)$`)
-)
-
 // IsYAMLFileName reports whether pack loads name as a YAML or JSON file.
 // The match is case-sensitive, the same rule pack uses when it walks a folder.
 func IsYAMLFileName(name string) bool {
-	return yamlFileName.MatchString(name)
+	return filetree.IsYAMLFileName(name)
 }
 
 // IsDotName reports whether pack skips name as a dotfile.
 func IsDotName(name string) bool {
-	return dotName.MatchString(name)
+	return filetree.IsDotName(name)
 }
 
 // IsParentFileName reports whether pack treats name as a parent @ file.
 func IsParentFileName(name string) bool {
-	return parentFileName.MatchString(name)
+	return filetree.IsParentFileName(name)
 }
 
 // ParentFileName returns the parent @ file pack reads for extension ext.
 func ParentFileName(ext string) string {
-	return "@" + ext
+	return filetree.ParentFileName(ext)
 }
 
 // KeyFromFileName returns the map key pack derives from a file name.
 func KeyFromFileName(name string) string {
-	return strings.TrimSuffix(name, filepath.Ext(name))
+	return filetree.KeyFromFileName(name)
 }
 
 // symlinkHopLimit is the maximum number of links followed in one chain.

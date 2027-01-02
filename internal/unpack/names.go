@@ -2,7 +2,7 @@ package unpack
 
 import (
 	"fmt"
-	"github.com/jksmth/fyaml/v2/internal/pack"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"go.yaml.in/yaml/v4"
 	"golang.org/x/text/unicode/norm"
 	"runtime"
@@ -135,7 +135,7 @@ func derivedKeyChanges(key *yaml.Node) bool {
 }
 
 func derivedKeyNode(key *yaml.Node) *yaml.Node {
-	return pack.DerivedKey(key.Value, nil)
+	return filetree.DerivedKey(key.Value, nil)
 }
 
 func dumpKey(key *yaml.Node) (string, error) {
@@ -254,7 +254,7 @@ func UnsafeNameReason(name string) (Reason, string) {
 		return ReasonUnsafeName, "empty key"
 	}
 	// Pack skips dotfiles and treats @ names as parent files or folders.
-	if pack.IsDotName(name) || strings.HasPrefix(name, "@") {
+	if filetree.IsDotName(name) || strings.HasPrefix(name, "@") {
 		return ReasonUnsafeName, "unsafe file name"
 	}
 	// Write-safety rules: a key becomes a file or folder name on disk.

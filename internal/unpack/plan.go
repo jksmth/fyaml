@@ -2,8 +2,8 @@ package unpack
 
 import (
 	"fmt"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"github.com/jksmth/fyaml/v2/internal/logger"
-	"github.com/jksmth/fyaml/v2/internal/pack"
 	"go.yaml.in/yaml/v4"
 	"path/filepath"
 	"sort"
@@ -80,7 +80,7 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals [
 		aliasStay: aliasStay,
 		log:       log,
 		plan: &unpackPlan{
-			hasInclude: pack.HasInclude(root),
+			hasInclude: filetree.HasInclude(root),
 			ext:        ext,
 			kept:       []Kept{},
 			splits:     []Split{},
@@ -88,7 +88,7 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals [
 		},
 	}
 	if root.Kind == yaml.MappingNode && len(root.Content) == 0 && defaultSplit(originals) {
-		st.plan.files = []plannedFile{{Rel: pack.ParentFileName(ext), Node: root}}
+		st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
 		st.plan.emptyRoot = true
 		st.plan.packed = root
 		return st.plan, nil
@@ -101,14 +101,14 @@ func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals [
 		return nil, err
 	}
 	if !wrote {
-		st.plan.files = []plannedFile{{Rel: pack.ParentFileName(ext), Node: root}}
+		st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
 		finalizePlan(root, st.plan)
 		return st.plan, nil
 	}
 	files, stayed = keepRootTag(root, files, stayed, extracted, st)
 	st.plan.files = append(st.plan.files, files...)
 	if stayed != nil && (len(stayed.Content) > 0 || stayed.HeadComment != "" || rootTagNeedsParent(root, stayed)) {
-		st.plan.files = append(st.plan.files, plannedFile{Rel: pack.ParentFileName(ext), Node: stayed})
+		st.plan.files = append(st.plan.files, plannedFile{Rel: filetree.ParentFileName(ext), Node: stayed})
 	}
 	finalizePlan(root, st.plan)
 	return st.plan, nil
@@ -188,7 +188,7 @@ func (st *planState) planMap(m *yaml.Node, path []string, display string, atRoot
 		return nil, nil, false, stayed, nil
 	}
 	if !atRoot && len(stayed.Content) > 0 {
-		files = append(files, plannedFile{Rel: pack.ParentFileName(st.ext), Node: stayed})
+		files = append(files, plannedFile{Rel: filetree.ParentFileName(st.ext), Node: stayed})
 	}
 	sort.Strings(extracted)
 	return files, extracted, true, stayed, nil
@@ -385,7 +385,7 @@ type packEntry struct {
 // them. path is m's --split path and prefix is its folder, ending with /.
 func (idx planIndex) entries(m *yaml.Node, path, prefix string) []packEntry {
 	var out []packEntry
-	parent := pack.ParentFileName(idx.ext)
+	parent := filetree.ParentFileName(idx.ext)
 	if stayed, ok := idx.files[prefix+parent]; ok {
 		out = append(out, packEntry{packName: parent, node: stayed})
 	}
@@ -397,7 +397,7 @@ func (idx planIndex) entries(m *yaml.Node, path, prefix string) []packEntry {
 		e := packEntry{packName: key.Value, path: JoinPath(path, key), key: key, node: val}
 		if idx.folders[prefix+key.Value+"/"] {
 			e.folder = true
-		} else if fileName := key.Value + idx.ext; pack.KeyFromFileName(fileName) == key.Value {
+		} else if fileName := key.Value + idx.ext; filetree.KeyFromFileName(fileName) == key.Value {
 			if _, ok := idx.files[prefix+fileName]; !ok {
 				continue
 			}
@@ -408,7 +408,7 @@ func (idx planIndex) entries(m *yaml.Node, path, prefix string) []packEntry {
 		out = append(out, e)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		return pack.PathLess(out[i].packName, out[j].packName)
+		return filetree.PathLess(out[i].packName, out[j].packName)
 	})
 	return out
 }
@@ -512,7 +512,7 @@ func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []stayAli
 func (idx planIndex) keepForAlias(owner, user packEntry, name, path string) stayAlias {
 	ownerPath := entryPath(owner, path, func(n *yaml.Node) bool { return n.Anchor == name })
 	userPath := entryPath(user, path, func(n *yaml.Node) bool { return n.Kind == yaml.AliasNode && aliasName(n) == name })
-	if owner.key != nil && (user.key == nil || pack.PathLess(pack.ParentFileName(idx.ext), user.packName)) {
+	if owner.key != nil && (user.key == nil || filetree.PathLess(filetree.ParentFileName(idx.ext), user.packName)) {
 		return stayAlias{path: ownerPath, message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath)}
 	}
 	return stayAlias{path: userPath, message: fmt.Sprintf("its alias would pack before the anchor in %s", ownerPath)}

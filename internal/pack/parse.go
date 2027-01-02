@@ -3,10 +3,12 @@ package pack
 import (
 	"errors"
 	"fmt"
-	"github.com/jksmth/fyaml/v2/internal/include"
-	"go.yaml.in/yaml/v4"
 	"path/filepath"
 	"strings"
+
+	"github.com/jksmth/fyaml/v2/internal/filetree"
+	"github.com/jksmth/fyaml/v2/internal/include"
+	"go.yaml.in/yaml/v4"
 )
 
 // parseYAMLFile reads and parses a YAML file, applying includes and boolean conversion.
@@ -358,18 +360,7 @@ func formatAmbiguousAnchor(msg, file string, line, col int) (string, bool) {
 // HasInclude reports whether n contains include syntax that pack would process:
 // an !include or !include-text tag, or a scalar with a <<include(path)>> directive.
 func HasInclude(n *yaml.Node) bool {
-	if n == nil {
-		return false
-	}
-	if includeSyntax(n) {
-		return true
-	}
-	for _, child := range n.Content {
-		if HasInclude(child) {
-			return true
-		}
-	}
-	return false
+	return filetree.HasInclude(n)
 }
 
 // includeSyntax reports whether n itself is include syntax pack would process.

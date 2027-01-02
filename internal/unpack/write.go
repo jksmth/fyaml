@@ -2,11 +2,10 @@ package unpack
 
 import (
 	"fmt"
+	"github.com/jksmth/fyaml/v2/internal/filetree"
 	"os"
 	"path/filepath"
 	"sort"
-
-	"github.com/jksmth/fyaml/v2/internal/pack"
 )
 
 func checkDest(dir string) error {
@@ -144,7 +143,7 @@ func sortedKeys(files map[string][]byte) []string {
 		keys = append(keys, k)
 	}
 	sort.Slice(keys, func(i, j int) bool {
-		return pack.PathLess(keys[i], keys[j])
+		return filetree.PathLess(keys[i], keys[j])
 	})
 	return keys
 }
