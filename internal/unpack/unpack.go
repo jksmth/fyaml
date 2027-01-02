@@ -236,7 +236,7 @@ func Unpack(ctx context.Context, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	plan, err := planUnpack(root, ext, specs, originals, log)
+	plan, err := retryAliasOrder(root, ext, specs, originals, log)
 	if err != nil {
 		return nil, err
 	}

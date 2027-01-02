@@ -23,7 +23,7 @@ func extractBlockReason(key, val *yaml.Node) (Reason, string) {
 	if nodeHasComment(key) || nodeHasComment(val) {
 		return ReasonComment, "has a comment that a file or folder can't hold"
 	}
-	if reason, msg := derivedKeyStay(key); reason != "" {
+	if reason, msg := derivedKeyKeep(key); reason != "" {
 		return reason, msg
 	}
 	switch val.Kind {
@@ -40,7 +40,7 @@ func extractBlockReason(key, val *yaml.Node) (Reason, string) {
 	return "", ""
 }
 
-func fileMapStayReason(val *yaml.Node) (Reason, string) {
+func fileMapKeepReason(val *yaml.Node) (Reason, string) {
 	if val == nil || val.Kind != yaml.MappingNode {
 		return "", ""
 	}
@@ -56,7 +56,7 @@ func fileMapStayReason(val *yaml.Node) (Reason, string) {
 	return "", ""
 }
 
-func folderMapStayReason(val *yaml.Node) (Reason, string) {
+func folderMapKeepReason(val *yaml.Node) (Reason, string) {
 	if val == nil || val.Kind != yaml.MappingNode {
 		return "", ""
 	}
@@ -110,7 +110,7 @@ func collisionMessage(name, sibling string) string {
 	return fmt.Sprintf("its file or folder name could match that of %s", sibling)
 }
 
-func derivedKeyStay(key *yaml.Node) (Reason, string) {
+func derivedKeyKeep(key *yaml.Node) (Reason, string) {
 	if !derivedKeyChanges(key) {
 		return "", ""
 	}
@@ -126,7 +126,7 @@ func derivedKeyStay(key *yaml.Node) (Reason, string) {
 
 // derivedKeyChanges reports whether packing key back from a file or folder
 // name would change the key's quoting, tag, or spelling. Planning calls this
-// through derivedKeyStay before it extracts a key. A dump error counts as a
+// through derivedKeyKeep before it extracts a key. A dump error counts as a
 // change, so the key stays in the parent file.
 func derivedKeyChanges(key *yaml.Node) bool {
 	authored, err := dumpKey(key)

@@ -84,7 +84,7 @@ func formatSummary(result *Result) string {
 		fmt.Fprintf(&b, "split %s into %s\n", mapLabel(s.Path), strings.Join(splitSummaryNames(s.Files), ", "))
 	}
 	for _, k := range result.Kept {
-		if surprisingStay(k.Reason) {
+		if surprisingKeep(k.Reason) {
 			fmt.Fprintf(&b, "kept %s: %s\n", k.Path, k.Message)
 		}
 	}
@@ -98,9 +98,9 @@ func formatSummary(result *Result) string {
 	return b.String()
 }
 
-// surprisingStay reports whether Summary prints this stay. Expected stays such
+// surprisingKeep reports whether Summary prints this kept entry. Expected keeps such
 // as a scalar or an unselected key stay in Result.Kept and in debug logs.
-func surprisingStay(reason Reason) bool {
+func surprisingKeep(reason Reason) bool {
 	switch reason {
 	case ReasonNotSelected, ReasonScalar, ReasonList, ReasonAlias,
 		ReasonNoMapChildren, ReasonNotExtracted:
@@ -235,7 +235,7 @@ func comparePacked(ctx context.Context, planned, input PackRequest, plan *unpack
 	}
 	if !bytes.Equal(got, want) {
 		if len(plan.reordered) > 0 {
-			if want, err = dumpPreserve(plan.packed); err != nil {
+			if want, err = dumpPreserve(plan.reorderedRoot); err != nil {
 				return err
 			}
 		}

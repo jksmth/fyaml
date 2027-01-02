@@ -17,14 +17,14 @@ type plannedFile struct {
 }
 
 type unpackPlan struct {
-	files      []plannedFile
-	kept       []Kept
-	splits     []Split
-	reordered  []string
-	packed     *yaml.Node // the input with its keys in the order pack writes them
-	emptyRoot  bool
-	hasInclude bool
-	ext        string
+	files         []plannedFile
+	kept          []Kept
+	splits        []Split
+	reordered     []string
+	reorderedRoot *yaml.Node // the input with its keys in the order pack writes them
+	emptyRoot     bool
+	hasInclude    bool
+	ext           string
 }
 
 type planState struct {
@@ -32,29 +32,25 @@ type planState struct {
 	specs     [][]SplitSeg
 	matched   []bool
 	plan      *unpackPlan
-	aliasStay map[string]string
+	aliasKeep map[string]string
 	log       logger.Logger
 }
 
-type stayAlias struct {
+type aliasOrderKeep struct {
 	path    string
 	message string
-}
-
-func planUnpack(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, log logger.Logger) (*unpackPlan, error) {
-	if log == nil {
-		log = logger.Nop()
-	}
-	return retryAliasOrder(root, ext, specs, originals, log)
 }
 
 // retryAliasOrder plans the split, then keeps any entry that would pack an
 // alias before its anchor and plans again. Each pass keeps at least one more
 // key in a parent file, so the loop ends.
 func retryAliasOrder(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, log logger.Logger) (*unpackPlan, error) {
-	aliasStay := map[string]string{}
+	if log == nil {
+		log = logger.Nop()
+	}
+	aliasKeep := map[string]string{}
 	for {
-		plan, err := planUnpackOnce(root, ext, specs, originals, aliasStay, log)
+		plan, err := planOnce(root, ext, specs, originals, aliasKeep, log)
 		if err != nil {
 			return nil, err
 		}
@@ -63,33 +59,33 @@ func retryAliasOrder(root *yaml.Node, ext string, specs [][]SplitSeg, originals 
 			logPlan(log, plan)
 			return plan, nil
 		}
-		if !recordAliasOrderKeeps(aliasStay, conflicts, log) {
+		if !recordAliasOrderKeeps(aliasKeep, conflicts, log) {
 			return nil, fmt.Errorf("%w: a cross-file alias would pack before its anchor", ErrUnpackSelfCheck)
 		}
 	}
 }
 
-// recordAliasOrderKeeps adds newly found alias-order stays. It reports whether
+// recordAliasOrderKeeps adds newly found alias-order keeps. It reports whether
 // this pass kept at least one more key.
-func recordAliasOrderKeeps(aliasStay map[string]string, conflicts []stayAlias, log logger.Logger) bool {
+func recordAliasOrderKeeps(aliasKeep map[string]string, conflicts []aliasOrderKeep, log logger.Logger) bool {
 	added := false
 	for _, c := range conflicts {
-		if _, ok := aliasStay[c.path]; ok {
+		if _, ok := aliasKeep[c.path]; ok {
 			continue
 		}
-		aliasStay[c.path] = c.message
+		aliasKeep[c.path] = c.message
 		added = true
 		log.Debugf("keep %s: %s", c.path, c.message)
 	}
 	return added
 }
 
-func planUnpackOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, aliasStay map[string]string, log logger.Logger) (*unpackPlan, error) {
+func planOnce(root *yaml.Node, ext string, specs [][]SplitSeg, originals []string, aliasKeep map[string]string, log logger.Logger) (*unpackPlan, error) {
 	st := &planState{
 		ext:       ext,
 		specs:     specs,
 		matched:   make([]bool, len(specs)),
-		aliasStay: aliasStay,
+		aliasKeep: aliasKeep,
 		log:       log,
 		plan: &unpackPlan{
 			hasInclude: filetree.HasInclude(root),
@@ -131,7 +127,7 @@ func emptyRootPlan(root *yaml.Node, originals []string) bool {
 func planEmptyRoot(st *planState, root *yaml.Node, ext string) *unpackPlan {
 	st.plan.files = []plannedFile{{Rel: filetree.ParentFileName(ext), Node: root}}
 	st.plan.emptyRoot = true
-	st.plan.packed = root
+	st.plan.reorderedRoot = root
 	return st.plan
 }
 
@@ -173,7 +169,7 @@ func planRootTag(root *yaml.Node, mapped mapPlan, st *planState) mapPlan {
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		if root.Content[i].Value == last {
 			appendMap(mapped.stayed, root.Content[i], root.Content[i+1])
-			st.keep(JoinPath("", root.Content[i]), ReasonValueStyle, "its tag can't be kept without a key in the parent file")
+			st.recordKept(JoinPath("", root.Content[i]), ReasonValueStyle, "its tag can't be kept without a key in the parent file")
 			break
 		}
 	}
@@ -252,21 +248,21 @@ func (st *planState) planChild(key, val *yaml.Node, path []string, display strin
 func (st *planState) keepBlockedChild(key, val *yaml.Node, childDisplay string, match splitMatch, collisions map[string][]string, stayed *yaml.Node) ([]plannedFile, string, bool) {
 	if !match.open {
 		appendMap(stayed, key, val)
-		st.keep(childDisplay, ReasonNotSelected, "not selected by --split")
+		st.recordKept(childDisplay, ReasonNotSelected, "not selected by --split")
 		return nil, "", true
 	}
-	if msg, ok := st.aliasStay[childDisplay]; ok {
-		return st.stay(stayed, key, val, childDisplay, ReasonAliasOrder, msg), "", true
+	if msg, ok := st.aliasKeep[childDisplay]; ok {
+		return st.keepInParent(stayed, key, val, childDisplay, ReasonAliasOrder, msg), "", true
 	}
 	if reason, msg := extractBlockReason(key, val); reason != "" {
-		return st.stay(stayed, key, val, childDisplay, reason, msg), "", true
+		return st.keepInParent(stayed, key, val, childDisplay, reason, msg), "", true
 	}
 	if names := collisions[nameFold(key.Value)]; len(names) > 1 {
 		sibling := names[0]
 		if sibling == key.Value {
 			sibling = names[1]
 		}
-		return st.stay(stayed, key, val, childDisplay, ReasonNameCollision, collisionMessage(key.Value, sibling)), "", true
+		return st.keepInParent(stayed, key, val, childDisplay, ReasonNameCollision, collisionMessage(key.Value, sibling)), "", true
 	}
 	return nil, "", false
 }
@@ -304,8 +300,8 @@ func (st *planState) matchSplit(path []string, splitOne bool) splitMatch {
 }
 
 func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, childDisplay string, atRoot, splitOne, childSplitOne bool, stayed *yaml.Node) ([]plannedFile, string, error) {
-	if reason, msg := folderMapStayReason(val); reason != "" {
-		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
+	if reason, msg := folderMapKeepReason(val); reason != "" {
+		return st.keepInParent(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
 	keptMark := len(st.plan.kept)
 	child, err := st.planMap(val, childPath, childDisplay, false, childSplitOne)
@@ -321,7 +317,7 @@ func (st *planState) planFolderChild(key, val *yaml.Node, childPath []string, ch
 	}
 	if lost {
 		st.dropNestedKeeps(keptMark)
-		return st.stay(stayed, key, val, childDisplay, ReasonComment, "a folder would lose a comment inside it"), "", nil
+		return st.keepInParent(stayed, key, val, childDisplay, ReasonComment, "a folder would lose a comment inside it"), "", nil
 	}
 	return prefixFiles(key.Value, child.files), key.Value + "/", nil
 }
@@ -335,9 +331,9 @@ func (st *planState) planUnwrittenFolder(key, val *yaml.Node, childDisplay strin
 		return st.planFileChild(key, val, childDisplay, stayed)
 	}
 	if childrenAreMaps(val) {
-		return st.stay(stayed, key, val, childDisplay, ReasonNotExtracted, "no child could be split"), "", nil
+		return st.keepInParent(stayed, key, val, childDisplay, ReasonNotExtracted, "no child could be split"), "", nil
 	}
-	return st.stay(stayed, key, val, childDisplay, ReasonNoMapChildren, "no map children to split"), "", nil
+	return st.keepInParent(stayed, key, val, childDisplay, ReasonNoMapChildren, "no map children to split"), "", nil
 }
 
 // dropChildKeepsWhenParentStaysWhole discards child Kept records when a nested
@@ -367,29 +363,30 @@ func childrenAreMaps(m *yaml.Node) bool {
 
 func (st *planState) planFileChild(key, val *yaml.Node, childDisplay string, stayed *yaml.Node) ([]plannedFile, string, error) {
 	if len(key.Value)+len(st.ext) > 255 {
-		return st.stay(stayed, key, val, childDisplay, ReasonUnsafeName, "unsafe file name"), "", nil
+		return st.keepInParent(stayed, key, val, childDisplay, ReasonUnsafeName, "unsafe file name"), "", nil
 	}
-	if reason, msg := fileMapStayReason(val); reason != "" {
-		return st.stay(stayed, key, val, childDisplay, reason, msg), "", nil
+	if reason, msg := fileMapKeepReason(val); reason != "" {
+		return st.keepInParent(stayed, key, val, childDisplay, reason, msg), "", nil
 	}
 	lost, err := losesComment(val)
 	if err != nil {
 		return nil, "", err
 	}
 	if lost {
-		return st.stay(stayed, key, val, childDisplay, ReasonComment, "a file would lose a comment inside it"), "", nil
+		return st.keepInParent(stayed, key, val, childDisplay, ReasonComment, "a file would lose a comment inside it"), "", nil
 	}
 	name := key.Value + st.ext
 	return []plannedFile{{Rel: name, Node: val}}, name, nil
 }
 
-func (st *planState) stay(dst, key, val *yaml.Node, path string, reason Reason, msg string) []plannedFile {
+// keepInParent leaves key and val in the parent map and records why.
+func (st *planState) keepInParent(dst, key, val *yaml.Node, path string, reason Reason, msg string) []plannedFile {
 	appendMap(dst, key, val)
-	st.keep(path, reason, msg)
+	st.recordKept(path, reason, msg)
 	return nil
 }
 
-func (st *planState) keep(path string, reason Reason, msg string) {
+func (st *planState) recordKept(path string, reason Reason, msg string) {
 	st.plan.kept = append(st.plan.kept, Kept{Path: path, Reason: reason, Message: msg})
 }
 
@@ -480,8 +477,8 @@ func (idx planIndex) entries(m *yaml.Node, path, prefix string) []packEntry {
 	return out
 }
 
-// packedMap returns a copy of m with its keys in the order pack writes them.
-func (idx planIndex) packedMap(m *yaml.Node, path, prefix string) *yaml.Node {
+// reorderedMap returns a copy of m with its keys in the order pack writes them.
+func (idx planIndex) reorderedMap(m *yaml.Node, path, prefix string) *yaml.Node {
 	out := *m
 	out.Content = nil
 	for _, e := range idx.entries(m, path, prefix) {
@@ -489,7 +486,7 @@ func (idx planIndex) packedMap(m *yaml.Node, path, prefix string) *yaml.Node {
 		case e.key == nil:
 			out.Content = append(out.Content, e.node.Content...)
 		case e.folder:
-			appendMap(&out, e.key, idx.packedMap(e.node, e.path, prefix+e.packName+"/"))
+			appendMap(&out, e.key, idx.reorderedMap(e.node, e.path, prefix+e.packName+"/"))
 		default:
 			appendMap(&out, e.key, e.node)
 		}
@@ -500,11 +497,11 @@ func (idx planIndex) packedMap(m *yaml.Node, path, prefix string) *yaml.Node {
 // finalizePlan derives the reported splits and reorders from the planned files.
 func finalizePlan(root *yaml.Node, plan *unpackPlan) {
 	idx := newPlanIndex(plan)
-	plan.packed = idx.packedMap(root, "", "")
-	idx.describe(root, plan.packed, "", "", plan)
+	plan.reorderedRoot = idx.reorderedMap(root, "", "")
+	idx.describe(root, plan.reorderedRoot, "", "", plan)
 }
 
-func (idx planIndex) describe(m, packed *yaml.Node, path, prefix string, plan *unpackPlan) {
+func (idx planIndex) describe(m, reordered *yaml.Node, path, prefix string, plan *unpackPlan) {
 	entries := idx.entries(m, path, prefix)
 	var names []string
 	for _, e := range entries {
@@ -520,14 +517,14 @@ func (idx planIndex) describe(m, packed *yaml.Node, path, prefix string, plan *u
 	}
 	plan.splits = append(plan.splits, Split{Path: path, Files: names, Kind: SplitMap})
 	for i := 0; i < len(m.Content); i += 2 {
-		if m.Content[i] != packed.Content[i] {
+		if m.Content[i] != reordered.Content[i] {
 			plan.reordered = append(plan.reordered, path)
 			break
 		}
 	}
 	for _, e := range entries {
 		if e.folder {
-			idx.describe(e.node, mapValue(packed, e.key), e.path, prefix+e.packName+"/", plan)
+			idx.describe(e.node, mapValue(reordered, e.key), e.path, prefix+e.packName+"/", plan)
 		}
 	}
 }
@@ -543,8 +540,8 @@ func mapValue(m, key *yaml.Node) *yaml.Node {
 
 // aliasConflicts returns the entries that must stay in a parent @ file because
 // pack would otherwise read an alias before the anchor it uses.
-func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []stayAlias {
-	var out []stayAlias
+func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []aliasOrderKeep {
+	var out []aliasOrderKeep
 	entries := idx.entries(m, path, prefix)
 	for _, e := range entries {
 		if e.folder {
@@ -576,13 +573,13 @@ func (idx planIndex) aliasConflicts(m *yaml.Node, path, prefix string) []stayAli
 // keepForAlias picks which side of a conflict stays in the parent @ file: the
 // entry with the anchor if that file packs before the alias, or else the entry
 // with the alias.
-func (idx planIndex) keepForAlias(owner, user packEntry, name, path string) stayAlias {
+func (idx planIndex) keepForAlias(owner, user packEntry, name, path string) aliasOrderKeep {
 	ownerPath := entryPath(owner, path, func(n *yaml.Node) bool { return n.Anchor == name })
 	userPath := entryPath(user, path, func(n *yaml.Node) bool { return n.Kind == yaml.AliasNode && aliasName(n) == name })
 	if owner.key != nil && (user.key == nil || filetree.PathLess(filetree.ParentFileName(idx.ext), user.packName)) {
-		return stayAlias{path: ownerPath, message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath)}
+		return aliasOrderKeep{path: ownerPath, message: fmt.Sprintf("its anchor is used by %s, which packs earlier", userPath)}
 	}
-	return stayAlias{path: userPath, message: fmt.Sprintf("its alias would pack before the anchor in %s", ownerPath)}
+	return aliasOrderKeep{path: userPath, message: fmt.Sprintf("its alias would pack before the anchor in %s", ownerPath)}
 }
 
 // entryPath names an entry in a message. For the parent @ file that is the first
